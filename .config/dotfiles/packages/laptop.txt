@@ -1,0 +1,6 @@
+# Extra packages on a laptop (see `is_laptop` in dots). Same format as base.txt.
+
+easyeffects              # speaker DSP; preset in .config/dotfiles/easyeffects/
+scx-scheds               # scx_lavd, switched by the power modes
+nvidia-prime             # prime-run for games in Hybrid GPU mode
+lenovolegionlinux-dkms   # GPU MUX switch (loaded on demand only)

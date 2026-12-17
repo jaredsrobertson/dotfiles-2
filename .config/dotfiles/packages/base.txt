@@ -1,0 +1,91 @@
+# Packages for every machine. One per line; '#' starts a comment.
+# Installed by `dots packages` with paru (official repos and AUR alike).
+
+# --- Session ---
+hyprland
+hyprlock
+hypridle
+hyprpolkitagent
+hyprcursor
+hyprpicker
+xdg-desktop-portal-hyprland
+uwsm
+sddm
+quickshell-git
+quickshell-overview-git
+awww
+
+# --- Terminal ---
+kitty
+fish
+tmux
+micro
+fastfetch
+eza
+bat
+ripgrep
+btop
+zoxide
+jq
+yazi
+fd
+dust
+atuin
+direnv
+git-delta
+github-cli
+
+# --- Audio / media ---
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+mpv
+yt-dlp
+playerctl
+spotify-launcher
+cava
+
+# --- Capture / clipboard ---
+libnotify
+cliphist
+wl-clipboard
+grim
+slurp
+satty
+gpu-screen-recorder
+tesseract
+tesseract-data-eng
+
+# --- Network / devices ---
+networkmanager
+nm-connection-editor
+bluez
+bluez-utils
+kdeconnect
+power-profiles-daemon
+upower
+brightnessctl
+ddcutil
+i2c-tools
+inotify-tools
+solaar
+efibootmgr
+
+# --- Look ---
+ttf-jetbrains-mono-nerd
+papirus-icon-theme
+adw-gtk3
+qt6ct
+kvantum
+
+# --- Apps ---
+dolphin
+zen-browser-bin
+vscodium
+claude-desktop          # AUR, community repackage of the official Debian build (beta)
+
+# --- Script dependencies ---
+python-pillow
+python-dbus
+python-gobject

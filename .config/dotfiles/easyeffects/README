@@ -1,0 +1,3 @@
+Tracked EasyEffects output presets (laptop). `dots apply` links each *.json
+here into ~/.local/share/easyeffects/output/, so a preset edited in the app
+changes the tracked file.

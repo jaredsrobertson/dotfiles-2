@@ -1,0 +1,502 @@
+#!/usr/bin/env bash
+# =============================================================================
+# dots — set up and maintain the dotfiles on this machine
+#
+#   dots setup            fresh machine: packages, system, apply, dns
+#   dots update           pull (refuses over local changes), then apply
+#   dots apply            per-user steps; no root, safe to re-run
+#   dots packages         install the package lists with paru
+#   dots system [--force] build + install the dotfiles-system package (root files)
+#   dots dns on|off       AdGuard as system resolver / back to the network's DNS
+#   dots autologin on|off hyprlock as login screen (SDDM autologin) on this machine
+#   dots agent            clone or update computer-agent and run its installer
+#   dots doctor           read-only health report
+#
+# Every command checks before it acts: re-running changes nothing that is
+# already right. Laptop-only steps run when a system battery or a portable
+# chassis is found (same rule as hypr/hw.lua).
+# =============================================================================
+set -uo pipefail
+
+DOT_DIR="$HOME/.config/dotfiles"
+GIT_DIR="$HOME/.dotfiles"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
+AGENT_URL="https://github.com/jaredsrobertson/computer-agent.git"
+AGENT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/computer-agent"
+HYPR_MIN="0.57"
+
+ADGUARD_V4="94.140.14.14 94.140.15.15"
+ADGUARD_V6="2a10:50c0::ad1:ff 2a10:50c0::ad2:ff"
+RESOLVED_DROPIN="/etc/systemd/resolved.conf.d/adguard.conf"
+NM_DROPIN="/etc/NetworkManager/conf.d/dns-resolved.conf"
+DNS_OFF_MARK="$STATE_DIR/dns-off"
+
+say()     { printf '  %s\n' "$*"; }
+warn()    { printf '  ! %s\n' "$*" >&2; }
+section() { printf '\n=== %s ===\n' "$*"; }
+die()     { printf 'dots: %s\n' "$*" >&2; exit 1; }
+have()    { command -v "$1" >/dev/null 2>&1; }
+
+dotfiles() { git --git-dir="$GIT_DIR" --work-tree="$HOME" "$@"; }
+
+# Portable chassis (SMBIOS types 8-11, 14, 30-32), else a system battery.
+# Peripheral batteries (mouse, controller) have scope=Device and don't count.
+is_laptop() {
+    local chassis s
+    chassis="$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)"
+    case "$chassis" in 8|9|10|11|14|30|31|32) return 0 ;; esac
+    for s in /sys/class/power_supply/*; do
+        [[ "$(cat "$s/type" 2>/dev/null)" == Battery ]] || continue
+        [[ "$(cat "$s/scope" 2>/dev/null)" == Device ]] || return 0
+    done
+    return 1
+}
+
+# Package names from a list file: one per line, '#' starts a comment.
+read_list() {
+    [[ -f "$1" ]] || return 0
+    sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$1"
+}
+
+wanted_packages() {
+    read_list "$DOT_DIR/packages/base.txt"
+    if is_laptop; then read_list "$DOT_DIR/packages/laptop.txt"; fi
+}
+
+# Wanted packages that are not installed (pacman -T honours "provides").
+missing_packages() {
+    local pkgs
+    mapfile -t pkgs < <(wanted_packages)
+    (( ${#pkgs[@]} )) || return 0
+    pacman -T "${pkgs[@]}" 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
+# packages
+# -----------------------------------------------------------------------------
+cmd_packages() {
+    section "Packages"
+    have pacman || die "pacman not found: this setup targets Arch-based systems"
+    have paru || die "paru not found: install paru first (it also builds the AUR packages)"
+    local missing failed=() p
+    mapfile -t missing < <(missing_packages)
+    if (( ${#missing[@]} == 0 )); then
+        say "all listed packages are installed"
+        return 0
+    fi
+    say "installing ${#missing[@]}: ${missing[*]}"
+    # One package at a time: a wrong name or a broken AUR build must not stop
+    # the rest.
+    for p in "${missing[@]}"; do
+        paru -S --needed --noconfirm "$p" || failed+=("$p")
+    done
+    if (( ${#failed[@]} )); then
+        warn "not installed: ${failed[*]}"
+        return 1
+    fi
+    say "done"
+}
+
+# -----------------------------------------------------------------------------
+# system: the dotfiles-system package
+# -----------------------------------------------------------------------------
+system_hash() {
+    find "$DOT_DIR/system" -maxdepth 1 -type f -print0 2>/dev/null | sort -z \
+        | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1
+}
+
+system_current() {
+    pacman -Q dotfiles-system >/dev/null 2>&1 \
+        && [[ "$(cat "$STATE_DIR/system.sha256" 2>/dev/null)" == "$(system_hash)" ]]
+}
+
+cmd_system() {
+    section "System package"
+    [[ -f "$DOT_DIR/system/PKGBUILD" ]] || die "$DOT_DIR/system/PKGBUILD missing"
+    have makepkg || die "makepkg not found"
+    if [[ "${1:-}" != "--force" ]] && system_current; then
+        say "dotfiles-system is installed and matches the repo (use --force to rebuild)"
+        return 0
+    fi
+    local build
+    build="$(mktemp -d)" || die "mktemp failed"
+    cp "$DOT_DIR/system/"* "$build/"
+    say "building in $build; pacman asks for your password to install"
+    if ( cd "$build" && makepkg --syncdeps --install --force --clean ); then
+        mkdir -p "$STATE_DIR"
+        system_hash > "$STATE_DIR/system.sha256"
+        say "installed: $(pacman -Q dotfiles-system 2>/dev/null)"
+        rm -rf "$build"
+    else
+        warn "build or install failed; build directory kept: $build"
+        return 1
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# dns
+# -----------------------------------------------------------------------------
+dns_active() {
+    # here-string, not a pipe: with pipefail, grep -q closing the pipe early
+    # could make a match look like a failure
+    grep -q -- "${ADGUARD_V4%% *}" <<< "$(resolvectl dns 2>/dev/null)"
+}
+
+dns_on() {
+    section "DNS: AdGuard"
+    systemctl is-active --quiet systemd-resolved || die "systemd-resolved is not running"
+    rm -f "$DNS_OFF_MARK"
+    if dns_active && [[ -f "$RESOLVED_DROPIN" ]]; then
+        say "already active"
+        return 0
+    fi
+    say "three things are written (sudo):"
+    say "  $NM_DROPIN        NetworkManager hands DNS to systemd-resolved"
+    say "  $RESOLVED_DROPIN  AdGuard for all domains (IPv4 + IPv6)"
+    say "  /etc/resolv.conf -> resolved's stub, if it is not already"
+    sudo install -Dm644 /dev/stdin "$NM_DROPIN" <<'EOF' || die "could not write $NM_DROPIN"
+# Written by `dots dns on`. NetworkManager registers per-link DNS with
+# systemd-resolved instead of writing resolv.conf itself.
+[main]
+dns=systemd-resolved
+EOF
+    sudo install -Dm644 /dev/stdin "$RESOLVED_DROPIN" <<EOF || die "could not write $RESOLVED_DROPIN"
+# Written by \`dots dns on\`; removed by \`dots dns off\`.
+# Domains=~. sends every lookup to these servers, ahead of the DNS a network
+# hands out. FallbackDNS empty: AdGuard or nothing, no silent fallback.
+[Resolve]
+DNS=$ADGUARD_V4 $ADGUARD_V6
+Domains=~.
+FallbackDNS=
+EOF
+    local stub=/run/systemd/resolve/stub-resolv.conf
+    if [[ -e "$stub" && "$(readlink -f /etc/resolv.conf)" != "$(readlink -f "$stub")" ]]; then
+        sudo ln -sf "$stub" /etc/resolv.conf
+    fi
+    sudo systemctl restart systemd-resolved NetworkManager
+    sleep 2     # links come back and register their DNS
+    dns_verify
+}
+
+dns_verify() {
+    local ok=true
+    if dns_active; then say "[ok]   AdGuard listed by resolvectl dns"
+    else warn "[FAIL] AdGuard not listed by resolvectl dns"; ok=false; fi
+    if grep -q '~\.' <<< "$(resolvectl domain 2>/dev/null)"; then say "[ok]   catch-all route (~.) active"
+    else warn "[FAIL] catch-all route (~.) not active"; ok=false; fi
+    if resolvectl query example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
+    else warn "[FAIL] example.com does not resolve"; ok=false; fi
+    $ok || { warn "AdGuard is NOT reliably in use. Inspect: resolvectl status"; return 1; }
+}
+
+dns_off() {
+    section "DNS: network default"
+    mkdir -p "$STATE_DIR"
+    touch "$DNS_OFF_MARK"       # setup/update leave DNS alone from now on
+    if [[ ! -f "$RESOLVED_DROPIN" ]]; then
+        say "AdGuard drop-in not present; nothing to remove"
+        return 0
+    fi
+    say "removing $RESOLVED_DROPIN (sudo); each network's own DNS applies again"
+    sudo rm -f "$RESOLVED_DROPIN" || die "could not remove $RESOLVED_DROPIN"
+    sudo systemctl restart systemd-resolved NetworkManager
+    sleep 2
+    if resolvectl query example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
+    else warn "[FAIL] example.com does not resolve. Inspect: resolvectl status"; return 1; fi
+}
+
+cmd_dns() {
+    case "${1:-}" in
+        on)  dns_on ;;
+        off) dns_off ;;
+        *)   die "usage: dots dns on|off" ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# autologin: hyprlock as the login screen (per machine)
+# -----------------------------------------------------------------------------
+sddm_session() {
+    local s c
+    s="$(sudo sed -n 's|^Session=.*/\(.*\)\.desktop$|\1|p' /var/lib/sddm/state.conf 2>/dev/null | head -n1)"
+    if [[ -z "$s" ]]; then
+        for c in hyprland-uwsm hyprland; do
+            [[ -f "/usr/share/wayland-sessions/$c.desktop" ]] && { s="$c"; break; }
+        done
+    fi
+    [[ -n "$s" ]] || die "no Hyprland session file in /usr/share/wayland-sessions"
+    echo "$s"
+}
+
+cmd_autologin() {
+    local gate="$STATE_DIR/lock-on-login" conf=/etc/sddm.conf session stamp
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    case "${1:-}" in
+        on)
+            have hyprlock || die "hyprlock not installed"
+            session="$(sddm_session)"
+            sudo test -f "$conf" && sudo cp "$conf" "$conf.bak-$stamp"
+            printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' "$USER" "$session" \
+                | sudo tee "$conf" >/dev/null || die "could not write $conf"
+            mkdir -p "$STATE_DIR" && touch "$gate"
+            say "on: autologin as $USER into '$session'; hyprlock locks at session start"
+            say "test before rebooting:  hyprlock   (must show the lock screen and unlock)"
+            ;;
+        off)
+            session="$(sddm_session)"
+            sudo test -f "$conf" && sudo cp "$conf" "$conf.bak-$stamp"
+            printf '[Autologin]\nSession=%s\n' "$session" | sudo tee "$conf" >/dev/null \
+                || die "could not write $conf"
+            rm -f "$gate"
+            say "off: the SDDM greeter is the login screen again"
+            ;;
+        *) die "usage: dots autologin on|off" ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# agent: the computer-agent repository
+# -----------------------------------------------------------------------------
+cmd_agent() {
+    section "computer-agent"
+    have git || die "git not found"
+    if [[ -d "$AGENT_DIR/.git" ]]; then
+        if ! git -C "$AGENT_DIR" diff --quiet || ! git -C "$AGENT_DIR" diff --cached --quiet; then
+            die "$AGENT_DIR has local changes: commit or stash them, then re-run"
+        fi
+        git -C "$AGENT_DIR" pull --ff-only || die "pull failed in $AGENT_DIR"
+    else
+        git clone "$AGENT_URL" "$AGENT_DIR" || die "clone failed: $AGENT_URL"
+    fi
+    [[ -x "$AGENT_DIR/install.sh" ]] || die "$AGENT_DIR/install.sh missing or not executable"
+    "$AGENT_DIR/install.sh" "$@"
+}
+
+# -----------------------------------------------------------------------------
+# apply: per-user steps (no root)
+# -----------------------------------------------------------------------------
+apply_repo_config() {
+    [[ -d "$GIT_DIR" ]] || { say "no bare repo at $GIT_DIR (working from a normal clone): skipped"; return 0; }
+    dotfiles config core.excludesFile "$DOT_DIR/ignore"
+    dotfiles config status.showUntrackedFiles no
+    # A bare clone has no remote-tracking refs: without these two, ahead/behind
+    # never shows and `origin/main` does not exist.
+    dotfiles config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    if dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+        dotfiles branch --quiet --set-upstream-to=origin/main main 2>/dev/null || true
+    fi
+    say "repo settings in place"
+}
+
+apply_theme() {
+    local ts="$HOME/.local/bin/theme-switch"
+    [[ -x "$ts" ]] || { say "theme-switch not present yet: skipped"; return 0; }
+    if "$ts" --seed >/dev/null; then say "theme files generated"
+    else warn "theme-switch --seed failed"; fi
+}
+
+# EasyEffects reads presets from its own data dir. The live file is a link to
+# the tracked one, so a preset edited in the app shows up in `dotfiles status`.
+apply_easyeffects() {
+    is_laptop || return 0
+    local src dst_dir="${XDG_DATA_HOME:-$HOME/.local/share}/easyeffects/output" dst name
+    for src in "$DOT_DIR/easyeffects/"*.json; do
+        [[ -f "$src" ]] || continue
+        name="${src##*/}"
+        dst="$dst_dir/$name"
+        mkdir -p "$dst_dir"
+        if [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]]; then
+            continue
+        fi
+        if [[ -e "$dst" && ! -L "$dst" ]] && ! cmp -s "$src" "$dst"; then
+            mkdir -p "$STATE_DIR/backup"
+            cp "$dst" "$STATE_DIR/backup/$name.$(date +%Y%m%d-%H%M%S)"
+            warn "EasyEffects preset '$name' differed from the repo copy: old file saved in $STATE_DIR/backup"
+        fi
+        ln -sfn "$src" "$dst"
+        say "linked EasyEffects preset: $name"
+    done
+}
+
+apply_laptop_tools() {
+    is_laptop || return 0
+    if [[ -f "$HOME/.config/systemd/user/edgepad.service" && ! -x "$HOME/.local/bin/edgepad" ]]; then
+        warn "edgepad is not installed. Its upstream installer (read it first):"
+        warn "  curl -fsSL https://raw.githubusercontent.com/assembledev/edgepad/main/install.sh | sh"
+    fi
+}
+
+apply_report_packages() {
+    have pacman || return 0
+    local missing
+    mapfile -t missing < <(missing_packages)
+    if (( ${#missing[@]} )); then
+        warn "listed but not installed: ${missing[*]}"
+        warn "  run: dots packages"
+    fi
+}
+
+apply_report_system() {
+    have pacman || return 0
+    [[ -f "$DOT_DIR/system/PKGBUILD" ]] || return 0
+    system_current || warn "dotfiles-system is missing or older than the repo. Run: dots system"
+}
+
+apply_reload() {
+    if systemctl --user is-active --quiet quickshell 2>/dev/null; then
+        systemctl --user restart quickshell && say "restarted quickshell"
+    fi
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && have hyprctl; then
+        hyprctl reload >/dev/null 2>&1 && say "reloaded Hyprland"
+    fi
+}
+
+cmd_apply() {
+    section "Apply"
+    mkdir -p "$STATE_DIR"
+    apply_repo_config
+    apply_theme
+    apply_easyeffects
+    apply_laptop_tools
+    systemctl --user daemon-reload 2>/dev/null || true
+    apply_report_packages
+    apply_report_system
+    apply_reload
+}
+
+# -----------------------------------------------------------------------------
+# update / setup
+# -----------------------------------------------------------------------------
+cmd_update() {
+    section "Update"
+    [[ -d "$GIT_DIR" ]] || die "no bare repo at $GIT_DIR. Fresh machine: run bootstrap.sh"
+    dotfiles config status.showUntrackedFiles no
+    if ! dotfiles diff --quiet || ! dotfiles diff --cached --quiet; then
+        dotfiles status --short >&2
+        die "uncommitted changes above: commit or stash them, then re-run"
+    fi
+    dotfiles pull --ff-only || die "pull failed (local commits not on GitHub, or diverged history)"
+    # The pull may have replaced this file: continue with the new one.
+    exec "$HOME/.local/bin/dots" apply
+}
+
+cmd_setup() {
+    cmd_packages || warn "some packages failed; continuing"
+    cmd_system || warn "system package not installed; continuing"
+    cmd_apply
+    if [[ -e "$DNS_OFF_MARK" ]]; then
+        section "DNS"
+        say "left alone (dots dns off was used on this machine)"
+    else
+        dns_on || warn "DNS setup incomplete"
+    fi
+    section "Per machine, once"
+    say "gh auth login                 git credentials for GitHub"
+    say "\$HOME/.config/git/local      private git settings (untracked)"
+    say "dots autologin on             optional: hyprlock as the login screen"
+    say "dots agent                    optional: local AI agent"
+    say "music panel                   spotify-connect.py login, then: spotify-connect.py reader"
+}
+
+# -----------------------------------------------------------------------------
+# doctor: read-only
+# -----------------------------------------------------------------------------
+cmd_doctor() {
+    local problems=0 v missing
+    bad() { warn "$*"; problems=$((problems + 1)); }
+
+    section "Machine"
+    if is_laptop; then say "role: laptop"; else say "role: desktop"; fi
+
+    section "Repository"
+    if [[ -d "$GIT_DIR" ]]; then
+        say "bare repo: $GIT_DIR"
+        if dotfiles diff --quiet && dotfiles diff --cached --quiet; then say "work tree: clean"
+        else bad "work tree has uncommitted changes (dotfiles status)"; fi
+        if dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+            say "ahead/behind origin/main (as of last fetch): $(dotfiles rev-list --left-right --count main...origin/main 2>/dev/null | tr '\t' '/')"
+        else
+            bad "no origin/main tracking ref (run: dots apply, then dotfiles fetch)"
+        fi
+    else
+        say "no bare repo at $GIT_DIR"
+    fi
+
+    section "Packages"
+    if have pacman; then
+        mapfile -t missing < <(missing_packages)
+        if (( ${#missing[@]} )); then bad "not installed: ${missing[*]}"; else say "all listed packages installed"; fi
+        if system_current; then say "dotfiles-system: $(pacman -Q dotfiles-system | cut -d' ' -f2), matches the repo"
+        else bad "dotfiles-system missing or older than the repo (dots system)"; fi
+    else
+        bad "pacman not found"
+    fi
+
+    section "Hyprland"
+    if have Hyprland; then
+        v="$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+        if [[ -n "$v" && "$(printf '%s\n' "$HYPR_MIN" "$v" | sort -V | head -n1)" == "$HYPR_MIN" ]]; then
+            say "version $v"
+        else
+            bad "version '${v:-unknown}' is older than $HYPR_MIN: the Lua config will not load"
+        fi
+        if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+            v="$(hyprctl configerrors 2>/dev/null)"
+            if [[ -z "${v//[[:space:]]/}" || "$v" == "no errors" ]]; then say "config: no errors"
+            else bad "config errors: $v"; fi
+        fi
+    else
+        bad "Hyprland not installed"
+    fi
+
+    section "Session units"
+    if systemctl --user is-system-running >/dev/null 2>&1 || [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+        v="$(systemctl --user list-units --failed --plain --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+        if [[ -n "${v// /}" ]]; then bad "failed user units: $v"; else say "no failed user units"; fi
+    fi
+
+    section "DNS"
+    if [[ -e "$DNS_OFF_MARK" ]]; then say "AdGuard switched off on this machine (dots dns on re-enables)"
+    elif have resolvectl && dns_active; then say "AdGuard active"
+    else bad "AdGuard not active (dots dns on, or dots dns off to keep the network's DNS)"; fi
+
+    if is_laptop; then
+        section "Laptop"
+        for v in "$DOT_DIR/easyeffects/"*.json; do
+            [[ -f "$v" ]] || continue
+            if [[ -L "${XDG_DATA_HOME:-$HOME/.local/share}/easyeffects/output/${v##*/}" ]]; then
+                say "EasyEffects preset linked: ${v##*/}"
+            else
+                bad "EasyEffects preset not linked: ${v##*/} (dots apply)"
+            fi
+        done
+        if [[ -x /usr/lib/dotfiles/power-helper ]] && sudo -n -l /usr/lib/dotfiles/power-helper >/dev/null 2>&1; then
+            say "power-helper usable without a password"
+        else
+            bad "power-helper not usable (dots system; user must be in group wheel)"
+        fi
+    fi
+
+    echo
+    if (( problems )); then
+        printf '%d problem(s).\n' "$problems"
+        return 1
+    fi
+    echo "All good."
+}
+
+usage() { sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+    setup)     cmd_setup ;;
+    update)    cmd_update ;;
+    apply)     cmd_apply ;;
+    packages)  cmd_packages ;;
+    system)    shift; cmd_system "${1:-}" ;;
+    dns)       shift; cmd_dns "${1:-}" ;;
+    autologin) shift; cmd_autologin "${1:-}" ;;
+    agent)     shift; cmd_agent "$@" ;;
+    doctor)    cmd_doctor ;;
+    ""|-h|--help|help) usage ;;
+    *) echo "dots: unknown command '$1'" >&2; usage >&2; exit 2 ;;
+esac

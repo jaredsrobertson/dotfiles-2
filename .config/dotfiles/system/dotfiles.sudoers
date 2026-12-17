@@ -1,0 +1,4 @@
+# Installed by the dotfiles-system package as /etc/sudoers.d/dotfiles.
+# Passwordless root for three root-owned helpers in /usr/lib/dotfiles. Each
+# one accepts only fixed arguments (see the scripts); boot-windows takes none.
+%wheel ALL=(root) NOPASSWD: /usr/lib/dotfiles/power-helper, /usr/lib/dotfiles/update-greeter "", /usr/lib/dotfiles/boot-windows ""

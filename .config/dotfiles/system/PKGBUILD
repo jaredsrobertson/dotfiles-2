@@ -1,0 +1,34 @@
+# dotfiles-system: the root-owned part of the dotfiles, owned by pacman so it
+# can be upgraded and removed cleanly. Built and installed by `dots system`.
+# Bump pkgrel when a file below changes (dots system rebuilds on any change
+# anyway; the number is for `pacman -Q`).
+pkgname=dotfiles-system
+pkgver=1
+pkgrel=1
+pkgdesc="Root helpers, sudoers rule and system config for the dotfiles"
+arch=(any)
+url="https://github.com/jaredsrobertson/dotfiles-2"
+license=(MIT)
+depends=(sudo efibootmgr)
+source=(power-helper update-greeter boot-windows dotfiles.sudoers legion-on-demand.conf)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP)
+
+build() {
+    # A broken sudoers file can lock sudo: refuse to package one.
+    visudo -cf "$srcdir/dotfiles.sudoers" >/dev/null
+    local f
+    for f in power-helper update-greeter boot-windows; do
+        bash -n "$srcdir/$f"
+    done
+}
+
+package() {
+    install -Dm755 -t "$pkgdir/usr/lib/dotfiles" \
+        "$srcdir/power-helper" "$srcdir/update-greeter" "$srcdir/boot-windows"
+
+    # /etc/sudoers.d is 0750 on Arch; match it so pacman does not warn.
+    install -dm750 "$pkgdir/etc/sudoers.d"
+    install -m440 "$srcdir/dotfiles.sudoers" "$pkgdir/etc/sudoers.d/dotfiles"
+
+    install -Dm644 "$srcdir/legion-on-demand.conf" "$pkgdir/etc/modprobe.d/legion-on-demand.conf"
+}

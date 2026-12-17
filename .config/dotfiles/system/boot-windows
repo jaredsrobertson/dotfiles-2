@@ -1,0 +1,27 @@
+#!/bin/bash
+# =============================================================================
+# boot-windows — make the next boot (only the next one) start Windows
+#
+# Installed root-owned to /usr/lib/dotfiles by the dotfiles-system package,
+# with a passwordless sudoers rule that allows it with no arguments only.
+# Sets UEFI BootNext to the "Windows Boot Manager" entry. Does not reboot:
+# scripts/reboot-windows.sh does that as the user.
+#
+# Exit: 0 set, 2 called with arguments, 3 no Windows entry, 4 efibootmgr failed.
+# =============================================================================
+set -u
+PATH=/usr/sbin:/usr/bin
+
+[[ $# -eq 0 ]] || exit 2
+
+id=""
+while IFS= read -r line; do
+    if [[ "$line" =~ ^Boot([0-9A-Fa-f]{4})\*?[[:space:]]+Windows\ Boot\ Manager ]]; then
+        id="${BASH_REMATCH[1]}"
+        break
+    fi
+done < <(efibootmgr 2>/dev/null)
+
+[[ -n "$id" ]] || exit 3
+efibootmgr -n "$id" >/dev/null || exit 4
+logger -t boot-windows "BootNext set to $id (Windows Boot Manager)"
