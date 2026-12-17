@@ -1,0 +1,84 @@
+-- =============================================================================
+-- Host: laptop  (Intel + Nvidia RTX 4070 Laptop, internal eDP-1/eDP-2)
+--
+-- Selected at runtime by hyprland.lua (hw.isLaptop).
+-- =============================================================================
+
+-- GPU pick. The BIOS/Vantage MUX decides which GPU drives the panel, and
+-- Windows can flip it, so the mode is detected every launch from sysfs:
+--   Discrete -> NVIDIA only. AQ_DRM_DEVICES = nvidia.
+--   Hybrid   -> Intel drives the panel; NVIDIA owns HDMI/DP. Any GPU listed in
+--               AQ_DRM_DEVICES is held open by Hyprland and never sleeps, so
+--               NVIDIA is added only if an external display is plugged in at
+--               login (plugging one in later needs a re-login). Firefox/Zen
+--               VA-API is pinned to Intel's render node (MOZ_DRM_DEVICE) so the
+--               video decoder doesn't open and wake NVIDIA.
+-- Card lookup + external-display probe: hw.lua (same as the SDDM greeter).
+do
+    local hw   = require("hw")
+    local card = hw.cards()
+
+    if card.intel and card.nvidia then
+        local devices = hw.card(card.intel)
+        if hw.externalConnected(card.nvidia) then
+            devices = devices .. ":" .. hw.card(card.nvidia)
+        end
+        hl.env("AQ_DRM_DEVICES", devices)
+
+        local intelRender = hw.renders().intel
+        if intelRender then
+            hl.env("MOZ_DRM_DEVICE", "/dev/dri/renderD" .. intelRender, true)
+        end
+    elseif card.nvidia or card.intel then
+        hl.env("AQ_DRM_DEVICES", hw.card(card.nvidia or card.intel))
+    end
+end
+
+-- Internal panel — `preferred` reads the panel's best advertised mode from
+-- EDID. Scale is a user preference, so it stays explicit.
+-- The connector name depends on the MUX: eDP-1 on NVIDIA (Discrete), eDP-2 on
+-- Intel (Hybrid). Same panel, so the same rule for both.
+for _, output in ipairs({ "eDP-1", "eDP-2" }) do
+    hl.monitor({
+        output   = output,
+        -- `highrr` = highest refresh at the best resolution. Plain `preferred`
+        -- picks the EDID preferred-mode flag, which on this panel is 60Hz.
+        -- Low Power (hypr/power.lua): 60 Hz, named explicitly. "preferred"
+        -- is not 60 Hz on this panel once Intel drives it (Hybrid).
+        mode     = require("power").lowPower() and "2560x1600@60" or "highrr",
+        position = "auto",
+        scale    = 1.33,
+    })
+end
+
+-- Wildcard fallback for any external display (dock/HDMI/DP)
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "auto",
+    scale    = "auto",
+})
+
+hl.config({
+    input = {
+        touchpad = {
+            disable_while_typing = false,
+            natural_scroll       = true,   -- content follows fingers
+            clickfinger_behavior = true,   -- 2-finger click = right, 3 = middle
+            -- scroll_factor     = 0.7,    -- uncomment for slower scrolling
+        },
+    },
+
+    -- Workspace swipe feel
+    gestures = {
+        workspace_swipe_distance                 = 700,
+        workspace_swipe_cancel_ratio             = 0.2,
+        workspace_swipe_min_speed_to_force       = 5,
+        workspace_swipe_direction_lock           = true,
+        workspace_swipe_direction_lock_threshold = 10,
+        workspace_swipe_create_new               = true,
+    },
+})
+
+-- Three-finger horizontal swipe: previous / next workspace
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
