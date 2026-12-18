@@ -8,7 +8,7 @@
 --     { mouse = true }       mouse bind
 --
 -- This file is also the data source for the SUPER+/ overlay
--- (parse-keybinds.py reads `hyprctl binds -j`). Use the local bind() helper:
+-- (KeybindsOverlay.qml reads `hyprctl binds -j`). Use the local bind() helper:
 --
 --     section("Windows")
 --     bind(keys, dispatcher, "Label")                 -- listed under Windows

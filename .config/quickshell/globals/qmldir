@@ -1,0 +1,12 @@
+module globals
+singleton Theme 1.0 Theme.qml
+singleton Config 1.0 Config.qml
+singleton SystemState 1.0 SystemState.qml
+singleton ShellBus 1.0 ShellBus.qml
+singleton Music 1.0 Music.qml
+singleton Power 1.0 Power.qml
+singleton Sound 1.0 Sound.qml
+singleton Notifs 1.0 Notifs.qml
+singleton Net 1.0 Net.qml
+singleton Bt 1.0 Bt.qml
+singleton Appearance 1.0 Appearance.qml

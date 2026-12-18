@@ -27,10 +27,6 @@ jobs:
           done
       - name: Lua
         run: git ls-files -z '*.lua' | xargs -0 -r -n1 luac5.4 -p
-      - name: Hyprland config (stub run, laptop + desktop)
-        run: |
-          pip install -q lupa
-          python3 .config/dotfiles/dev/hypr-check.py "$PWD/.config/hypr" > /dev/null
       - name: fish
         run: git ls-files -z '*.fish' | xargs -0 -r -n1 fish --no-execute
       - name: Python

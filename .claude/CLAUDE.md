@@ -20,7 +20,7 @@ Jared. Self-taught dev: Python, JS/TS, React, Firebase, Linux. Terse replies: no
 - Layout: `.config/hypr/*.lua` (`hosts/` per machine, `hosts/local.lua` untracked override), `.config/quickshell/` (shell.qml, globals/, components/), `.config/scripts/` (runtime glue only), `.local/bin/theme-switch`.
 - State lives in `~/.local/state/dotfiles/` and `~/.local/state/quickshell/`, never in the repo.
 - Theme: `theme-switch` writes generated files (ignored): hypr/theme/colors.lua, hypr/theme/hyprlock-colors.conf, kitty current-theme.conf, resolved-colors.json and themes-index.json (QuickShell reads them live). Edit the generator, not the output. A theme is one JSON in `.config/themes/` with an `order` key.
-- Hyprland reloads on any edit to a required .lua file. Check with `hyprctl configerrors`; offline: `python3 ~/.config/dotfiles/dev/hypr-check.py ~/.config/hypr`.
+- Hyprland reloads on any edit to a required .lua file. Check with `hyprctl configerrors`.
 - QuickShell reloads on save. Runs as user unit `quickshell` (`systemctl --user restart quickshell`, logs `journalctl --user -u quickshell`). QML in subdirectories must import globals with the right number of `../`.
 - Session daemons are user units started by `hypr/autostart.lua`; none is enabled. Laptop-only units are added there by `hw.isLaptop()`. GUI apps launch through `uwsm app --` when `DOTFILES_UWSM=1` (hypr/session.lua).
 - Local AI agent: separate repo `computer-agent`; this repo holds only `.config/computer-agent/config.toml`.

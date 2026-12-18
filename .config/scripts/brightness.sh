@@ -20,6 +20,8 @@
 #                     (the QuickShell OSD); nothing with no backend
 #   dim               save current, drop to 10% (idle warning)
 #   restore           restore the value saved by `dim`
+#   watch             print a line whenever the kernel backlight changes, until
+#                     killed (QuickShell follows it); exits at once without one
 #
 # Why dim/restore are explicit: brightnessctl has -s/-r (save/restore) built in,
 # but ddcutil does not. To keep one interface across both backends we manage the
@@ -158,8 +160,14 @@ case "$CMD" in
             fi
         fi
         ;;
+    watch)
+        [[ "$BACKEND" == "brightnessctl" ]] || exit 0
+        dev="${BL[1]:-}"
+        [[ -n "$dev" ]] || { for _bl in /sys/class/backlight/*; do dev="${_bl##*/}"; break; done; }
+        exec inotifywait -q -m -e modify "/sys/class/backlight/$dev/brightness"
+        ;;
     *)
-        echo "Usage: brightness.sh {has|get|set <pct>|up [step]|down [step]|dim|restore}" >&2
+        echo "Usage: brightness.sh {has|get|set <pct>|up [step]|down [step]|dim|restore|watch}" >&2
         exit 1
         ;;
 esac

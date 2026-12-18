@@ -1,20 +1,38 @@
 #!/usr/bin/env bash
 # =============================================================================
-# sysinfo.sh — Collect system info for QuickShell PcInfoPage + WifiPage
+# sysinfo.sh — system info for QuickShell (SystemMonitors.qml), key=value lines
 #
-# Outputs key=value pairs, polled by SystemMonitors.qml Timer (3s).
-# Hardware-agnostic: CPU temp + network interface auto-adapt per machine.
+#   sysinfo.sh static              once at startup: kernel, hostname, boot time,
+#                                  CPU / GPU model, backlight=0|1
+#   sysinfo.sh poll [dev] [gpu]    CPU usage + temp, memory, disk, uptime;
+#                                  rx/tx byte counters of network device `dev`
+#                                  (QML turns two polls into a speed);
+#                                  with "gpu": GPU temp, usage and VRAM
 #
-# Usage: sysinfo.sh [net_device] [gpu]
-#   net_device: optional, e.g. "wlan0" or "enp5s0" — passed by QML (the primary
-#               interface). If omitted, network stats are skipped.
-#   gpu:        when "gpu", also emit GPU temp/usage/VRAM (nvidia-smi). QML passes
-#               it only while a menu is open — nvidia-smi is the one costly call.
-#               A runtime-suspended NVIDIA GPU (Hybrid laptop) is not touched:
-#               emits gpu_asleep=1 instead, since hwmon/nvidia-smi would wake it.
+# "gpu" is passed only while the PC page is open: nvidia-smi is the one costly
+# call (100-200 ms). A runtime-suspended NVIDIA GPU (Hybrid laptop) is not
+# touched: gpu_asleep=1 instead, since hwmon / nvidia-smi would wake it.
 #
 # CPU temp comes from cpu-temp.sh (k10temp -> coretemp -> thermal_zone0).
 # =============================================================================
+
+HERE="$(dirname "${BASH_SOURCE[0]}")"
+
+if [[ "${1:-}" == static ]]; then
+    echo "kernel=$(uname -r)"
+    echo "hostname=$(uname -n)"
+    echo "boot_speed=$(systemd-analyze 2>/dev/null | sed -n '1s/.*= //p')"
+    echo "cpu_model=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 \
+        | sed 's/(R)//g; s/(TM)//g; s/  */ /g')"
+    echo "gpu_model=$(sed -n 's/^Model:[[:space:]]*//p' /proc/driver/nvidia/gpus/*/information 2>/dev/null \
+        | head -n1 | sed 's/NVIDIA GeForce //')"
+    "$HERE/brightness.sh" has && echo "backlight=1" || echo "backlight=0"
+    exit 0
+fi
+
+[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | poll [net_device] [gpu]" >&2; exit 2; }
+NET_DEV="${2:-}"
+WANT_GPU="${3:-}"
 
 PREV_STAT="${XDG_RUNTIME_DIR:-/tmp}/sysinfo-cpu-prev"
 
@@ -37,13 +55,11 @@ fi
 echo "$busy $total" > "$PREV_STAT"
 
 # --- CPU temp (single source of truth: cpu-temp.sh) ---
-cpu_temp="$("${BASH_SOURCE[0]%/*}/cpu-temp.sh" 2>/dev/null)"
+cpu_temp="$("$HERE/cpu-temp.sh" 2>/dev/null)"
 [[ -n "$cpu_temp" ]] && echo "cpu_temp=$cpu_temp"
 
-# --- GPU (menu-only — nvidia-smi is the single costly call, ~100-200ms) ---
-# Gated behind the "gpu" arg, passed by SystemMonitors only while a menu is
-# open. The bar keys off CPU temp, so GPU never needs polling at idle.
-if [[ "${2:-}" == "gpu" ]]; then
+# --- GPU (only when asked) ---
+if [[ "$WANT_GPU" == "gpu" ]]; then
     # NVIDIA display controller's runtime-PM state (bash reads, no spawns).
     _nv_status=""
     for _pci in /sys/bus/pci/devices/*; do
@@ -89,7 +105,7 @@ if [[ "${2:-}" == "gpu" ]]; then
     fi
 fi
 
-# --- RAM + Swap (MiB via free) ---
+# --- RAM (MiB) ---
 free -m | awk '
     /^Mem:/  { printf "ram_used=%d\nram_total=%d\n",  $3, $2 }
 '
@@ -97,18 +113,12 @@ free -m | awk '
 # --- Disk (root partition, GiB) ---
 df -BG / | awk 'NR==2 { gsub("G",""); printf "disk_used=%d\ndisk_total=%d\n", $3, $2 }'
 
-# --- Network stats (only if a device was passed) ---
-NET_DEV="${1:-}"
+# --- Network counters (only if a device was passed) ---
 if [[ -n "$NET_DEV" ]]; then
-    # Raw cumulative byte counters — QML calculates speed from delta between polls
     RX_FILE="/sys/class/net/$NET_DEV/statistics/rx_bytes"
     TX_FILE="/sys/class/net/$NET_DEV/statistics/tx_bytes"
     [[ -f "$RX_FILE" ]] && echo "net_rx_bytes=$(cat "$RX_FILE")"
     [[ -f "$TX_FILE" ]] && echo "net_tx_bytes=$(cat "$TX_FILE")"
-
-    # (net detail — gateway/dns/band/freq/linkspeed — removed: collected but
-    #  never rendered by any QuickShell page. rx/tx bytes above feed the
-    #  bar's live speed and are kept.)
 fi
 
 # --- Uptime (calculated from /proc/uptime — no process spawn) ---

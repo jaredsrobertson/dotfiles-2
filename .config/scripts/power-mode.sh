@@ -8,6 +8,7 @@
 #   power-mode.sh gaming-off         back to the mode before Gaming, DND off
 #   power-mode.sh unplugged          Gaming off; Max Power -> Balanced
 #   power-mode.sh restore            login: re-apply the saved mode (no reload)
+#   power-mode.sh mux hybrid|discrete   set the GPU MUX and reboot (Legion)
 #   power-mode.sh status             key=value lines for QuickShell (Power.qml)
 #
 # Each mode sets every layer at once:
@@ -165,6 +166,13 @@ case "${1:-}" in
         [[ "$(current_mode)" == max ]] && set_mode balanced
         ;;
     restore)          rm -f "$GAMING_FILE" "$PREV_FILE"; apply_system "$(current_mode)" ;;
+    mux)
+        case "${2:-}" in hybrid|discrete) ;; *) echo "usage: power-mode.sh mux hybrid|discrete" >&2; exit 2 ;; esac
+        # The helper reboots on success, so getting past it means it failed.
+        sudo -n "$POWER_HELPER" mux "$2" >/dev/null 2>&1
+        notify-send -u critical -a "Power" "GPU switch failed" "Could not set the MUX. Run: dots doctor"
+        exit 1
+        ;;
     status)           status ;;
-    *) echo "usage: power-mode.sh low|balanced|max|gaming-on|gaming-off|unplugged|restore|status" >&2; exit 2 ;;
+    *) echo "usage: power-mode.sh low|balanced|max|gaming-on|gaming-off|unplugged|restore|mux <mode>|status" >&2; exit 2 ;;
 esac
