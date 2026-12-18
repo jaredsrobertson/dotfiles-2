@@ -100,7 +100,8 @@ cmd_packages() {
 # system: the dotfiles-system package
 # -----------------------------------------------------------------------------
 system_hash() {
-    find "$DOT_DIR/system" -maxdepth 1 -type f -print0 2>/dev/null | sort -z \
+    # -L: hw.lua is a link to the session's copy; its content counts
+    find -L "$DOT_DIR/system" -maxdepth 1 -type f -print0 2>/dev/null | sort -z \
         | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1
 }
 
@@ -119,13 +120,15 @@ cmd_system() {
     fi
     local build
     build="$(mktemp -d)" || die "mktemp failed"
-    cp "$DOT_DIR/system/"* "$build/"
+    cp -L "$DOT_DIR/system/"* "$build/"
     say "building in $build; pacman asks for your password to install"
     if ( cd "$build" && makepkg --syncdeps --install --force --clean ); then
         mkdir -p "$STATE_DIR"
         system_hash > "$STATE_DIR/system.sha256"
         say "installed: $(pacman -Q dotfiles-system 2>/dev/null)"
         rm -rf "$build"
+        # The greeter's colors live outside the package: give it the current theme's.
+        "$HOME/.local/bin/theme-switch" --greeter || true
     else
         warn "build or install failed; build directory kept: $build"
         return 1

@@ -13,6 +13,8 @@
 #                             # so the files exist before the first login.
 #   theme-switch <id> --seed  # Seed a specific theme's config files
 #   theme-switch --status     # Print current theme without switching
+#   theme-switch --greeter    # Give the login screen the current theme's colors
+#                             # (run by `dots system` after installing it)
 # =============================================================================
 # shellcheck disable=SC2154  # color and app variables come from the jq eval below
 set -euo pipefail
@@ -412,6 +414,7 @@ update_login_screen() {
 ACCENT_OVERRIDE=""
 TARGET=""
 SEED=false
+GREETER=false
 
 case "${1:-}" in
     "")
@@ -433,6 +436,10 @@ case "${1:-}" in
         ;;
     --seed)
         SEED=true
+        TARGET="$(get_current)"
+        ;;
+    --greeter)
+        GREETER=true
         TARGET="$(get_current)"
         ;;
     next)
@@ -514,6 +521,12 @@ if [[ "$SEED" == true ]]; then
     commit_staged_files
     log "Seeded config files for $THEME_NAME (no wallpaper/sudo/ipc)"
     echo "Seeded config files for: $THEME_NAME"
+    exit 0
+fi
+
+if [[ "$GREETER" == true ]]; then
+    update_login_screen
+    echo "Login screen colors: $THEME_NAME"
     exit 0
 fi
 

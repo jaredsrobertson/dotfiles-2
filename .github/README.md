@@ -36,9 +36,10 @@ Every command checks before it acts; re-running is safe.
 
 Only the `dotfiles-system` package (`.config/dotfiles/system/`), installed by pacman:
 
-- `/usr/lib/dotfiles/power-helper`, `update-greeter`, `boot-windows`: three helpers that accept fixed arguments only
-- `/etc/sudoers.d/dotfiles`: passwordless rule for those three, group `wheel`
+- `/usr/lib/dotfiles/power-helper`, `update-greeter`, `boot-windows`, `set-dns`: four helpers that accept fixed arguments only
+- `/etc/sudoers.d/dotfiles`: passwordless rule for those four, group `wheel`
 - `/etc/modprobe.d/legion-on-demand.conf`
+- SDDM greeter: `/etc/sddm.conf.d/10-hyprland.conf`, theme `/usr/share/sddm/themes/hypr-greeter/`, and the Hyprland config the greeter runs in (`/var/lib/sddm/.config/hypr/`)
 
 `pacman -R dotfiles-system` removes all of it. Nothing in `$HOME` is ever run as root.
 

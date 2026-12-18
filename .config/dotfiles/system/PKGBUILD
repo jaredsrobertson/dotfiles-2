@@ -4,14 +4,15 @@
 # anyway; the number is for `pacman -Q`).
 pkgname=dotfiles-system
 pkgver=1
-pkgrel=2
-pkgdesc="Root helpers, sudoers rule and system config for the dotfiles"
+pkgrel=3
+pkgdesc="Root helpers, sudoers rule, SDDM greeter and system config for the dotfiles"
 arch=(any)
 url="https://github.com/jaredsrobertson/dotfiles-2"
 license=(MIT)
-depends=(sudo efibootmgr)
-source=(power-helper update-greeter boot-windows set-dns dotfiles.sudoers legion-on-demand.conf)
-sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP)
+depends=(sudo efibootmgr sddm)
+source=(power-helper update-greeter boot-windows set-dns dotfiles.sudoers legion-on-demand.conf
+        sddm-hyprland.conf greeter-Main.qml greeter-metadata.desktop greeter-hyprland.lua hw.lua)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP)
 
 build() {
     # A broken sudoers file can lock sudo: refuse to package one.
@@ -31,4 +32,17 @@ package() {
     install -m440 "$srcdir/dotfiles.sudoers" "$pkgdir/etc/sudoers.d/dotfiles"
 
     install -Dm644 "$srcdir/legion-on-demand.conf" "$pkgdir/etc/modprobe.d/legion-on-demand.conf"
+
+    # SDDM greeter: config drop-in, theme, and the Hyprland config it runs in.
+    # theme.conf (the colors) is written into the theme directory later by
+    # update-greeter and belongs to no package.
+    install -Dm644 "$srcdir/sddm-hyprland.conf" "$pkgdir/etc/sddm.conf.d/10-hyprland.conf"
+    install -Dm644 "$srcdir/greeter-Main.qml" "$pkgdir/usr/share/sddm/themes/hypr-greeter/Main.qml"
+    install -Dm644 "$srcdir/greeter-metadata.desktop" "$pkgdir/usr/share/sddm/themes/hypr-greeter/metadata.desktop"
+    # The sddm user's home: owner and mode as sddm creates it, so pacman sees
+    # no difference. hw.lua is the session's own (hypr/hw.lua).
+    install -dm750 -o sddm -g sddm "$pkgdir/var/lib/sddm"
+    install -dm755 -o sddm -g sddm "$pkgdir/var/lib/sddm/.config" "$pkgdir/var/lib/sddm/.config/hypr"
+    install -m644 -o sddm -g sddm "$srcdir/greeter-hyprland.lua" "$pkgdir/var/lib/sddm/.config/hypr/hyprland.lua"
+    install -m644 -o sddm -g sddm "$srcdir/hw.lua" "$pkgdir/var/lib/sddm/.config/hypr/hw.lua"
 }
