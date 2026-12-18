@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/jaredsrobertson/dotfiles-2/main/.co
 | `dots apply` | per-user steps: repo settings, theme files, laptop preset link, reload | no |
 | `dots packages` | install `packages/base.txt` (+ `laptop.txt`) with paru | paru asks |
 | `dots system` | build + install the `dotfiles-system` package | pacman asks |
-| `dots dns on\|off` | AdGuard as system resolver / back to the network's DNS | sudo |
+| `dots dns [provider]` | system DNS for every network: show it, or switch (`adguard`, `cloudflare`, `google`, `quad9`, `auto`; `on` = AdGuard, `off` = auto) | helper |
 | `dots autologin on\|off` | hyprlock as login screen on this machine | sudo |
 | `dots agent` | clone or update `computer-agent`, run its installer | its installer asks |
 | `dots doctor` | read-only health report | no |
@@ -42,7 +42,7 @@ Only the `dotfiles-system` package (`.config/dotfiles/system/`), installed by pa
 
 `pacman -R dotfiles-system` removes all of it. Nothing in `$HOME` is ever run as root.
 
-`dots dns on` writes two drop-ins (`/etc/systemd/resolved.conf.d/adguard.conf`, `/etc/NetworkManager/conf.d/dns-resolved.conf`); `dots dns off` removes the first and remembers the choice.
+DNS is one system-wide choice, AdGuard by default: `dots dns <provider>` and the DNS picker on the Wi-Fi page set the same thing (`/usr/lib/dotfiles/set-dns` writes `/etc/systemd/resolved.conf.d/dotfiles-dns.conf`). `auto` hands DNS back to each network, which some public Wi-Fi login pages need. The choice is remembered per machine.
 
 ## Layout
 

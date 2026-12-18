@@ -1,0 +1,97 @@
+#!/bin/bash
+# =============================================================================
+# set-dns — the system's DNS resolver: one provider for every network
+#
+# Installed root-owned to /usr/lib/dotfiles by the dotfiles-system package,
+# with a passwordless sudoers rule for each provider id below (nothing else).
+#
+#   set-dns get      (any user) current=<id>, server=<its first address>, and
+#                    one line per choice: option=<id><TAB><label><TAB><detail>
+#   set-dns <id>     (root) switch to that provider
+#
+# A provider is written as a systemd-resolved drop-in with the catch-all
+# route (Domains=~.): every lookup on every network goes to it, ahead of the
+# DNS a network hands out, with no fallback. "auto" removes the drop-in: each
+# network's own DNS applies again (some login pages of public Wi-Fi need it).
+#
+# Exit: 0 done, 2 bad arguments, 3 systemd-resolved not running, 4 write failed.
+# =============================================================================
+set -u
+PATH=/usr/sbin:/usr/bin
+
+DROPIN=/etc/systemd/resolved.conf.d/dotfiles-dns.conf
+NM_DROPIN=/etc/NetworkManager/conf.d/dotfiles-dns.conf
+STUB=/run/systemd/resolve/stub-resolv.conf
+
+# id|label|IPv4 servers|IPv6 servers
+PROVIDERS='auto|Auto (network)||
+adguard|AdGuard|94.140.14.14 94.140.15.15|2a10:50c0::ad1:ff 2a10:50c0::ad2:ff
+cloudflare|Cloudflare|1.1.1.1 1.0.0.1|2606:4700:4700::1111 2606:4700:4700::1001
+google|Google|8.8.8.8 8.8.4.4|2001:4860:4860::8888 2001:4860:4860::8844
+quad9|Quad9|9.9.9.9 149.112.112.112|2620:fe::fe 2620:fe::9'
+
+# Sets V4 and V6 for a known id; fails for anything else.
+lookup() {
+    local id v4 v6
+    while IFS='|' read -r id _ v4 v6; do
+        [[ "$id" == "$1" ]] && { V4="$v4"; V6="$v6"; return 0; }
+    done <<< "$PROVIDERS"
+    return 1
+}
+
+current() {
+    local id=""
+    [[ -r "$DROPIN" ]] && id="$(sed -n '1s/^# provider: //p' "$DROPIN")"
+    lookup "$id" 2>/dev/null && [[ -n "$id" ]] && echo "$id" || echo auto
+}
+
+[[ $# -eq 1 ]] || exit 2
+
+if [[ "$1" == get ]]; then
+    cur="$(current)"; lookup "$cur"
+    echo "current=$cur"
+    echo "server=${V4%% *}"
+    while IFS='|' read -r id label v4 _; do
+        printf 'option=%s\t%s\t%s\n' "$id" "$label" "${v4:-from each network}"
+    done <<< "$PROVIDERS"
+    exit 0
+fi
+
+lookup "$1" || exit 2
+
+if [[ "$1" == auto ]]; then
+    rm -f "$DROPIN" || exit 4
+    systemctl restart systemd-resolved
+    logger -t set-dns "provider: auto (drop-in removed)"
+    exit 0
+fi
+
+systemctl is-active --quiet systemd-resolved || exit 3
+
+# Once: NetworkManager registers each network's DNS with systemd-resolved
+# instead of writing resolv.conf itself, and resolv.conf points at resolved.
+restart_nm=false
+if [[ ! -e "$NM_DROPIN" ]]; then
+    install -Dm644 /dev/stdin "$NM_DROPIN" <<'NM' || exit 4
+# Written by /usr/lib/dotfiles/set-dns.
+[main]
+dns=systemd-resolved
+NM
+    restart_nm=true
+fi
+if [[ -e "$STUB" && "$(readlink -f /etc/resolv.conf)" != "$(readlink -f "$STUB")" ]]; then
+    ln -sf "$STUB" /etc/resolv.conf || exit 4
+fi
+
+install -Dm644 /dev/stdin "$DROPIN" <<CONF || exit 4
+# provider: $1
+# Written by /usr/lib/dotfiles/set-dns; "set-dns auto" removes it.
+[Resolve]
+DNS=$V4 $V6
+Domains=~.
+FallbackDNS=
+CONF
+
+systemctl restart systemd-resolved
+$restart_nm && systemctl restart NetworkManager
+logger -t set-dns "provider: $1"

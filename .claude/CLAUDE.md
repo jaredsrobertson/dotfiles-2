@@ -16,7 +16,7 @@ Jared. Self-taught dev: Python, JS/TS, React, Firebase, Linux. Terse replies: no
 ## Dotfiles
 - Bare repo: `git --git-dir=$HOME/.dotfiles --work-tree=$HOME` (fish function `dotfiles`). Public on GitHub (jaredsrobertson/dotfiles-2): never commit secrets, tokens, Wi-Fi UUIDs.
 - Untracked files are hidden (`status.showUntrackedFiles no`): add new files explicitly.
-- Setup command: `dots` (`setup`, `update`, `apply`, `packages`, `system`, `dns on|off`, `autologin on|off`, `agent`, `doctor`). Setup material in `.config/dotfiles/` (package lists, `system/` = the `dotfiles-system` pacman package: root helpers in `/usr/lib/dotfiles`, sudoers rule, modprobe conf).
+- Setup command: `dots` (`setup`, `update`, `apply`, `packages`, `system`, `dns [provider]`, `autologin on|off`, `agent`, `doctor`). Setup material in `.config/dotfiles/` (package lists, `system/` = the `dotfiles-system` pacman package: root helpers in `/usr/lib/dotfiles`, sudoers rule, modprobe conf).
 - Layout: `.config/hypr/*.lua` (`hosts/` per machine, `hosts/local.lua` untracked override), `.config/quickshell/` (shell.qml, globals/, components/), `.config/scripts/` (runtime glue only), `.local/bin/theme-switch`.
 - State lives in `~/.local/state/dotfiles/` and `~/.local/state/quickshell/`, never in the repo.
 - Theme: `theme-switch` writes generated files (ignored): hypr/theme/colors.lua, hypr/theme/hyprlock-colors.conf, kitty current-theme.conf, resolved-colors.json and themes-index.json (QuickShell reads them live). Edit the generator, not the output. A theme is one JSON in `.config/themes/` with an `order` key.

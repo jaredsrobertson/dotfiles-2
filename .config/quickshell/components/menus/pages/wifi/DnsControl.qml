@@ -5,9 +5,10 @@ import "../../../../globals"
 import "../../../../globals/util.js" as Util
 import "../../../controls"
 
-// DNS provider of the active connection. scripts/dns-link.sh owns the list of
-// providers and their servers; this shows what it reports and passes the
-// choice back. Looked up when the page becomes active.
+// DNS provider of the system: one choice for every network (scripts/dns.sh).
+// The script owns the list of providers; this shows what it reports and
+// passes the choice back. "Auto" hands DNS back to each network, which some
+// public Wi-Fi login pages need. Looked up when the page becomes active.
 Column {
     id: root
     width: parent ? parent.width : 0
@@ -17,22 +18,22 @@ Column {
     onActiveChanged: if (active) read.running = true
     Component.onCompleted: if (active) read.running = true
 
-    property string current: "default"
+    property string current: "auto"
     property var options: []            // [{ id, label, detail }]
     property bool changing: false
     property bool expanded: false
 
-    readonly property string script: Config.scriptsDir + "/dns-link.sh"
+    readonly property string script: Config.scriptsDir + "/dns.sh"
     readonly property string currentLabel: {
         let o = options.find(o => o.id === current);
         return o ? o.label : "";
     }
 
     function choose(id) {
-        if (changing || id === current || Net.device === "") return;
+        if (changing || id === current) return;
         changing = true;
-        current = id;
-        write.command = [script, "set", Net.device, id];
+        current = id;                   // shown at once; re-read after the switch
+        write.command = [script, "set", id];
         write.running = true;
     }
 
@@ -66,7 +67,7 @@ Column {
 
     Process {
         id: read
-        command: [root.script, "get", Net.device]
+        command: [root.script, "get"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let options = [];
@@ -84,10 +85,9 @@ Column {
         }
     }
 
-    // The reconnect takes a moment to settle; then show what really applies.
+    // Shows what really applies afterwards (also when the switch failed).
     Process {
         id: write
-        onExited: { root.changing = false; settle.restart(); }
+        onExited: { root.changing = false; read.running = true; }
     }
-    Timer { id: settle; interval: 2000; onTriggered: read.running = true }
 }

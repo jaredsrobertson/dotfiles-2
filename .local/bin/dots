@@ -7,7 +7,8 @@
 #   dots apply            per-user steps; no root, safe to re-run
 #   dots packages         install the package lists with paru
 #   dots system [--force] build + install the dotfiles-system package (root files)
-#   dots dns on|off       AdGuard as system resolver / back to the network's DNS
+#   dots dns [provider]   system DNS for every network: show it, or switch
+#                         (adguard cloudflare google quad9 auto; on = adguard, off = auto)
 #   dots autologin on|off hyprlock as login screen (SDDM autologin) on this machine
 #   dots agent            clone or update computer-agent and run its installer
 #   dots doctor           read-only health report
@@ -25,11 +26,9 @@ AGENT_URL="https://github.com/jaredsrobertson/computer-agent.git"
 AGENT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/computer-agent"
 HYPR_MIN="0.57"
 
-ADGUARD_V4="94.140.14.14 94.140.15.15"
-ADGUARD_V6="2a10:50c0::ad1:ff 2a10:50c0::ad2:ff"
-RESOLVED_DROPIN="/etc/systemd/resolved.conf.d/adguard.conf"
-NM_DROPIN="/etc/NetworkManager/conf.d/dns-resolved.conf"
-DNS_OFF_MARK="$STATE_DIR/dns-off"
+DNS="$HOME/.config/scripts/dns.sh"
+DNS_CHOICE="$STATE_DIR/dns"        # written by dns.sh set: the provider chosen on this machine
+DNS_DEFAULT="adguard"
 
 say()     { printf '  %s\n' "$*"; }
 warn()    { printf '  ! %s\n' "$*" >&2; }
@@ -136,81 +135,40 @@ cmd_system() {
 # -----------------------------------------------------------------------------
 # dns
 # -----------------------------------------------------------------------------
-dns_active() {
-    # here-string, not a pipe: with pipefail, grep -q closing the pipe early
-    # could make a match look like a failure
-    grep -q -- "${ADGUARD_V4%% *}" <<< "$(resolvectl dns 2>/dev/null)"
-}
+# The provider is one system-wide choice (scripts/dns.sh, also the Wi-Fi page
+# picker); the root step is /usr/lib/dotfiles/set-dns from the system package.
+dns_field() { "$DNS" get 2>/dev/null | sed -n "s/^$1=//p"; }
 
-dns_on() {
-    section "DNS: AdGuard"
-    systemctl is-active --quiet systemd-resolved || die "systemd-resolved is not running"
-    rm -f "$DNS_OFF_MARK"
-    if dns_active && [[ -f "$RESOLVED_DROPIN" ]]; then
-        say "already active"
-        return 0
-    fi
-    say "three things are written (sudo):"
-    say "  $NM_DROPIN        NetworkManager hands DNS to systemd-resolved"
-    say "  $RESOLVED_DROPIN  AdGuard for all domains (IPv4 + IPv6)"
-    say "  /etc/resolv.conf -> resolved's stub, if it is not already"
-    sudo install -Dm644 /dev/stdin "$NM_DROPIN" <<'EOF' || die "could not write $NM_DROPIN"
-# Written by `dots dns on`. NetworkManager registers per-link DNS with
-# systemd-resolved instead of writing resolv.conf itself.
-[main]
-dns=systemd-resolved
-EOF
-    sudo install -Dm644 /dev/stdin "$RESOLVED_DROPIN" <<EOF || die "could not write $RESOLVED_DROPIN"
-# Written by \`dots dns on\`; removed by \`dots dns off\`.
-# Domains=~. sends every lookup to these servers, ahead of the DNS a network
-# hands out. FallbackDNS empty: AdGuard or nothing, no silent fallback.
-[Resolve]
-DNS=$ADGUARD_V4 $ADGUARD_V6
-Domains=~.
-FallbackDNS=
-EOF
-    local stub=/run/systemd/resolve/stub-resolv.conf
-    if [[ -e "$stub" && "$(readlink -f /etc/resolv.conf)" != "$(readlink -f "$stub")" ]]; then
-        sudo ln -sf "$stub" /etc/resolv.conf
-    fi
-    sudo systemctl restart systemd-resolved NetworkManager
-    sleep 2     # links come back and register their DNS
-    dns_verify
-}
-
+# Is the chosen provider what systemd-resolved really uses?
 dns_verify() {
-    local ok=true
-    if dns_active; then say "[ok]   AdGuard listed by resolvectl dns"
-    else warn "[FAIL] AdGuard not listed by resolvectl dns"; ok=false; fi
-    if grep -q '~\.' <<< "$(resolvectl domain 2>/dev/null)"; then say "[ok]   catch-all route (~.) active"
-    else warn "[FAIL] catch-all route (~.) not active"; ok=false; fi
+    local cur server ok=true
+    cur="$(dns_field current)"; server="$(dns_field server)"
+    say "provider: ${cur:-unknown}"
+    if [[ -n "$server" ]]; then
+        if grep -q -- "$server" <<< "$(resolvectl dns 2>/dev/null)"; then say "[ok]   $server listed by resolvectl dns"
+        else warn "[FAIL] $server not listed by resolvectl dns"; ok=false; fi
+        if grep -q '~\.' <<< "$(resolvectl domain 2>/dev/null)"; then say "[ok]   catch-all route (~.) active"
+        else warn "[FAIL] catch-all route (~.) not active"; ok=false; fi
+    fi
     if resolvectl query example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
     else warn "[FAIL] example.com does not resolve"; ok=false; fi
-    $ok || { warn "AdGuard is NOT reliably in use. Inspect: resolvectl status"; return 1; }
-}
-
-dns_off() {
-    section "DNS: network default"
-    mkdir -p "$STATE_DIR"
-    touch "$DNS_OFF_MARK"       # setup/update leave DNS alone from now on
-    if [[ ! -f "$RESOLVED_DROPIN" ]]; then
-        say "AdGuard drop-in not present; nothing to remove"
-        return 0
-    fi
-    say "removing $RESOLVED_DROPIN (sudo); each network's own DNS applies again"
-    sudo rm -f "$RESOLVED_DROPIN" || die "could not remove $RESOLVED_DROPIN"
-    sudo systemctl restart systemd-resolved NetworkManager
-    sleep 2
-    if resolvectl query example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
-    else warn "[FAIL] example.com does not resolve. Inspect: resolvectl status"; return 1; fi
+    $ok || { warn "DNS is NOT reliably as chosen. Inspect: resolvectl status"; return 1; }
 }
 
 cmd_dns() {
-    case "${1:-}" in
-        on)  dns_on ;;
-        off) dns_off ;;
-        *)   die "usage: dots dns on|off" ;;
+    section "DNS"
+    local want="${1:-}"
+    case "$want" in
+        on)  want="$DNS_DEFAULT" ;;
+        off) want=auto ;;
     esac
+    if [[ -n "$want" ]]; then
+        [[ -x /usr/lib/dotfiles/set-dns ]] || die "root helper missing: run dots system first"
+        grep -q "^option=$want	" <<< "$("$DNS" get)" || die "unknown provider '$want' (adguard cloudflare google quad9 auto)"
+        "$DNS" set "$want" || die "could not switch to $want"
+        sleep 2     # links come back and register their DNS
+    fi
+    dns_verify
 }
 
 # -----------------------------------------------------------------------------
@@ -384,11 +342,11 @@ cmd_setup() {
     cmd_packages || warn "some packages failed; continuing"
     cmd_system || warn "system package not installed; continuing"
     cmd_apply
-    if [[ -e "$DNS_OFF_MARK" ]]; then
+    if [[ -e "$DNS_CHOICE" ]]; then
         section "DNS"
-        say "left alone (dots dns off was used on this machine)"
+        say "left alone (chosen on this machine: $(cat "$DNS_CHOICE"))"
     else
-        dns_on || warn "DNS setup incomplete"
+        cmd_dns "$DNS_DEFAULT" || warn "DNS setup incomplete"
     fi
     section "Per machine, once"
     say "gh auth login                 git credentials for GitHub"
@@ -456,9 +414,9 @@ cmd_doctor() {
     fi
 
     section "DNS"
-    if [[ -e "$DNS_OFF_MARK" ]]; then say "AdGuard switched off on this machine (dots dns on re-enables)"
-    elif have resolvectl && dns_active; then say "AdGuard active"
-    else bad "AdGuard not active (dots dns on, or dots dns off to keep the network's DNS)"; fi
+    if [[ ! -x /usr/lib/dotfiles/set-dns ]]; then bad "root helper missing (dots system)"
+    elif [[ ! -e "$DNS_CHOICE" ]]; then bad "no provider chosen yet (dots dns on for AdGuard)"
+    else dns_verify || bad "provider not in effect (dots dns)"; fi
 
     if is_laptop; then
         section "Laptop"
