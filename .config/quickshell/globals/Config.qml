@@ -148,9 +148,7 @@ QtObject {
     }
     readonly property string configDir: homeDir + "/.config"
     readonly property string binDir: homeDir + "/.local/bin"
-    // QS_SCRIPTS_DIR: run the shell from a clone against that clone's scripts
-    // (quickshell -p <clone>/.config/quickshell).
-    readonly property string scriptsDir: Quickshell.env("QS_SCRIPTS_DIR") || configDir + "/scripts"
+    readonly property string scriptsDir: configDir + "/scripts"
     readonly property string stateDir: homeDir + "/.local/state/quickshell"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
 

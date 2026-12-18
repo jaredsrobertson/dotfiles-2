@@ -6,46 +6,49 @@ import "../controls"
 
 // Spotify tab. Views: "list" (your playlists, or search results while the
 // box has text), "tracks" (an open playlist), "artist" (top songs + albums,
-// singles, EPs), "album" (tracklist). MusicPlayer owns the view stack and the
+// singles, EPs), "album" (tracklist). MusicBrowse owns the view stack and the
 // models; this draws them. Keyboard: activeListView() / activateCurrent().
 Item {
     id: root
     clip: true
 
-    // Data from parent
-    property var playlistModel
-    property var trackModel
-    property var searchModel                     // rows with kind: track | artist | album | playlist
-    property var filterModel                     // open playlist, filtered
-    property var pageModel                       // artist / album page rows (ResultsList)
-    property var pageInfo: ({})                  // { name, image, subtitle, artistUri, artistName }
-    property bool pageLoading: false
-    property string filterQuery: ""
-    property bool filtering: false
-    property string searchQuery: ""
-    property string playlistView: "list"         // "list" | "tracks" | "artist" | "album"
-    property string selectedName: ""
-    property int trackTotal: 0
-    property bool loadingPlaylists: false
-    property bool loadingTracks: false
-    property bool searching: false
-    property bool hasMore: false
-    property string error: ""
+    property MusicBrowse browse
     property bool selectionVisible: false
 
-    signal searchPlay(int index)                     // search row: song plays, others play directly
-    signal searchOpen(int index)                     // search row: artist / album / playlist page
-    signal searchQueue(int index)
-    signal pagePlay(int index)                       // artist / album page row
-    signal pageOpen(int index)
-    signal pageQueue(int index)
-    signal openArtist(string uri, string name)       // album header artist link
-    signal playInPlaylist(string uri, int position)  // track inside the open playlist
-    signal queueTrack(string uri)
-    signal openPlaylist(string uri, string name, int total)
-    signal backToList()
-    signal loadMore()
-    signal playAll(bool shuffle)
+    // What is drawn, from the browse model
+    readonly property ListModel playlistModel: browse.playlistModel
+    readonly property ListModel trackModel: browse.trackModel
+    readonly property ListModel searchModel: browse.spotifySearchModel   // rows with kind: track | artist | album | playlist
+    readonly property ListModel filterModel: browse.filterModel          // open playlist, filtered
+    readonly property ListModel pageModel: browse.pageModel              // artist / album page rows (ResultsList)
+    readonly property var pageInfo: browse.pageInfo                      // { name, image, subtitle, artistUri, artistName }
+    readonly property bool pageLoading: browse.pageLoading
+    readonly property string filterQuery: browse.playlistFilter
+    readonly property bool filtering: browse.filtering
+    readonly property string searchQuery: browse.spotifySearch
+    readonly property string playlistView: browse.playlistView           // "list" | "tracks" | "artist" | "album"
+    readonly property string selectedName: browse.selectedName
+    readonly property int trackTotal: browse.trackTotal
+    readonly property bool loadingPlaylists: browse.loadingPlaylists
+    readonly property bool loadingTracks: browse.loadingTracks
+    readonly property bool searching: browse.spotifySearching
+    readonly property bool hasMore: browse.hasMore
+    readonly property string error: browse.spotifyError
+
+    // What a row does
+    function searchPlay(i)  { browse.playResult(i) }                     // song plays, others play directly
+    function searchOpen(i)  { browse.openResult(searchModel.get(i)) }    // artist / album / playlist page
+    function searchQueue(i) { browse.queueTrack(searchModel.get(i).uri) }
+    function pagePlay(i)    { browse.playFromPage(i) }
+    function pageOpen(i)    { let r = pageModel.get(i); browse.openPage(r.kind, r.uri, r.name) }
+    function pageQueue(i)   { browse.queueTrack(pageModel.get(i).uri) }
+    function openArtist(uri, name) { browse.openPage("artist", uri, name) }      // album header artist link
+    function playInPlaylist(uri, position) { browse.playInPlaylist(uri, position) }
+    function queueTrack(uri) { browse.queueTrack(uri) }
+    function openPlaylist(uri, name, total) { browse.openPlaylist(uri, name, total) }
+    function backToList() { browse.backToList() }
+    function loadMore() { browse.loadMore() }
+    function playAll(shuffle) { browse.playAll(shuffle) }
 
     readonly property bool inSearch: playlistView === "list" && searchQuery.length >= 2
     readonly property bool inFilter: playlistView === "tracks" && filterQuery.length > 0

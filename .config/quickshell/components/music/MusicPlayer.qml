@@ -5,9 +5,10 @@ import "../controls"
 // Music player content, hosted by MusicMenu (overlay) or MusicWindow (a real
 // window). Three columns: now playing | browse (Spotify / YouTube / Recent) |
 // up next or lyrics. Each column collapses to a rail (one always stays open);
-// focus mode lets now playing fill everything. All data comes from
-// scripts/music-daemon.py through the Music singleton. Focus stays in the
-// search box; handleKey() drives the lists.
+// focus mode lets now playing fill everything.
+//
+// This file is the layout. What is browsed lives in MusicBrowse, the keys in
+// MusicKeys, playback in the Music singleton.
 Item {
     id: root
 
@@ -18,7 +19,34 @@ Item {
     signal detachRequested()
     signal attachRequested()
 
-    // --- Column geometry ---
+    onActiveChanged: { if (active) browseColumn.focusSearch(); else keys.selecting = false; }
+    Component.onCompleted: if (active) browseColumn.focusSearch()
+
+    MusicBrowse {
+        id: browse
+        active: root.active
+        onNotify: function(message, good) { if (root.active) toast.show(message, good) }
+        onQueueLoaded: sideColumn.scrollToCurrent()
+        onTabChanged: browseColumn.focusSearch()
+    }
+
+    MusicKeys {
+        id: keys
+        browse: browse
+        list: browseColumn.list
+        closable: !root.detached
+        onClose: root.closeRequested()
+        onOpenDevices: nowPlaying.openDevices()
+        onToggleSide: {
+            sideColumn.tab = sideColumn.tab === "queue" ? "lyrics" : "queue";
+            if (!MusicView.colSide) MusicView.toggleColumn("side");
+        }
+    }
+
+    // A click on empty space gives the keyboard back to the search box.
+    MouseArea { anchors.fill: parent; onClicked: browseColumn.focusSearch() }
+
+    // --- Column geometry: fixed widths, one column takes the rest ---
     readonly property real pad: Config.overlayPadding
     readonly property real sep: pad * 2 + 1               // gap + divider + gap
     readonly property real rail: Config.musicRail
@@ -40,825 +68,92 @@ Item {
     readonly property real xBrowse: xNow + wNow + sep
     readonly property real xSide: xBrowse + wBrowse + sep
 
-    // Collapsed column: a thin rail; click to open it again.
-    component Rail: Rectangle {
-        id: rl
-        property string icon: ""
-        property string tip: ""
-        property string tipSide: "right"
-        signal expand()
-        anchors.fill: parent
-        radius: Config.radiusControl
-        color: rlMa.containsMouse ? Theme.hoverBg : Theme.cardBg
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top; anchors.topMargin: 10; spacing: 8
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: rl.icon; color: rlMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-                font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "󰅂"; color: Theme.fgAlpha(Config.alphaMuted)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
-            }
-        }
-        MouseArea { id: rlMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rl.expand() }
-        Tooltip { text: rl.tip; shown: rlMa.containsMouse; side: rl.tipSide; align: "start" }
-    }
-
-    component CollapseBtn: Rectangle {
-        id: cb
-        property string icon: "󰅁"
-        property string tip: "Collapse"
-        signal clicked()
-        width: 28; height: Config.inputHeight; radius: Config.radiusControl
-        visible: (MusicView.colNow + MusicView.colBrowse + MusicView.colSide) > 1
-        color: cbMa.containsMouse ? Theme.hoverBg : "transparent"
-        Text {
-            anchors.centerIn: parent; text: cb.icon
-            color: cbMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-        }
-        MouseArea { id: cbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cb.clicked() }
-        Tooltip { text: cb.tip; shown: cbMa.containsMouse; side: "below"; align: "end" }
-    }
-
-    MouseArea { anchors.fill: parent; onClicked: function(mouse) { searchInput.forceActiveFocus() } }
-
-    property string tab: "spotify"              // "spotify" | "youtube" | "recent"
-    property string sideTab: "queue"            // "queue" | "lyrics"
-    property bool keyNav: false                 // show the keyboard selection
-
-    // Search text per tab (the box shows the active tab's)
-    property string spotifySearch: ""
-    property string ytSearch: ""
-    property string recentFilter: ""
-
-    // Spotify browse state
-    property string playlistView: "list"
-    property string selectedUri: ""
-    property string selectedName: ""
-    property int trackTotal: 0
-    property int trackOffset: 0
-    property bool hasMore: false
-    property bool loadingTracks: false
-    property bool loadingPlaylists: false
-    property bool spotifySearching: false
-    property string spotifyError: ""
-
-    property bool ytSearching: false
-    property string ytError: ""
-    property bool queueLoading: false
-    property bool queueReorder: false
-    property string resumeHint: ""
-
-    property int _spotifyGen: 0
-    property int _ytGen: 0
-
-    // Open playlist filter
-    property string playlistFilter: ""
-    property bool filtering: false
-    property int _filterGen: 0
-
-    readonly property var tabs: [
-        { label: "Spotify", value: "spotify", icon: "󰓇" },
-        { label: "YouTube", value: "youtube", icon: "󰗃" },
-        { label: "Recent", value: "recent", icon: "󰋚" }
-    ]
-
-    // =========================================================================
-    // Models
-    // =========================================================================
-
-    ListModel { id: playlistModel }
-    ListModel { id: trackModel }
-    ListModel { id: spotifySearchModel }
-    ListModel { id: filterModel }
-    ListModel { id: pageModel }
-
-    // Artist / album page + back stack (playlist -> artist -> album -> back -> back)
-    property var navStack: []
-    property string pageUri: ""
-    property var pageInfo: ({})
-    property var pageRows: []
-    property bool pageLoading: false
-    property string pageFilter: ""
-    property int _pageGen: 0
-    ListModel { id: ytSearchModel }
-    ListModel { id: ytRecentModel }
-    ListModel { id: recentModel }
-    ListModel { id: queueModel }
-
-    function fill(model, rows) {
-        model.clear();
-        rows = rows || [];
-        for (let i = 0; i < rows.length; i++) model.append(rows[i]);
-    }
-
-    // =========================================================================
-    // Loading
-    // =========================================================================
-
-    // shell.qml restores the panel after a QuickShell restart, so it can be
-    // created already active: load from onCompleted too.
-    property bool _complete: false
-    onActiveChanged: { if (!_complete) return; if (active) shown(); else keyNav = false; }
-    Component.onCompleted: { _complete = true; if (active) shown(); }
-
-    function shown() {
-        searchInput.forceActiveFocus();
-        if (playlistModel.count === 0) loadPlaylists();
-        loadQueue();
-        loadRecent();
-        Music.refresh();
-    }
-
-    Connections {
-        target: Music
-        function onUriChanged() { if (root.active) queueRefresh.restart() }
-        function onRecentRevisionChanged() { if (root.active) root.loadRecent() }
-        function onLibraryRevisionChanged() {
-            // Liked Songs changed: refresh its count, and its list if open
-            if (!root.active) return;
-            root.loadPlaylists();
-            if (root.selectedUri === "spotify:liked" && root.playlistView === "tracks") root.openPlaylist(root.selectedUri, root.selectedName, root.trackTotal, false);
-        }
-        function onErrorRevisionChanged() { toast.show(Music.lastError) }
-    }
-    Timer { id: queueRefresh; interval: 400; onTriggered: root.loadQueue() }
-
-    function loadPlaylists() {
-        loadingPlaylists = true; spotifyError = "";
-        MusicDaemon.request("playlists", {}, function(d, err) {
-            root.loadingPlaylists = false;
-            if (err) { root.spotifyError = err; return; }
-            root.fill(playlistModel, d);
-        });
-    }
-
-    function _snapshot() {
-        return playlistView === "tracks"
-            ? { view: "tracks", uri: selectedUri, name: selectedName, total: trackTotal }
-            : { view: playlistView, uri: pageUri, name: pageInfo.name || "", total: 0 };
-    }
-    function _push(push) {
-        if (push && playlistView !== "list") navStack = navStack.concat([_snapshot()]);
-    }
-
-    function openPlaylist(uri, name, total, push) {
-        _push(push !== false);
-        selectedUri = uri; selectedName = name; trackTotal = total;
-        playlistView = "tracks";
-        trackOffset = 0; hasMore = false;
-        trackModel.clear();
-        playlistFilter = ""; filterModel.clear();
-        searchInput.text = "";                  // the box now filters this playlist
-        loadTracks();
-    }
-
-    // Back one level: previous page, else your playlists (search text comes back)
-    function backToList() {
-        if (navStack.length) {
-            let snap = navStack[navStack.length - 1];
-            navStack = navStack.slice(0, -1);
-            if (snap.view === "tracks") openPlaylist(snap.uri, snap.name, snap.total, false);
-            else openPage(snap.view, snap.uri, snap.name, false);
-            return;
-        }
-        playlistView = "list";
-        playlistFilter = ""; filterModel.clear();
-        searchInput.text = spotifySearch;       // global search comes back
-    }
-
-    function openPage(kind, uri, name, push) {
-        _push(push !== false);
-        let gen = ++_pageGen;
-        playlistView = kind; pageUri = uri;
-        pageInfo = { name: name || "", image: "", subtitle: "" };
-        pageRows = []; pageModel.clear(); pageFilter = ""; pageLoading = true;
-        searchInput.text = "";                  // the box now filters this page
-        let row = (r, section) => ({
-            kind: r.kind || "track", name: r.name || "", uri: r.uri || "", tag: r.tag || "",
-            subtitle: r.subtitle || "", image: r.image || "", artist: r.artist || "",
-            album: r.album || "", duration: r.duration || 0, source: "spotify",
-            total: r.total || 0, position: r.position || 0, section: section });
-        if (kind === "artist") {
-            MusicDaemon.request("artist_page", { uri: uri }, function(d, err) {
-                if (gen !== root._pageGen) return;
-                root.pageLoading = false;
-                if (err) { toast.show(err); return; }
-                root.pageInfo = { name: d.artist.name, image: d.artist.image, subtitle: "Artist" };
-                root.pageRows = d.tracks.map(t => row(t, "Popular"))
-                    .concat(d.releases.map(r => row(r, "Albums, singles & EPs")));
-                root.applyPageFilter();
-            });
-        } else {
-            MusicDaemon.request("album_page", { uri: uri }, function(d, err) {
-                if (gen !== root._pageGen) return;
-                root.pageLoading = false;
-                if (err) { toast.show(err); return; }
-                let a = d.album;
-                root.pageInfo = { name: a.name, image: a.image, artistUri: a.artist_uri, artistName: a.artist,
-                    subtitle: [a.tag, a.artist_uri ? "%ARTIST%" : a.artist, a.year]
-                              .filter(x => x).join(" · ") };
-                root.pageRows = d.tracks.map(t => row(t, ""));
-                root.applyPageFilter();
-            });
-        }
-    }
-
-    function applyPageFilter() {
-        let words = pageFilter.toLowerCase().split(/\s+/).filter(w => w);
-        let rows = pageRows.filter(r => {
-            let hay = (r.name + " " + r.artist + " " + r.subtitle).toLowerCase();
-            return words.every(w => hay.includes(w));
-        });
-        fill(pageModel, rows);
-    }
-
-    // Artist page: songs play as a list (the top 20 from the one clicked)
-    function playFromPage(i) {
-        let r = pageModel.get(i);
-        if (r.kind !== "track") { Music.playContext(r.uri, "", 0, false, 0); return; }
-        if (playlistView === "album") { Music.playContext(pageUri, r.uri, r.position, false, 0); return; }
-        let uris = pageRows.filter(x => x.kind === "track").map(x => x.uri);
-        Music.playUris(uris, Math.max(0, uris.indexOf(r.uri)));
-    }
-
-    function playResult(i) {
-        let r = spotifySearchModel.get(i);
-        if (r.kind === "track") Music.play(r.uri);
-        else Music.playContext(r.uri, "", 0, false, 0);
-    }
-
-    function openResult(row) {
-        if (row.kind === "playlist") openPlaylist(row.uri, row.name, row.total || 0);
-        else if (row.kind === "artist" || row.kind === "album") openPage(row.kind, row.uri, row.name);
-    }
-
-    Connections {
-        target: MusicView
-        // Artist / album names under the cover
-        function onOpenPage(kind, uri, name) {
-            if (!root.active) return;
-            MusicView.focusMode = false;
-            if (!MusicView.colBrowse) MusicView.toggleColumn("browse");
-            root.tab = "spotify";
-            root.openPage(kind, uri, name);
-        }
-    }
-
-    function loadTracks() {
-        if (loadingTracks && trackOffset > 0) return;
-        let uri = selectedUri, offset = trackOffset;
-        loadingTracks = true;
-        MusicDaemon.request("playlist_tracks", { uri: uri, offset: offset, limit: 50 }, function(d, err) {
-            if (root.selectedUri !== uri) return;            // another playlist opened meanwhile
-            root.loadingTracks = false;
-            if (err) { toast.show(err); return; }
-            if (offset === 0) trackModel.clear();
-            for (let i = 0; i < d.tracks.length; i++) trackModel.append(d.tracks[i]);
-            root.trackTotal = d.total;
-            root.trackOffset = offset + 50;
-            root.hasMore = d.has_more;
-        });
-    }
-
-    function loadMore() { if (hasMore && !loadingTracks) loadTracks() }
-
-    function loadQueue() {
-        queueLoading = true;
-        MusicDaemon.request("queue", { limit: 50 }, function(d, err) {
-            root.queueLoading = false;
-            if (err || !d) return;
-            root.fill(queueModel, d.tracks);
-            root.queueReorder = !!d.reorder;
-            queuePanel.scrollToCurrent();
-        });
-    }
-
-    function loadRecent() {
-        MusicDaemon.request("recent", { limit: 200 }, function(d, err) {
-            if (err || !d) return;
-            let all = [], yt = [];
-            let q = root.recentFilter.toLowerCase();
-            for (let i = 0; i < d.length; i++) {
-                let r = { name: d[i].name || "", artist: d[i].artist || "", uri: d[i].uri || "",
-                          image: d[i].image || "", ts: d[i].ts || 0 };
-                if (r.uri.startsWith("yt:")) yt.push(r);
-                if (!q || r.name.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q)) all.push(r);
-            }
-            root.fill(recentModel, all);
-            root.fill(ytRecentModel, yt.slice(0, 50));
-            root.resumeHint = d.length ? d[0].name : "";
-        });
-    }
-
-    // --- Search (debounced; generation guards drop stale answers) ---
-    Timer {
-        id: spotifyDebounce; interval: 400
-        onTriggered: {
-            let gen = ++root._spotifyGen, q = root.spotifySearch;
-            root.spotifySearching = true;
-            MusicDaemon.request("search", { query: q }, function(d, err) {
-                if (gen !== root._spotifyGen) return;
-                root.spotifySearching = false;
-                root.spotifyError = err || "";
-                root.fill(spotifySearchModel, err ? [] : d);
-            });
-        }
-    }
-    Timer {
-        id: filterDebounce; interval: 150
-        onTriggered: {
-            let gen = ++root._filterGen, q = root.playlistFilter, uri = root.selectedUri;
-            root.filtering = true;
-            MusicDaemon.request("playlist_filter", { uri: uri, query: q }, function(d, err) {
-                if (gen !== root._filterGen) return;
-                root.filtering = false;
-                if (err) { toast.show(err); return; }
-                root.fill(filterModel, d);
-            });
-        }
-    }
-    Timer {
-        id: ytDebounce; interval: 500
-        onTriggered: {
-            let gen = ++root._ytGen, q = root.ytSearch;
-            root.ytSearching = true;
-            MusicDaemon.request("yt_search", { query: q }, function(d, err) {
-                if (gen !== root._ytGen) return;
-                root.ytSearching = false;
-                root.ytError = err || "";
-                root.fill(ytSearchModel, err ? [] : d);
-            });
-        }
-    }
-
-    function searchEdited(text) {
-        if (tab === "spotify" && (playlistView === "artist" || playlistView === "album")) {
-            pageFilter = text;
-            applyPageFilter();
-        } else if (tab === "spotify" && playlistView === "tracks") {
-            playlistFilter = text; _filterGen++;
-            if (text === "") { filterDebounce.stop(); filterModel.clear(); filtering = false; }
-            else { filtering = true; filterDebounce.restart(); }
-        } else if (tab === "spotify") {
-            if (text === spotifySearch && spotifySearchModel.count > 0) return;   // restored text
-            spotifySearch = text; _spotifyGen++;
-            if (text.length < 2) { spotifyDebounce.stop(); spotifySearchModel.clear(); spotifySearching = false; }
-            else { spotifySearching = true; spotifyDebounce.restart(); }
-        } else if (tab === "youtube") {
-            ytSearch = text; _ytGen++;
-            if (text.length < 2) { ytDebounce.stop(); ytSearchModel.clear(); ytSearching = false; }
-            else { ytSearching = true; ytDebounce.restart(); }
-        } else {
-            recentFilter = text;
-            loadRecent();
-        }
-    }
-
-    onTabChanged: {
-        searchInput.text = tab === "spotify" ? (playlistView === "tracks" ? playlistFilter
-                                                : playlistView === "list" ? spotifySearch : pageFilter)
-                         : tab === "youtube" ? ytSearch : recentFilter;
-        searchInput.forceActiveFocus();
-    }
-
-    // =========================================================================
-    // Actions
-    // =========================================================================
-
-    function queueTrack(uri) {
-        MusicDaemon.request("queue_add", { uri: uri }, function(d, err) {
-            if (err) { toast.show(err); return; }
-            toast.show("Added to queue", true);
-            root.loadQueue();
-        });
-    }
-
-    // =========================================================================
-    // Keyboard
-    // =========================================================================
-
-    function browser() {
-        return tab === "spotify" ? spotifyBrowser : tab === "youtube" ? ytBrowser : recentBrowser;
-    }
-
-    function moveSelection(delta) {
-        let lv = browser().activeListView();
-        if (!lv || lv.count === 0) return;
-        // First key press shows the selection on the first row instead of moving it.
-        let cur = keyNav ? lv.currentIndex : -1;
-        keyNav = true;
-        let i = cur < 0 ? (delta >= 0 ? 0 : lv.count - 1)
-              : Math.max(0, Math.min(lv.count - 1, cur + delta));
-        lv.currentIndex = i;
-        lv.positionViewAtIndex(i, ListView.Contain);
-        if (tab === "spotify" && playlistView === "tracks" && !playlistFilter && i > lv.count - 8) loadMore();
-    }
-
-    function back() {
-        if (searchInput.text !== "") { searchInput.text = ""; return true; }
-        if (tab === "spotify" && playlistView !== "list") { backToList(); return true; }
-        return false;
-    }
-
-    function cycleTab(delta) {
-        let i = tabs.findIndex(t => t.value === tab);
-        tab = tabs[(i + delta + tabs.length) % tabs.length].value;
-    }
-
-    function handleKey(e) {
-        let ctrl = e.modifiers & Qt.ControlModifier;
-        let shift = e.modifiers & Qt.ShiftModifier;
-        let alt = e.modifiers & Qt.AltModifier;
-        if (ctrl) {
-            switch (e.key) {
-                case Qt.Key_Space: Music.toggle(); break;
-                case Qt.Key_Left: Music.prev(); break;
-                case Qt.Key_Right: Music.next(); break;
-                case Qt.Key_Up: Music.setVolume(Math.min(100, Music.volume + 5)); break;
-                case Qt.Key_Down: Music.setVolume(Math.max(0, Music.volume - 5)); break;
-                case Qt.Key_L: sideTab = sideTab === "queue" ? "lyrics" : "queue"; if (!MusicView.colSide) MusicView.toggleColumn("side"); break;
-                case Qt.Key_F: MusicView.focusMode = !MusicView.focusMode; break;
-                case Qt.Key_H: Music.toggleLike(); break;
-                case Qt.Key_D: nowPlaying.openDevices(); break;
-                case Qt.Key_S: Music.shuffle(); break;
-                case Qt.Key_R: Music.repeat(); break;
-                default: return;
-            }
-            e.accepted = true; return;
-        }
-        if (alt && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) {
-            if (Music.duration > 0)
-                Music.seek(Math.max(0, Math.min(Music.duration,
-                    Music.positionMs / 1000 + (e.key === Qt.Key_Left ? -10 : 10))));
-            e.accepted = true; return;
-        }
-        switch (e.key) {
-            case Qt.Key_Down: moveSelection(1); break;
-            case Qt.Key_Up: moveSelection(-1); break;
-            case Qt.Key_PageDown: moveSelection(10); break;
-            case Qt.Key_PageUp: moveSelection(-10); break;
-            case Qt.Key_Return: case Qt.Key_Enter:
-                if (!keyNav) moveSelection(0);            // Enter right after typing: first row
-                browser().activateCurrent(shift);
-                break;
-            case Qt.Key_Tab: cycleTab(1); break;
-            case Qt.Key_Backtab: cycleTab(-1); break;
-            case Qt.Key_Escape:
-                if (!back() && !root.detached) root.closeRequested();
-                break;
-            case Qt.Key_Backspace:
-                if (searchInput.text !== "" || !back()) return;
-                break;
-            default: return;
-        }
-        e.accepted = true;
-    }
-
-    // =================================================================
-    // LEFT — now playing
-    // =================================================================
-
+    // Columns: from the panel top to the footer. Widths ease when one opens or closes.
     Item {
-        id: nowCol
-        x: root.xNow; width: root.wNow
-        anchors.top: parent.top; anchors.bottom: footer.top
-        anchors.topMargin: Config.overlayPadding; anchors.bottomMargin: Config.gapBlock
-        Behavior on width { Anim {} }
-
-        NowPlaying {
-            id: nowPlaying
-            anchors.fill: parent
-            visible: MusicView.colNow || MusicView.focusMode
-            resumeHint: root.resumeHint
-            active: root.active && visible
-            detached: root.detached
-            canCollapse: (MusicView.colNow + MusicView.colBrowse + MusicView.colSide) > 1
-            onCollapse: MusicView.toggleColumn("now")
-            onToggleFocus: MusicView.focusMode = !MusicView.focusMode
-            onToggleDetach: root.detached ? root.attachRequested() : root.detachRequested()
-        }
-        Rail { visible: !MusicView.colNow && !MusicView.focusMode; icon: "󰎈"; tip: "Now playing"; onExpand: MusicView.toggleColumn("now") }
-    }
-
-    Rectangle {
-        id: leftDivider
-        visible: !MusicView.focusMode
-        x: root.xNow + root.wNow + Config.overlayPadding
         anchors.top: parent.top; anchors.topMargin: Config.overlayPadding
         anchors.bottom: footer.top; anchors.bottomMargin: Config.gapBlock
-        width: 1; color: Theme.separatorColor
-    }
+        anchors.left: parent.left; anchors.right: parent.right
 
-    // =================================================================
-    // RIGHT — queue / lyrics
-    // =================================================================
-
-    Item {
-        id: sideCol
-        visible: !MusicView.focusMode
-        x: root.xSide; width: root.wSide
-        anchors.top: parent.top; anchors.bottom: footer.top
-        anchors.topMargin: Config.overlayPadding; anchors.bottomMargin: Config.gapBlock
-        Behavior on width { Anim {} }
-
-        Rail { visible: !MusicView.colSide; icon: root.sideTab === "lyrics" ? "󰍬" : "󰲸"; tip: root.sideTab === "lyrics" ? "Lyrics" : "Up next"; tipSide: "left"; onExpand: MusicView.toggleColumn("side") }
-
-    Item {
-        id: side
-        anchors.fill: parent
-        visible: MusicView.colSide
-
-        CollapseBtn {
-            id: sideCollapse
-            anchors.right: parent.right; anchors.top: parent.top
-            icon: "󰅂"
-            onClicked: MusicView.toggleColumn("side")
-        }
-
-        Row {
-            id: sideTabs
-            anchors.top: parent.top; anchors.left: parent.left
-            anchors.right: sideCollapse.left; anchors.rightMargin: 4; spacing: 4
-            Repeater {
-                model: [{ label: "Up next", value: "queue", icon: "󰲸" }, { label: "Lyrics", value: "lyrics", icon: "󰍬" }]
-                Rectangle {
-                    required property var modelData
-                    width: (sideTabs.width - 4) / 2; height: Config.inputHeight; radius: Config.radiusControl
-                    property bool sel: root.sideTab === modelData.value
-                    color: sel ? Theme.activeBg : (stMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
-                    border.color: sel ? Theme.accent : "transparent"; border.width: 1
-                    Row {
-                        anchors.centerIn: parent; spacing: 6
-                        Text { text: modelData.icon; color: parent.parent.sel ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary); font.family: Theme.fontFamily; font.pixelSize: Config.iconSm; anchors.verticalCenter: parent.verticalCenter }
-                        Text {
-                            text: modelData.label
-                            color: parent.parent.sel ? Theme.accent : Theme.fg
-                            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                            font.weight: parent.parent.sel ? Font.DemiBold : Font.Normal
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
-                    MouseArea { id: stMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.sideTab = modelData.value }
-                    Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-                }
-            }
-        }
-
-        Text {
-            id: reorderHint
-            anchors.top: sideTabs.bottom; anchors.topMargin: Config.gapBlock
-            visible: root.sideTab === "queue" && queueModel.count > 0 && root.queueReorder
-            height: visible ? 16 : 0
-            text: "Drag 󰇙 to reorder"
-            color: Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-        }
-
-        QueuePanel {
-            id: queuePanel
-            anchors.top: reorderHint.bottom; anchors.topMargin: Config.gapItem
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            visible: root.sideTab === "queue"
-            model: queueModel
-            reorderable: root.queueReorder
-            loading: root.queueLoading
-            onPlayPosition: function(position, uri) {
-                MusicDaemon.request("queue_play", { position: position, uri: uri }, function(d, err) {
-                    if (err) toast.show(err);
-                });
-            }
-            onMoveEntry: function(from, to) {
-                MusicDaemon.request("queue_move", { frm: from, to: to }, function(d, err) {
-                    if (err) toast.show(err);
-                    root.loadQueue();
-                });
-            }
-        }
-
-        LyricsView {
-            anchors.top: sideTabs.bottom; anchors.topMargin: Config.gapBlock
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            visible: root.sideTab === "lyrics"
-            active: root.active && side.visible && visible
-        }
-    }
-    }
-
-    Rectangle {
-        id: rightDivider
-        visible: !MusicView.focusMode
-        x: root.xSide - Config.overlayPadding - 1
-        anchors.top: parent.top; anchors.topMargin: Config.overlayPadding
-        anchors.bottom: footer.top; anchors.bottomMargin: Config.gapBlock
-        width: 1; color: Theme.separatorColor
-    }
-
-    // =================================================================
-    // MIDDLE — browse
-    // =================================================================
-
-    Item {
-        id: browseCol
-        visible: !MusicView.focusMode
-        x: root.xBrowse; width: root.wBrowse
-        anchors.top: parent.top; anchors.bottom: footer.top
-        anchors.topMargin: Config.overlayPadding; anchors.bottomMargin: Config.gapBlock
-        Behavior on width { Anim {} }
-
-        Rail { visible: !MusicView.colBrowse; icon: "󰍉"; tip: "Browse"; onExpand: MusicView.toggleColumn("browse") }
-
-    Item {
-        id: middle
-        anchors.fill: parent
-        visible: MusicView.colBrowse
-
-        CollapseBtn {
-            id: browseCollapse
-            anchors.right: parent.right; anchors.top: parent.top
-            icon: "󰅁"
-            onClicked: MusicView.toggleColumn("browse")
-        }
-
-        Row {
-            id: tabRow
-            anchors.top: parent.top; anchors.left: parent.left
-            anchors.right: browseCollapse.left; anchors.rightMargin: 4; spacing: 4
-            Repeater {
-                model: root.tabs
-                Rectangle {
-                    required property var modelData
-                    width: (tabRow.width - 8) / 3; height: Config.inputHeight; radius: Config.radiusControl
-                    property bool sel: root.tab === modelData.value
-                    color: sel ? Theme.activeBg : (tMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
-                    border.color: sel ? Theme.accent : "transparent"; border.width: 1
-                    Row {
-                        anchors.centerIn: parent; spacing: 6
-                        Text {
-                            text: modelData.icon; anchors.verticalCenter: parent.verticalCenter
-                            color: modelData.value === "spotify" ? Theme.green : modelData.value === "youtube" ? Theme.red : (parent.parent.sel ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary))
-                            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                        }
-                        Text {
-                            text: modelData.label; anchors.verticalCenter: parent.verticalCenter
-                            color: parent.parent.sel ? Theme.accent : Theme.fg
-                            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                            font.weight: parent.parent.sel ? Font.DemiBold : Font.Normal
-                        }
-                    }
-                    MouseArea { id: tMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = modelData.value }
-                    Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-                }
-            }
-        }
-
-        // Search
-        Rectangle {
-            id: searchBox
-            anchors.top: tabRow.bottom; anchors.topMargin: Config.gapItem
-            width: parent.width; height: Config.inputHeight; radius: Config.radiusControl; clip: true
-            color: Theme.cardBg
-            border.color: searchInput.activeFocus ? Theme.accent : Theme.borderColor
-            border.width: searchInput.activeFocus ? 2 : 1
-            Behavior on border.color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-
-            Text {
-                id: searchIcon
-                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                color: Theme.fgAlpha(Config.alphaMeta); text: "󰍉"
-            }
-            TextInput {
-                id: searchInput
-                anchors.left: searchIcon.right; anchors.leftMargin: 8
-                anchors.right: clearBtn.left; anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                color: Theme.fg; selectionColor: Theme.accent; selectedTextColor: Theme.bg; clip: true
-                focus: true
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter; visible: !searchInput.text
-                    color: Theme.fgAlpha(Config.alphaMuted); font: searchInput.font
-                    text: root.tab === "spotify"
-                          ? (root.playlistView === "tracks" ? "Filter " + root.selectedName + "…"
-                             : root.playlistView === "list" ? "Search Spotify…"
-                             : "Filter " + (root.pageInfo.name || "") + "…")
-                        : root.tab === "youtube" ? "Search YouTube or paste a link…" : "Filter recently played…"
-                }
-                onTextChanged: root.searchEdited(text)
-                Keys.onPressed: function(event) { root.handleKey(event) }
-            }
-            Text {
-                id: clearBtn
-                anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                visible: searchInput.text !== ""
-                text: "󰅖"; color: clrMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                MouseArea { id: clrMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: searchInput.text = "" }
-            }
-        }
-
+        // Left: now playing
         Item {
-            id: browserArea
-            anchors.top: searchBox.bottom; anchors.topMargin: Config.gapBlock
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            clip: true
+            x: root.xNow; width: root.wNow; height: parent.height
+            Behavior on width { Anim {} }
 
-            SpotifyBrowser {
-                id: spotifyBrowser
+            NowPlaying {
+                id: nowPlaying
                 anchors.fill: parent
-                visible: root.tab === "spotify"
-                playlistModel: playlistModel
-                trackModel: trackModel
-                searchModel: spotifySearchModel
-                filterModel: filterModel
-                pageModel: pageModel
-                pageInfo: root.pageInfo
-                pageLoading: root.pageLoading
-                filterQuery: root.playlistFilter
-                filtering: root.filtering
-                searchQuery: root.spotifySearch
-                playlistView: root.playlistView
-                selectedName: root.selectedName
-                trackTotal: root.trackTotal
-                loadingPlaylists: root.loadingPlaylists
-                loadingTracks: root.loadingTracks
-                searching: root.spotifySearching
-                hasMore: root.hasMore
-                error: root.spotifyError
-                selectionVisible: root.keyNav
-
-                onSearchPlay: function(i) { root.playResult(i) }
-                onSearchOpen: function(i) { root.openResult(spotifySearchModel.get(i)) }
-                onSearchQueue: function(i) { root.queueTrack(spotifySearchModel.get(i).uri) }
-                onPagePlay: function(i) { root.playFromPage(i) }
-                onPageOpen: function(i) { let r = pageModel.get(i); root.openPage(r.kind, r.uri, r.name) }
-                onPageQueue: function(i) { root.queueTrack(pageModel.get(i).uri) }
-                onOpenArtist: function(uri, name) { root.openPage("artist", uri, name) }
-                onPlayInPlaylist: function(uri, position) { Music.playContext(root.selectedUri, uri, position, false, 0) }
-                onQueueTrack: function(uri) { root.queueTrack(uri) }
-                onOpenPlaylist: function(uri, name, total) { root.openPlaylist(uri, name, total) }
-                onBackToList: root.backToList()
-                onLoadMore: root.loadMore()
-                onPlayAll: function(shuffle) {
-                    if (root.playlistView === "tracks") Music.playContext(root.selectedUri, "", 0, shuffle, root.trackTotal);
-                    else if (root.playlistView === "album") Music.playContext(root.pageUri, "", 0, shuffle, root.pageRows.length);
-                    else if (shuffle) Music.playContext(root.pageUri, "", 0, true, 0);      // artist: Spotify shuffles them
-                    else Music.playUris(root.pageRows.filter(x => x.kind === "track").map(x => x.uri), 0);
-                }
+                visible: MusicView.colNow || MusicView.focusMode
+                resumeHint: browse.resumeHint
+                active: root.active && visible
+                detached: root.detached
+                canCollapse: (MusicView.colNow + MusicView.colBrowse + MusicView.colSide) > 1
+                onCollapse: MusicView.toggleColumn("now")
+                onToggleFocus: MusicView.focusMode = !MusicView.focusMode
+                onToggleDetach: root.detached ? root.attachRequested() : root.detachRequested()
             }
-
-            TrackList {
-                id: ytBrowser
-                anchors.fill: parent
-                visible: root.tab === "youtube"
-                model: root.ytSearch.length >= 2 ? ytSearchModel : ytRecentModel
-                selectionVisible: root.keyNav
-                statusIsError: root.ytError !== ""
-                statusText: {
-                    if (root.ytError) return root.ytError;
-                    if (root.ytSearch.length >= 2)
-                        return root.ytSearching ? "Searching…" : (ytSearchModel.count ? "" : "No results");
-                    return ytRecentModel.count ? "Played recently" : "";
-                }
-                emptyText: root.ytSearch.length >= 2 ? "" : "Search YouTube, or paste a video link"
-                onPlayTrack: function(uri) { Music.play(uri) }
-                onQueueTrack: function(uri) { root.queueTrack(uri) }
-            }
-
-            TrackList {
-                id: recentBrowser
-                anchors.fill: parent
-                visible: root.tab === "recent"
-                model: recentModel
-                metaMode: "ago"
-                selectionVisible: root.keyNav
-                statusText: ""
-                emptyText: root.recentFilter ? "Nothing matches" : "Tracks you play show up here"
-                onPlayTrack: function(uri) { Music.play(uri) }
-                onQueueTrack: function(uri) { root.queueTrack(uri) }
-            }
-
-            Rectangle {
-                anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
-                height: 24; z: 10
-                visible: {
-                    let lv = root.browser().activeListView();
-                    return lv && lv.visible && lv.contentHeight > lv.height && !lv.atYEnd;
-                }
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 1.0; color: Theme.panelBg }
-                }
+            ColumnRail {
+                visible: !MusicView.colNow && !MusicView.focusMode
+                icon: "󰎈"; tip: "Now playing"
+                onExpand: MusicView.toggleColumn("now")
             }
         }
-    }
+
+        Rectangle {
+            visible: !MusicView.focusMode
+            x: root.xNow + root.wNow + Config.overlayPadding
+            width: 1; height: parent.height; color: Theme.separatorColor
+        }
+
+        // Middle: browse
+        Item {
+            visible: !MusicView.focusMode
+            x: root.xBrowse; width: root.wBrowse; height: parent.height
+            Behavior on width { Anim {} }
+
+            BrowseColumn {
+                id: browseColumn
+                anchors.fill: parent
+                visible: MusicView.colBrowse
+                browse: browse
+                selectionVisible: keys.selecting
+                onCollapse: MusicView.toggleColumn("browse")
+                onKeyPressed: function(event) { keys.handle(event) }
+            }
+            ColumnRail {
+                visible: !MusicView.colBrowse
+                icon: "󰍉"; tip: "Browse"
+                onExpand: MusicView.toggleColumn("browse")
+            }
+        }
+
+        Rectangle {
+            visible: !MusicView.focusMode
+            x: root.xSide - Config.overlayPadding - 1
+            width: 1; height: parent.height; color: Theme.separatorColor
+        }
+
+        // Right: queue / lyrics
+        Item {
+            visible: !MusicView.focusMode
+            x: root.xSide; width: root.wSide; height: parent.height
+            Behavior on width { Anim {} }
+
+            SideColumn {
+                id: sideColumn
+                anchors.fill: parent
+                visible: MusicView.colSide
+                browse: browse
+                active: root.active
+                onCollapse: MusicView.toggleColumn("side")
+            }
+            ColumnRail {
+                visible: !MusicView.colSide
+                icon: sideColumn.tab === "lyrics" ? "󰍬" : "󰲸"
+                tip: sideColumn.tab === "lyrics" ? "Lyrics" : "Up next"
+                tipSide: "left"
+                onExpand: MusicView.toggleColumn("side")
+            }
+        }
     }
 
     PanelFooter {
@@ -869,33 +164,10 @@ Item {
             + "Ctrl ↑↓ volume  ·  Ctrl L lyrics  ·  Ctrl H like  ·  Ctrl F focus  ·  Esc back"
     }
 
-    // =================================================================
-    // Toast — errors and confirmations
-    // =================================================================
-
-    Rectangle {
+    // Errors and confirmations
+    Toast {
         id: toast
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: footer.top; anchors.bottomMargin: Config.gapBlock
-        width: Math.min(toastText.implicitWidth + 32, parent.width - 80); height: 34; radius: height / 2
-        color: Theme.panelBg
-        border.color: toast.good ? Theme.accent : Theme.red; border.width: 1
-        opacity: 0; visible: opacity > 0; z: 50
-        property bool good: false
-
-        function show(msg, good) {
-            if (!msg || !root.active) return;
-            toastText.text = msg; toast.good = !!good;
-            opacity = 1; toastTimer.restart();
-        }
-
-        Text {
-            id: toastText; anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 32); elide: Text.ElideRight
-            color: toast.good ? Theme.accent : Theme.red
-            font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
-        }
-        Timer { id: toastTimer; interval: Config.toastMs; onTriggered: toast.opacity = 0 }
-        Behavior on opacity { Anim {} }
     }
 }

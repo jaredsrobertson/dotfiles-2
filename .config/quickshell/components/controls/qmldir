@@ -23,5 +23,6 @@ StayAwakeChip 1.0 StayAwakeChip.qml
 ToggleChip 1.0 ToggleChip.qml
 SmoothScroll 1.0 SmoothScroll.qml
 PanelFooter 1.0 PanelFooter.qml
+Toast 1.0 Toast.qml
 Tooltip 1.0 Tooltip.qml
 LinkLine 1.0 LinkLine.qml

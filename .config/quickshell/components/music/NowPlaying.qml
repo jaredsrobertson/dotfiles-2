@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Widgets
-import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
 
@@ -36,44 +35,12 @@ Item {
 
     readonly property bool idle: Music.playback === "stopped" && !Music.loading
 
-    // Seek preview while the knob is held: one seek on release, not per pixel.
-    property bool _dragging: false
-    property real _previewSec: 0
-    readonly property real shownSec: _dragging ? _previewSec : Music.positionMs / 1000
-    readonly property real fraction: Music.duration > 0
-        ? Math.max(0, Math.min(1, shownSec / Music.duration)) : 0
-
     function openDevices() { devicePicker.open() }
 
     // Player block (cover -> volume) sits centered between header and device button.
     readonly property real blockHeight: art.height + Config.gapItem + visHeight + Config.gapBlock
         + info.height + Config.gapBlock + seek.height + 8 + transport.height
         + Config.gapBlock + volRow.height
-
-    component IconBtn: Item {
-        id: btn
-        property string icon: ""
-        property bool lit: false
-        property int size: 20
-        property bool dim: false
-        signal clicked()
-        width: 42; height: 42
-        Rectangle {
-            anchors.fill: parent; radius: height / 2
-            color: ma.containsMouse ? Theme.hoverBg : "transparent"
-            Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-        }
-        Text {
-            anchors.centerIn: parent; text: btn.icon
-            color: btn.lit ? Theme.accent : (btn.dim ? Theme.fgAlpha(Config.alphaSecondary) : Theme.fg)
-            font.family: Theme.fontFamily; font.pixelSize: btn.size
-        }
-        Rectangle {
-            visible: btn.lit; width: 4; height: 4; radius: height / 2; color: Theme.accent
-            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 4
-        }
-        MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
-    }
 
     component HeaderBtn: Rectangle {
         id: hb
@@ -290,144 +257,24 @@ Item {
     }
 
     // --- Seek bar ---
-    Item {
+    SeekBar {
         id: seek
         anchors.top: info.bottom; anchors.topMargin: Config.gapBlock
-        width: parent.width; height: 34
+        width: parent.width
         opacity: root.idle ? 0.4 : 1
-
-        Item {
-            id: track
-            anchors.top: parent.top; width: parent.width; height: 16
-
-            Rectangle {
-                id: groove
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width; height: seekMa.containsMouse || root._dragging ? 6 : 4; radius: height / 2
-                color: Theme.trackColor
-                Behavior on height { Anim { duration: Config.animFast } }
-
-                // Indeterminate sweep while loading (no duration yet)
-                Rectangle {
-                    id: sweep
-                    visible: Music.loading
-                    width: parent.width * 0.25; height: parent.height; radius: height / 2; color: Theme.accent
-                    SequentialAnimation on x {
-                        running: Music.loading; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: groove.width - sweep.width; duration: Config.animPulse * 1.5; easing.type: Easing.InOutQuad }
-                        NumberAnimation { from: groove.width - sweep.width; to: 0; duration: Config.animPulse * 1.5; easing.type: Easing.InOutQuad }
-                    }
-                }
-                Rectangle {
-                    visible: !Music.loading
-                    width: parent.width * root.fraction; height: parent.height; radius: height / 2
-                    color: Theme.accent
-                }
-            }
-            Rectangle {
-                visible: Music.duration > 0 && !Music.loading
-                x: (parent.width - width) * root.fraction
-                anchors.verticalCenter: parent.verticalCenter
-                width: seekMa.containsMouse || root._dragging ? 14 : 10; height: width; radius: width / 2
-                color: root._dragging ? Theme.accent : Theme.fg
-                Behavior on width { Anim { duration: Config.animFast } }
-            }
-
-            MouseArea {
-                id: seekMa
-                anchors.fill: parent; anchors.topMargin: -4; anchors.bottomMargin: -4
-                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                enabled: Music.duration > 0 && !Music.loading
-                preventStealing: true
-                function secAt(mx) { return Math.max(0, Math.min(1, mx / width)) * Music.duration }
-                onPressed: function(mouse) { root._previewSec = secAt(mouse.x); root._dragging = true; }
-                onPositionChanged: function(mouse) { if (pressed) root._previewSec = secAt(mouse.x) }
-                onReleased: { Music.seek(root._previewSec); root._dragging = false; }
-                onCanceled: root._dragging = false
-            }
-        }
-
-        Text {
-            anchors.left: parent.left; anchors.bottom: parent.bottom
-            text: Util.clock(root.shownSec)
-            color: root._dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-        }
-        Text {
-            anchors.right: parent.right; anchors.bottom: parent.bottom
-            text: Music.duration > 0 ? Util.clock(Music.duration) : "–:––"
-            color: Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-        }
     }
 
-    // --- Transport ---
-    Row {
+    Transport {
         id: transport
         anchors.top: seek.bottom; anchors.topMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 6
-
-        IconBtn { icon: "󰒝"; size: 17; dim: true; lit: Music.shuffled; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.shuffle() }
-        IconBtn { icon: "󰒮"; size: 24; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.prev() }
-
-        Rectangle {
-            width: 56; height: 56; radius: height / 2
-            anchors.verticalCenter: parent.verticalCenter
-            color: playMa.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
-            scale: playMa.pressed ? 0.94 : 1
-            Behavior on scale { Anim { duration: Config.animFast } }
-            Text {
-                anchors.centerIn: parent
-                text: Music.playback === "playing" ? "󰏤" : "󰐊"
-                color: Theme.bg; font.family: Theme.fontFamily; font.pixelSize: Config.displaySm
-            }
-            MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Music.toggle() }
-        }
-
-        IconBtn { icon: "󰒭"; size: 24; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.next() }
-        IconBtn {
-            icon: Music.single ? "󰑘" : "󰑖"; size: 17; dim: true
-            lit: Music.repeating; anchors.verticalCenter: parent.verticalCenter
-            onClicked: Music.repeat()
-        }
     }
 
-    // --- Music volume (this player only, not the system output) ---
-    Row {
+    VolumeRow {
         id: volRow
         anchors.top: transport.bottom; anchors.topMargin: Config.gapBlock
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.ctrlWidth; spacing: 10
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: Music.volume === 0 ? "󰝟" : Music.volume < 50 ? "󰖀" : "󰕾"
-            color: Theme.fgAlpha(Config.alphaSecondary)
-            font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
-            MouseArea {
-                anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
-                property int _before: 80
-                onClicked: {
-                    if (Music.volume > 0) { _before = Music.volume; Music.setVolume(0); }
-                    else Music.setVolume(_before || 80);
-                }
-            }
-        }
-        Slider {
-            width: parent.width - 70
-            anchors.verticalCenter: parent.verticalCenter
-            value: Music.volume
-            commitMs: 60
-            onMoved: function(v) { Music.volume = v }
-            onCommitted: function(v) { Music.setVolume(v) }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 30; horizontalAlignment: Text.AlignRight
-            text: Music.volume; color: Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-        }
+        width: root.ctrlWidth
     }
 
     // --- Output device (Spotify Connect) ---

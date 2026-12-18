@@ -10,3 +10,14 @@ TrackDelegate 1.0 TrackDelegate.qml
 TrackList 1.0 TrackList.qml
 SpotifyBrowser 1.0 SpotifyBrowser.qml
 ResultsList 1.0 ResultsList.qml
+MusicBrowse 1.0 MusicBrowse.qml
+MusicKeys 1.0 MusicKeys.qml
+BrowseColumn 1.0 BrowseColumn.qml
+SideColumn 1.0 SideColumn.qml
+SearchBox 1.0 SearchBox.qml
+TabButton 1.0 TabButton.qml
+ColumnRail 1.0 ColumnRail.qml
+CollapseButton 1.0 CollapseButton.qml
+SeekBar 1.0 SeekBar.qml
+Transport 1.0 Transport.qml
+VolumeRow 1.0 VolumeRow.qml
