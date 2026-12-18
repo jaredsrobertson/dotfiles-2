@@ -76,7 +76,7 @@ efibootmgr
 ttf-jetbrains-mono-nerd
 papirus-icon-theme
 bibata-cursor-theme     # AUR; cursor named in the theme files
-adw-gtk3
+adw-gtk-theme           # provides the adw-gtk3 / adw-gtk3-dark themes
 qt6ct
 kvantum
 

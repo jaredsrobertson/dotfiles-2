@@ -243,6 +243,10 @@ apply_repo_config() {
     # A bare clone has no remote-tracking refs: without these two, ahead/behind
     # never shows and `origin/main` does not exist.
     dotfiles config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    # First run after bootstrap: the ref does not exist until one fetch.
+    if ! dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+        dotfiles fetch --quiet origin 2>/dev/null || warn "could not fetch origin (offline?): run 'dots apply' again later"
+    fi
     if dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
         dotfiles branch --quiet --set-upstream-to=origin/main main 2>/dev/null || true
     fi
@@ -287,6 +291,20 @@ apply_laptop_tools() {
     fi
 }
 
+# Periodic update check behind the bar's update icon. A timer, not a session
+# unit: it needs nothing from Hyprland's environment, so it is enabled.
+apply_update_timer() {
+    local t
+    for t in cachy-update.timer arch-update.timer; do
+        systemctl --user cat "$t" >/dev/null 2>&1 || continue
+        if ! systemctl --user is-enabled --quiet "$t" 2>/dev/null; then
+            if systemctl --user enable --now --quiet "$t" 2>/dev/null; then say "enabled $t"
+            else warn "could not enable $t"; fi
+        fi
+        return 0
+    done
+}
+
 apply_report_packages() {
     have pacman || return 0
     local missing
@@ -320,6 +338,7 @@ cmd_apply() {
     apply_easyeffects
     apply_laptop_tools
     systemctl --user daemon-reload 2>/dev/null || true
+    apply_update_timer
     apply_report_packages
     apply_report_system
     apply_reload
@@ -377,7 +396,7 @@ cmd_doctor() {
         if dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
             say "ahead/behind origin/main (as of last fetch): $(dotfiles rev-list --left-right --count main...origin/main 2>/dev/null | tr '\t' '/')"
         else
-            bad "no origin/main tracking ref (run: dots apply, then dotfiles fetch)"
+            bad "no origin/main tracking ref (run: dots apply)"
         fi
     else
         say "no bare repo at $GIT_DIR"
