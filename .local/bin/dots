@@ -293,9 +293,6 @@ apply_theme() {
     [[ -x "$ts" ]] || { say "theme-switch not present yet: skipped"; return 0; }
     if "$ts" --seed >/dev/null; then say "theme files generated"
     else warn "theme-switch --seed failed"; fi
-    # hyprlock needs its background as an absolute path (per user).
-    local bg="$HOME/.config/scripts/hyprlock-bg.sh"
-    if [[ -x "$bg" ]]; then "$bg" >/dev/null || warn "hyprlock-bg.sh failed"; fi
 }
 
 # EasyEffects reads presets from its own data dir. The live file is a link to

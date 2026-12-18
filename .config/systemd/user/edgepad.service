@@ -1,16 +1,18 @@
+# Started by hypr/autostart.lua on laptops, after the environment import (not
+# enabled: enabling would let uwsm start it before Hyprland's env reaches
+# systemd). Binary: upstream installer, see `dots apply`.
 [Unit]
 Description=edgepad touchpad edge gesture daemon
 Documentation=https://github.com/assembledev/edgepad
+PartOf=graphical-session.target
+After=graphical-session.target
 
 [Service]
 Type=notify
 NotifyAccess=main
 TimeoutStartSec=45s
-ExecStart=%h/.local/bin/edgepad daemon --config "/home/jared/.config/edgepad/edgepad.toml"
-ExecReload=kill -HUP $MAINPID
+ExecStart=%h/.local/bin/edgepad daemon --config %h/.config/edgepad/edgepad.toml
+ExecReload=/usr/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=1s
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-
-[Install]
-WantedBy=default.target

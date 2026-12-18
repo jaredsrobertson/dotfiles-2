@@ -1,0 +1,16 @@
+# Global git ignore: applies to every repository on this machine.
+# Dotfiles-only rules live in ~/.config/dotfiles/ignore.
+
+# Python
+__pycache__/
+*.pyc
+
+# direnv
+.direnv/
+
+# Editors / OS
+*.swp
+.DS_Store
+
+# Claude Code per-user project settings (Claude Code also appends this)
+**/.claude/settings.local.json

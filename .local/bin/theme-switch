@@ -1,0 +1,564 @@
+#!/usr/bin/env bash
+# =============================================================================
+# theme-switch — Central theme manager
+# Usage:
+#   theme-switch              # Open launcher theme picker
+#   theme-switch next         # Cycle to next theme
+#   theme-switch prev         # Cycle to previous theme
+#   theme-switch <theme-id>   # Set specific theme (e.g. "tokyo-night")
+#   theme-switch <theme-id> --accent '#ff00ff'   # Override accent (AMOLED)
+#   theme-switch --seed       # Generate the current theme's config files only
+#                             # (Hyprland, QuickShell, kitty, hyprlock): no
+#                             # wallpaper, no sudo, no IPC. Run by `dots apply`
+#                             # so the files exist before the first login.
+#   theme-switch <id> --seed  # Seed a specific theme's config files
+#   theme-switch --status     # Print current theme without switching
+# =============================================================================
+# shellcheck disable=SC2154  # color and app variables come from the jq eval below
+set -euo pipefail
+
+THEME_DIR="$HOME/.config/themes"
+# Current theme id. State, so not in ~/.config (autostart.lua reads it too).
+STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/theme"
+WALLPAPER_DIR="$HOME/.config/wallpapers"
+
+# Persistent state directory (survives reboot).
+# MUST be defined before the WALLPAPER_* assignments below — they reference it,
+# and `set -u` aborts the whole script if it is still unbound at that point.
+STATE_DIR="$HOME/.local/state/quickshell"
+
+WALLPAPER_SOLID="$STATE_DIR/theme-wallpaper-solid.png"
+WALLPAPER_IMAGE="$STATE_DIR/theme-wallpaper-image.png"
+WALLPAPER_LINK="$STATE_DIR/theme-wallpaper.png"
+COMPOSE_SCRIPT="$HOME/.config/scripts/wallpaper-compose.py"
+
+# Staged-then-committed files (see commit_switch)
+RESOLVED_COLORS="$STATE_DIR/resolved-colors.json"
+HYPR_COLORS="$HOME/.config/hypr/theme/colors.lua"
+
+# Composed image wallpapers, one per theme. Rebuilt only when the source
+# image, the theme JSON or the compose script is newer than the cached file.
+# Not resolution-aware: after changing monitors, `rm -r` this directory.
+WALLPAPER_CACHE="$STATE_DIR/wallpaper-cache"
+
+# Image-mode fade. Solid mode uses `awww clear` (instant, no PNG needed).
+AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
+
+WALLPAPER_MODE_FILE="$STATE_DIR/wallpaper-mode"
+LOG_FILE="$STATE_DIR/theme-switch.log"
+
+# Solid-fill wallpaper dimensions. The composed IMAGE wallpaper resolution is
+# detected by wallpaper-compose.py itself (per monitor). The solid fill is a
+# flat color, so its pixel size is cosmetically irrelevant — awww fits it to
+# any panel — and these constants are only a generous default canvas.
+MONITOR_W=2560
+MONITOR_H=1600
+
+# Theme ids in cycle order: the "order" key of each theme JSON (themes
+# without one go last, by id). Adding a theme = adding one JSON file.
+mapfile -t THEMES < <(jq -rs 'sort_by(.order // 999, .id) | .[].id' "$THEME_DIR"/*.json)
+(( ${#THEMES[@]} )) || { echo "Error: no themes in $THEME_DIR" >&2; exit 1; }
+
+# The same list with names and colors, for the QuickShell theme picker.
+THEME_INDEX="$STATE_DIR/themes-index.json"
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+log() {
+    local ts
+    ts=$(date '+%Y-%m-%d %H:%M:%S')
+    echo "[$ts] $*" >> "$LOG_FILE"
+}
+
+log_error() {
+    log "ERROR: $*"
+    echo "Error: $*" >&2
+}
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+get_current() {
+    if [[ -f "$STATE_FILE" ]]; then
+        cat "$STATE_FILE"
+    else
+        echo "${THEMES[0]}"
+    fi
+}
+
+get_index() {
+    local target="$1"
+    for i in "${!THEMES[@]}"; do
+        if [[ "${THEMES[$i]}" == "$target" ]]; then
+            echo "$i"
+            return
+        fi
+    done
+    echo "0"
+}
+
+# ---------------------------------------------------------------------------
+# Config generators — one function per target application
+# ---------------------------------------------------------------------------
+
+generate_resolved_colors() {
+    # Resolved palette (post-accent-override). QuickShell watches the live
+    # file (FileView) and applies it in one step, so this is STAGED here and
+    # renamed into place by commit_switch, together with everything else.
+    cat > "$RESOLVED_COLORS.tmp" << RESOLVEDEOF
+{
+  "themeName": "$THEME_NAME", "themeId": "$THEME_ID",
+  "bg": "$bg", "fg": "$fg", "cursor": "$cursor",
+  "selection_bg": "$selection_bg", "selection_fg": "$selection_fg",
+  "accent": "$accent", "accent_alt": "$accent_alt",
+  "surface0": "$surface0", "surface1": "$surface1", "surface2": "$surface2",
+  "red": "$red", "green": "$green", "yellow": "$yellow", "blue": "$blue",
+  "magenta": "$magenta", "cyan": "$cyan", "orange": "$orange"
+}
+RESOLVEDEOF
+    log "Generated resolved-colors.json (staged)"
+}
+
+generate_hyprland_colors() {
+    # STAGED: Hyprland reloads on its own when colors.lua changes (inotify),
+    # so the rename happens in commit_switch, not here.
+    mkdir -p "$HOME/.config/hypr/theme"
+
+    cat > "$HYPR_COLORS.tmp" << HYPREOF
+-- Auto-generated by theme-switch — do not edit manually
+-- Active theme: $THEME_NAME
+
+return {
+    accent    = "rgb(${accent:1})",
+    accentAlt = "rgb(${accent_alt:1})",
+    bg        = "rgb(${bg:1})",
+    fg        = "rgb(${fg:1})",
+    surface0  = "rgb(${surface0:1})",
+    surface1  = "rgb(${surface1:1})",
+    surface2  = "rgb(${surface2:1})",
+    red       = "rgb(${red:1})",
+    green     = "rgb(${green:1})",
+    yellow    = "rgb(${yellow:1})",
+    blue      = "rgb(${blue:1})",
+    magenta   = "rgb(${magenta:1})",
+    cyan      = "rgb(${cyan:1})",
+    orange    = "rgb(${orange:1})",
+}
+HYPREOF
+
+    log "Generated colors.lua (staged)"
+}
+
+# The background path is written here as an absolute path: hyprlock does not
+# expand ~ or \$HOME in background:path.
+generate_hyprlock_colors() {
+    cat > "$HOME/.config/hypr/theme/hyprlock-colors.conf" << LOCKEOF
+# Auto-generated by theme-switch — do not edit manually
+\$lock_bg_path = $WALLPAPER_LINK
+\$lock_bg = rgb(${bg:1})
+\$lock_fg = rgb(${fg:1})
+\$lock_accent = rgb(${accent:1})
+\$lock_surface = rgb(${surface2:1})
+\$lock_red = rgb(${red:1})
+\$lock_green = rgb(${green:1})
+\$lock_yellow = rgb(${yellow:1})
+\$lock_panel = rgba(${bg:1}cc)
+\$lock_border = rgba(${fg:1}26)
+LOCKEOF
+    log "Generated hyprlock-colors.conf"
+}
+
+# Rebuilt only when a theme file is newer than the index.
+generate_theme_index() {
+    local f
+    if [[ -f "$THEME_INDEX" ]]; then
+        for f in "$THEME_DIR"/*.json; do
+            [[ "$f" -nt "$THEME_INDEX" ]] && break
+            f=""
+        done
+        [[ -n "$f" ]] || return 0
+    fi
+    jq -cs 'sort_by(.order // 999, .id) | map({id, name, variant, colors})' "$THEME_DIR"/*.json \
+        > "$THEME_INDEX.tmp" && mv "$THEME_INDEX.tmp" "$THEME_INDEX"
+    log "Generated themes-index.json"
+}
+
+generate_kitty_theme() {
+    cat > "$HOME/.config/kitty/current-theme.conf" << KITTYEOF
+# Auto-generated by theme-switch — do not edit manually
+# Active theme: $THEME_NAME
+
+foreground              $fg
+background              $bg
+cursor                  $cursor
+cursor_text_color       $bg
+selection_foreground    $selection_fg
+selection_background    $selection_bg
+url_color               $accent
+
+# Normal colors
+color0  ${bg}
+color1  ${red}
+color2  ${green}
+color3  ${yellow}
+color4  ${blue}
+color5  ${magenta}
+color6  ${cyan}
+color7  ${fg}
+
+# Bright colors
+color8  ${bright_black}
+color9  ${bright_red}
+color10 ${bright_green}
+color11 ${bright_yellow}
+color12 ${bright_blue}
+color13 ${bright_magenta}
+color14 ${bright_cyan}
+color15 ${bright_white}
+
+# Tab bar
+active_tab_foreground   $bg
+active_tab_background   $accent
+inactive_tab_foreground $fg
+inactive_tab_background $surface2
+KITTYEOF
+    log "Generated kitty current-theme.conf"
+}
+
+
+generate_sddm_conf() {
+    local conf_path="$1"
+    cat > "$conf_path" << SDDMEOF
+# Auto-generated by theme-switch — do not edit manually
+# Active theme: $THEME_NAME
+
+[General]
+bg=$bg
+fg=$fg
+accent=$accent
+surface2=$surface2
+red=$red
+fontFamily=JetBrainsMono Nerd Font
+SDDMEOF
+    log "Generated SDDM theme.conf"
+}
+
+# ---------------------------------------------------------------------------
+# Wallpaper generation
+# Uses 'desktop' color for canvas/solid backgrounds so app windows (using 'bg')
+# visually pop against the desktop surface.
+# ---------------------------------------------------------------------------
+
+write_solid_png() {
+    # Flat-color PNG for hyprlock (via WALLPAPER_LINK), wallpaper-toggle.sh and
+    # awww's restore cache. Off the critical path: `awww clear` paints first.
+    local tmp="${WALLPAPER_SOLID%.png}.tmp.png"
+    python3 -c "
+from PIL import Image
+bg = '${WP_COLOR}'
+rgb = tuple(int(bg[i:i+2], 16) for i in (1, 3, 5))
+Image.new('RGB', (${MONITOR_W}, ${MONITOR_H}), rgb).save('${tmp}')
+" && mv "$tmp" "$WALLPAPER_SOLID" || log_error "Failed to generate solid wallpaper"
+}
+
+prepare_wallpapers() {
+    # Desktop color for wallpaper canvas — falls back to bg if not defined
+    WP_COLOR="${desktop:-$bg}"
+
+    # Ensure awww is running
+    if ! pgrep -x awww-daemon &>/dev/null; then
+        awww-daemon &>/dev/null &
+        sleep 0.3
+    fi
+
+    write_solid_png &
+
+    # Composed image wallpaper: cached per theme, composed only on a miss.
+    # wallpaper-compose.py detects the live monitor resolution itself.
+    local src="$WALLPAPER_DIR/$WALLPAPER_NAME"
+    HAS_IMAGE=false
+    COMPOSE_PID=""
+    if [[ -n "$WALLPAPER_NAME" && "$WALLPAPER_NAME" != "null" && -f "$src" ]]; then
+        HAS_IMAGE=true
+        mkdir -p "$WALLPAPER_CACHE"
+        local cached="$WALLPAPER_CACHE/$THEME_ID.png"
+        if [[ ! -f "$cached" || "$src" -nt "$cached" \
+              || "$THEME_FILE" -nt "$cached" || "$COMPOSE_SCRIPT" -nt "$cached" ]]; then
+            local tmp="$WALLPAPER_CACHE/$THEME_ID.tmp.png"
+            ( python3 "$COMPOSE_SCRIPT" "$src" "$WP_COLOR" "$tmp" \
+                  --border-color "$white" --tint 0.12 \
+              && mv "$tmp" "$cached" ) &
+            COMPOSE_PID=$!
+            log "Composing wallpaper (cache miss: $THEME_ID)"
+        else
+            log "Wallpaper cache hit: $THEME_ID"
+        fi
+        ln -sf "$cached" "$WALLPAPER_IMAGE"
+    else
+        rm -f "$WALLPAPER_IMAGE"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Commit — every visible target changes inside ~1 ms
+#
+# Everything is generated/staged before this point. Here only cheap actions
+# run, back to back: wallpaper color, kitty, QuickShell, Hyprland. The
+# result is one visual switch instead of a ripple. Image wallpapers fade in
+# afterwards over the new desktop color (fade_in_image).
+# ---------------------------------------------------------------------------
+
+commit_staged_files() {
+    mv "$RESOLVED_COLORS.tmp" "$RESOLVED_COLORS"   # QuickShell FileView
+    mv "$HYPR_COLORS.tmp" "$HYPR_COLORS"           # Hyprland inotify reload
+}
+
+commit_switch() {
+    # awww first: client start + daemon render is the slowest path to pixels.
+    # Old image disappears here; the new one fades in later.
+    awww clear "${WP_COLOR#\#}" &>/dev/null &
+    CLEAR_PID=$!
+    pkill -SIGUSR1 -x kitty 2>/dev/null || true
+    commit_staged_files
+
+    log "Committed switch"
+}
+
+fade_in_image() {
+    local wp_mode
+    wp_mode=$(cat "$WALLPAPER_MODE_FILE" 2>/dev/null || echo "solid")
+
+    if [[ "$wp_mode" == "image" && "$HAS_IMAGE" == true ]]; then
+        # Blocks only on a cache miss; the screen already shows the new color
+        if [[ -n "$COMPOSE_PID" ]]; then
+            wait "$COMPOSE_PID" 2>/dev/null || true
+        fi
+        if [[ -f "$WALLPAPER_IMAGE" ]]; then
+            # The clear must land first, or the fade starts from the old image
+            wait "$CLEAR_PID" 2>/dev/null || true
+            awww img "$WALLPAPER_IMAGE" "${AWWW_FADE[@]}" &
+            ln -sf "$WALLPAPER_IMAGE" "$WALLPAPER_LINK"
+            log "Faded in wallpaper image"
+            return
+        fi
+        echo "solid" > "$WALLPAPER_MODE_FILE"
+        log_error "Composed wallpaper missing, fell back to solid"
+    fi
+
+    # Solid: the clear in commit_switch is the final state. `awww clear` is
+    # not cached by awww, so the solid PNG is sent at the end of the run
+    # (SYNC_SOLID) to keep `awww restore` on next login on this color.
+    ln -sf "$WALLPAPER_SOLID" "$WALLPAPER_LINK"
+    SYNC_SOLID=true
+}
+
+# ---------------------------------------------------------------------------
+# Application reloading — not visually synced (own timing): GTK, VSCodium
+# ---------------------------------------------------------------------------
+
+reload_applications() {
+    # No `hyprctl reload`: writing theme/colors.lua (tmp+mv in
+    # generate_hyprland_colors) already reloads Hyprland via its inotify
+    # watcher (verified 2026-12-11). An explicit reload was a second one.
+
+    # Four dconf round-trips; nothing downstream depends on them, so run them
+    # off the critical path (the script's final `wait` reaps this).
+    {
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme"
+        gsettings set org.gnome.desktop.interface icon-theme "$icon_theme"
+        gsettings set org.gnome.desktop.interface cursor-theme "$cursor_theme"
+        gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"
+    } &>/dev/null &
+
+    local codium_settings="$HOME/.config/VSCodium/User/settings.json"
+    if [[ -f "$codium_settings" ]]; then
+        local tmp
+        tmp=$(mktemp)
+        if jq --arg theme "$codium_theme" '.["workbench.colorTheme"] = $theme' "$codium_settings" > "$tmp"; then
+            mv "$tmp" "$codium_settings"
+        else
+            rm -f "$tmp"
+            log_error "Failed to update VSCodium settings"
+        fi
+    fi
+
+    log "Reloaded applications"
+}
+
+update_login_screen() {
+    # Root-owned helper from the dotfiles-system package (passwordless sudo
+    # rule). It reads the config from stdin and validates every line.
+    local greeter_script="/usr/lib/dotfiles/update-greeter"
+    [[ -x "$greeter_script" ]] || return 0
+
+    local sddm_conf
+    sddm_conf=$(mktemp)
+    generate_sddm_conf "$sddm_conf"
+
+    sudo -n "$greeter_script" < "$sddm_conf" 2>/dev/null || log_error "sudo update-greeter failed"
+
+    rm -f "$sddm_conf"
+    log "Updated login screen"
+}
+
+
+# ---------------------------------------------------------------------------
+# Determine target theme
+# ---------------------------------------------------------------------------
+
+ACCENT_OVERRIDE=""
+TARGET=""
+SEED=false
+
+case "${1:-}" in
+    "")
+        quickshell ipc call shell toggleThemes
+        exit 0
+        ;;
+    --status)
+        CURRENT=$(get_current)
+        THEME_FILE="$THEME_DIR/$CURRENT.json"
+        if [[ -f "$THEME_FILE" ]]; then
+            NAME=$(jq -r '.name' "$THEME_FILE")
+            MODE=$(cat "$WALLPAPER_MODE_FILE" 2>/dev/null || echo "solid")
+            TRANSP=$(cat "$STATE_DIR/transparency-mode" 2>/dev/null || echo "solid")
+            echo "$NAME ($CURRENT) [wallpaper: $MODE, transparency: $TRANSP]"
+        else
+            echo "$CURRENT"
+        fi
+        exit 0
+        ;;
+    --seed)
+        SEED=true
+        TARGET="$(get_current)"
+        ;;
+    next)
+        CURRENT=$(get_current)
+        IDX=$(get_index "$CURRENT")
+        NEXT_IDX=$(( (IDX + 1) % ${#THEMES[@]} ))
+        TARGET="${THEMES[$NEXT_IDX]}"
+        ;;
+    prev)
+        CURRENT=$(get_current)
+        IDX=$(get_index "$CURRENT")
+        PREV_IDX=$(( (IDX - 1 + ${#THEMES[@]}) % ${#THEMES[@]} ))
+        TARGET="${THEMES[$PREV_IDX]}"
+        ;;
+    *)
+        TARGET="$1"
+        if [[ "${2:-}" == "--accent" && -n "${3:-}" ]]; then
+            ACCENT_OVERRIDE="$3"
+        elif [[ "${2:-}" == "--seed" ]]; then
+            SEED=true
+        fi
+        ;;
+esac
+
+THEME_FILE="$THEME_DIR/$TARGET.json"
+
+if [[ ! -f "$THEME_FILE" ]]; then
+    log_error "Theme file not found: $THEME_FILE"
+    echo "Available themes: ${THEMES[*]}" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Read all values from JSON in a single jq invocation (replaces 26+ individual calls)
+# Uses @sh for safe shell quoting of values containing spaces or special chars.
+# ---------------------------------------------------------------------------
+
+eval "$(jq -r '
+    "THEME_NAME=" + (.name | @sh),
+    "THEME_ID=" + (.id | @sh),
+    "WALLPAPER_NAME=" + ((.wallpaper // "") | @sh),
+    (.colors | to_entries[] | .key + "=" + (.value | @sh)),
+    "kitty_theme=" + (.apps.kitty_theme | @sh),
+    "codium_theme=" + (.apps.codium_theme | @sh),
+    "gtk_theme=" + (.apps.gtk_theme | @sh),
+    "icon_theme=" + (.apps.icon_theme | @sh),
+    "cursor_theme=" + (.apps.cursor_theme | @sh)
+' "$THEME_FILE")"
+
+if [[ -n "$ACCENT_OVERRIDE" ]]; then
+    accent="$ACCENT_OVERRIDE"
+fi
+
+# Ensure the state and generated-file directories exist
+mkdir -p "$STATE_DIR" "${STATE_FILE%/*}" "$HOME/.config/hypr/theme"
+
+# Validate critical theme variables after jq eval
+for _required in THEME_NAME THEME_ID bg fg accent surface0 surface1 surface2 red green yellow blue; do
+    if [[ -z "${!_required:-}" ]]; then
+        log_error "Missing required color: $_required in $THEME_FILE"
+        exit 1
+    fi
+done
+
+# ---------------------------------------------------------------------------
+# SEED mode — generate config files only. No wallpaper (no awww/Wayland
+# session needed), no sudo (no greeter), no IPC (QuickShell not up yet).
+# Run by `dots apply`, so that hypr's theme/colors.lua and QuickShell's
+# resolved-colors.json exist on first launch.
+# ---------------------------------------------------------------------------
+
+if [[ "$SEED" == true ]]; then
+    echo "$TARGET" > "$STATE_FILE"
+    generate_theme_index
+    generate_resolved_colors
+    generate_hyprland_colors
+    generate_hyprlock_colors
+    generate_kitty_theme
+    commit_staged_files
+    log "Seeded config files for $THEME_NAME (no wallpaper/sudo/ipc)"
+    echo "Seeded config files for: $THEME_NAME"
+    exit 0
+fi
+
+echo "Switching to: $THEME_NAME"
+log "--- Switching to: $THEME_NAME ($THEME_ID) ---"
+
+# ---------------------------------------------------------------------------
+# Execute — generate all configs, apply wallpaper, reload apps
+# ---------------------------------------------------------------------------
+
+# 1. Save state
+echo "$TARGET" > "$STATE_FILE"
+
+# 2. Prepare — nothing visible changes yet
+generate_theme_index
+generate_resolved_colors
+generate_hyprland_colors
+generate_hyprlock_colors
+generate_kitty_theme
+SYNC_SOLID=false
+prepare_wallpapers
+
+# 3. Commit — wallpaper color, kitty, QuickShell, Hyprland at once
+commit_switch
+
+# 4. Image mode: new image fades in over the new desktop color
+fade_in_image
+
+# 5. GTK + VSCodium (own timing)
+reload_applications
+
+# 6. Update login screen
+update_login_screen &
+
+# Transparency needs no restore: hypr/transparency.lua re-applies the
+# persisted mode on every config load.
+
+# Reap everything (compose, solid PNG, clear, greeter); nothing visible waits on this
+wait
+
+# Solid mode: send the finished PNG so awww's restore cache matches.
+# Same color as the clear, so no visible change.
+if [[ "$SYNC_SOLID" == true && -f "$WALLPAPER_SOLID" ]]; then
+    awww img "$WALLPAPER_SOLID" --transition-type none &>/dev/null || true
+fi
+
+log "Done: $THEME_NAME applied"
+echo "Done: $THEME_NAME applied."

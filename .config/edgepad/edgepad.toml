@@ -1,0 +1,22 @@
+device = "auto"
+edge_width = 0.05
+
+[[sliders]]
+zone = "left"
+up   = ["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "10%+"]
+down = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "10%-"]
+
+[[sliders]]
+zone = "right"
+up   = ["sh", "-c", "~/.config/scripts/brightness.sh up 10"]
+down = ["sh", "-c", "~/.config/scripts/brightness.sh down 10"]
+
+[[gestures]]
+zone = "top"
+direction = "tap"
+action = ["quickshell", "ipc", "call", "shell", "mediaToggle"]
+
+[[gestures]]
+zone = "top"
+direction = "double-tap"
+action = ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]
