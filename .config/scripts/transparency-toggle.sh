@@ -1,124 +1,128 @@
 #!/usr/bin/env bash
 # =============================================================================
-# transparency-toggle.sh — Cycle window transparency modes
+# transparency-toggle.sh — window transparency: solid / blur / glass
 #
 # Usage:
-#   transparency-toggle.sh global    # Cycle all windows: solid → blur → glass → solid
-#   transparency-toggle.sh window    # Cycle focused window: solid → blur → glass → solid
-#   transparency-toggle.sh global|window solid|blur|glass   # set a mode directly
+#   transparency-toggle.sh global [solid|blur|glass]
+#       All windows. No mode: cycle solid → blur → glass → solid.
+#       Also drops every per-window override, so "all" means all.
+#   transparency-toggle.sh window [auto|solid|blur|glass]
+#       Focused window only. No mode: cycle auto → solid → blur → glass → auto.
+#       auto = no override, the window follows the global mode.
 #
-# Global presets live in ~/.config/hypr/transparency.lua, which also applies
-# the persisted mode on every config load — so reloads keep the mode and no
-# re-apply step exists any more.
-#
-# Global mode persists across reboots via ~/.local/state/quickshell/
-# Per-window overrides are session-scoped ($XDG_RUNTIME_DIR, cleared at logout)
+# Two layers:
+#   global      presets in ~/.config/hypr/transparency.lua, which also applies
+#               the saved mode on every config load. Saved in
+#               ~/.local/state/quickshell/transparency-mode.
+#   per window  window props, gone when the window closes. Which windows have
+#               one is tracked in $XDG_RUNTIME_DIR (cleared at logout).
 #
 # `hyprctl keyword` does not exist under the Lua config manager; runtime
-# changes go through `hyprctl eval '<lua>'` (250 ms budget) and
-# `hyprctl dispatch 'hl.dsp...'`.
+# changes go through `hyprctl eval '<lua>'` and `hyprctl dispatch 'hl.dsp...'`.
 # =============================================================================
 
 STATE_DIR="$HOME/.local/state/quickshell"
 GLOBAL_STATE="$STATE_DIR/transparency-mode"
 WINDOW_STATES="${XDG_RUNTIME_DIR:-/tmp}/hypr-transparency-windows"
 
-mkdir -p "$STATE_DIR"
+usage() { echo "Usage: transparency-toggle.sh global [solid|blur|glass] | window [auto|solid|blur|glass]" >&2; exit 2; }
 
-# Optional 2nd arg: set this mode instead of cycling.
+SCOPE="${1:-global}"
 WANT="${2:-}"
-case "$WANT" in
-    ""|solid|blur|glass) ;;
-    *) echo "unknown mode '$WANT' (solid|blur|glass)" >&2; exit 2 ;;
+case "$SCOPE:$WANT" in
+    global:|global:solid|global:blur|global:glass) ;;
+    window:|window:auto|window:solid|window:blur|window:glass) ;;
+    *) usage ;;
 esac
 
-next_mode() {
-    [[ -n "$WANT" ]] && { echo "$WANT"; return; }
-    local current="$1"
-    case "$current" in
-        solid) echo "blur" ;;
-        blur)  echo "glass" ;;
-        glass) echo "solid" ;;
-        *)     echo "blur" ;;
-    esac
+mkdir -p "$STATE_DIR"
+
+# next <current> <mode>...: the mode after <current> in the list (wraps).
+next() {
+    local current="$1" first="$2"; shift
+    while (( $# > 1 )); do
+        [[ "$1" == "$current" ]] && { echo "$2"; return; }
+        shift
+    done
+    echo "$first"
 }
 
 notify_mode() {
-    local mode="$1" scope="$2"
-    local icon label
+    local mode="$1" scope="$2" icon label
     case "$mode" in
         solid) icon="󰈈"; label="Solid" ;;
         blur)  icon="󰂵"; label="Blur" ;;
         glass) icon="󰌵"; label="Glass" ;;
+        auto)  icon="󰑓"; label="Follows global" ;;
     esac
-    notify-send --app-name="Transparency" --urgency=low -t 1500 \
-        "$icon $scope: $label"
+    notify-send --app-name="Transparency" --urgency=low -t 1500 "$icon $scope: $label"
 }
 
 apply_global() {
-    # State file is already written, so the reload fallback lands on the
-    # same mode if eval can't reach the module.
+    # The state file is already written, so the reload fallback lands on the
+    # same mode if eval cannot reach the module.
     local out
-    out=$(hyprctl eval "require(\"transparency\").apply(\"$1\")" 2>&1)
-    if [[ $? -ne 0 || "$out" == *[Ee]rror* ]]; then
+    if ! out=$(hyprctl eval "require(\"transparency\").apply(\"$1\")" 2>&1) || [[ "$out" == *[Ee]rror* ]]; then
         hyprctl reload >/dev/null
     fi
 }
 
+# set_prop <address> <prop> <value>
+set_prop() {
+    hyprctl dispatch "hl.dsp.window.set_prop({ window = \"address:$1\", prop = \"$2\", value = \"$3\" })" >/dev/null 2>&1
+}
+
+# apply_window <address> <mode>
+# opacity has no "unset": plain factors of 1.0 (no `override`) leave the
+# global opacity untouched, which is the same thing.
 apply_window() {
-    local mode="$1"
-    case "$mode" in
+    local addr="$1"
+    case "$2" in
+        auto)
+            set_prop "$addr" opaque unset
+            set_prop "$addr" opacity "1.0 1.0 1.0" ;;
         solid)
-            hyprctl dispatch 'hl.dsp.window.set_prop({ prop = "opaque", value = "1" })' >/dev/null
-            ;;
+            set_prop "$addr" opacity "1.0 1.0 1.0"
+            set_prop "$addr" opaque 1 ;;
         blur)
-            hyprctl dispatch 'hl.dsp.window.set_prop({ prop = "opaque", value = "0" })' >/dev/null
-            hyprctl dispatch 'hl.dsp.window.set_prop({ prop = "opacity", value = "0.90 override 0.80 override 1.0 override" })' >/dev/null
-            ;;
+            set_prop "$addr" opaque 0
+            set_prop "$addr" opacity "0.90 override 0.80 override 1.0 override" ;;
         glass)
-            hyprctl dispatch 'hl.dsp.window.set_prop({ prop = "opaque", value = "0" })' >/dev/null
-            hyprctl dispatch 'hl.dsp.window.set_prop({ prop = "opacity", value = "0.94 override 0.86 override 1.0 override" })' >/dev/null
-            ;;
+            set_prop "$addr" opaque 0
+            set_prop "$addr" opacity "0.94 override 0.86 override 1.0 override" ;;
     esac
 }
 
-case "${1:-global}" in
+case "$SCOPE" in
     global)
-        CURRENT=$(cat "$GLOBAL_STATE" 2>/dev/null || echo "solid")
-        NEXT=$(next_mode "$CURRENT")
+        CURRENT=$(cat "$GLOBAL_STATE" 2>/dev/null)
+        NEXT="${WANT:-$(next "${CURRENT:-solid}" solid blur glass)}"
         echo "$NEXT" > "$GLOBAL_STATE"
+        # Windows with their own look go back to following the global mode.
+        if [[ -f "$WINDOW_STATES" ]]; then
+            while IFS='=' read -r addr _; do
+                [[ -n "$addr" ]] && apply_window "$addr" auto
+            done < "$WINDOW_STATES"
+            rm -f "$WINDOW_STATES"
+        fi
         apply_global "$NEXT"
-        # Clear per-window state file
-        rm -f "$WINDOW_STATES"
         notify_mode "$NEXT" "Global"
         ;;
     window)
-        ADDR=$(hyprctl activewindow -j | jq -r '.address' 2>/dev/null)
-        if [[ -z "$ADDR" || "$ADDR" == "null" ]]; then
-            exit 0
-        fi
+        ACTIVE=$(hyprctl activewindow -j)
+        ADDR=$(jq -r '.address // empty' <<< "$ACTIVE" 2>/dev/null)
+        [[ -n "$ADDR" ]] || exit 0
 
-        # Read this window's current override mode
-        CURRENT="solid"
-        if [[ -f "$WINDOW_STATES" ]]; then
-            CURRENT=$(command grep "^${ADDR}=" "$WINDOW_STATES" 2>/dev/null | cut -d= -f2)
-            [[ -z "$CURRENT" ]] && CURRENT="solid"
-        fi
+        CURRENT=$(command grep "^${ADDR}=" "$WINDOW_STATES" 2>/dev/null | cut -d= -f2)
+        NEXT="${WANT:-$(next "${CURRENT:-auto}" auto solid blur glass)}"
+        apply_window "$ADDR" "$NEXT"
 
-        NEXT=$(next_mode "$CURRENT")
-        apply_window "$NEXT"
+        # One line per window that has an override.
+        TMP="${WINDOW_STATES}.tmp"
+        command grep -v "^${ADDR}=" "$WINDOW_STATES" > "$TMP" 2>/dev/null || true
+        [[ "$NEXT" == auto ]] || echo "${ADDR}=${NEXT}" >> "$TMP"
+        mv "$TMP" "$WINDOW_STATES"
 
-        # Update state file
-        touch "$WINDOW_STATES"
-        command grep -v "^${ADDR}=" "$WINDOW_STATES" > "${WINDOW_STATES}.tmp" 2>/dev/null || true
-        echo "${ADDR}=${NEXT}" >> "${WINDOW_STATES}.tmp"
-        mv "${WINDOW_STATES}.tmp" "$WINDOW_STATES"
-
-        CLASS=$(hyprctl activewindow -j | jq -r '.class' 2>/dev/null | head -c 20)
-        notify_mode "$NEXT" "$CLASS"
-        ;;
-    *)
-        echo "Usage: transparency-toggle.sh {global|window} [solid|blur|glass]" >&2
-        exit 1
+        notify_mode "$NEXT" "$(jq -r '.class // "window"' <<< "$ACTIVE" | head -c 20)"
         ;;
 esac
