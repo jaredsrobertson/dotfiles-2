@@ -24,14 +24,14 @@ Item {
     }
 
     function load() {
-        let uri = SystemState.mediaUri;
-        if (!uri || SystemState.mediaLoading) return;
+        let uri = Music.uri;
+        if (!uri || Music.loading) return;
         if (uri === _key && state_ !== "error") return;
         _key = uri;
         state_ = "loading"; lines = []; plain = "";
-        Music.request("lyrics", {
-            title: SystemState.mediaTitle, artist: SystemState.mediaArtist,
-            album: SystemState.mediaAlbum, duration: SystemState.mediaDuration,
+        MusicDaemon.request("lyrics", {
+            title: Music.title, artist: Music.artist,
+            album: Music.album, duration: Music.duration,
             source: Music.source
         }, function(d, err) {
             if (root._key !== uri) return;              // track changed meanwhile
@@ -50,9 +50,9 @@ Item {
         if (state_ === "synced" && currentLine >= 0) syncedList.currentIndex = currentLine;
     }
     Connections {
-        target: SystemState
-        function onMediaUriChanged() { if (root.active) root.load() }
-        function onMediaLoadingChanged() { if (root.active) root.load() }
+        target: Music
+        function onUriChanged() { if (root.active) root.load() }
+        function onLoadingChanged() { if (root.active) root.load() }
     }
 
     // --- Synced ---
@@ -120,7 +120,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
-                if (!SystemState.mediaUri) return "Nothing playing";
+                if (!Music.uri) return "Nothing playing";
                 switch (root.state_) {
                     case "loading": return "Finding lyrics…";
                     case "none": return "No lyrics found";

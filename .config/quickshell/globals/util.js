@@ -14,6 +14,13 @@ function kv(line) {
     return i < 0 ? null : [line.slice(0, i), line.slice(i + 1).trim()];
 }
 
+// Seconds -> "3:07" (track times).
+function clock(seconds) {
+    if (!(seconds > 0)) return "0:00";
+    let s = Math.floor(seconds % 60);
+    return Math.floor(seconds / 60) + ":" + (s < 10 ? "0" : "") + s;
+}
+
 // Seconds -> "2 h 5 min" / "45 min".
 function duration(seconds) {
     let m = Math.round(seconds / 60);

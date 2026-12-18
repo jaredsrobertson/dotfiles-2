@@ -42,6 +42,10 @@ QtObject {
     readonly property int swatchSize: 18          // theme picker color dots
     readonly property int notifIcon: 40
     readonly property int barTitleWidth: 220      // bar media title, widest
+    readonly property int musicRail: 36           // music panel: collapsed column
+    readonly property int musicNowWidth: 288      //   now-playing column
+    readonly property int musicSideWidth: 320     //   queue / lyrics column
+    readonly property int musicColumnMin: 160     //   browse column, narrowest
     readonly property int dotSize: 8              // workspace dots
     readonly property int dotActiveSize: 12
 
@@ -116,6 +120,7 @@ QtObject {
 
     // OSD
     readonly property int osdTimeout: 2000
+    readonly property int toastMs: 3500        // toast messages
     readonly property int osdOffset: 48        // from the screen edge opposite the bar
 
     // =========================================================================

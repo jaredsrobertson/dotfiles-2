@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
 
@@ -71,7 +72,7 @@ Item {
     function scrollToNowPlaying() {
         let lv = inPage ? pageList : trackList;
         for (let i = 0; i < lv.count; i++) {
-            if (lv.model.get(i).uri === SystemState.mediaUri) {
+            if (lv.model.get(i).uri === Music.uri) {
                 lv.currentIndex = i;
                 lv.positionViewAtIndex(i, ListView.Center);
                 return;
@@ -179,7 +180,7 @@ Item {
                 ]
                 Rectangle {
                     required property var modelData
-                    visible: modelData.act !== "now" || (SystemState.mediaUri !== "" && root.playlistView !== "artist")
+                    visible: modelData.act !== "now" || (Music.uri !== "" && root.playlistView !== "artist")
                     width: chipRow.implicitWidth + 16; height: 26; radius: height / 2
                     color: modelData.act === "play" ? (chipMa.containsMouse ? Theme.accent : Theme.accentAlpha(0.85))
                          : (chipMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
@@ -312,7 +313,7 @@ Item {
                 width: ListView.view.width
                 trackName: model.name; trackArtist: model.artist
                 trackUri: model.uri; image: model.image
-                meta: model.duration > 0 ? SystemState.formatTime(model.duration) : ""
+                meta: model.duration > 0 ? Util.clock(model.duration) : ""
                 selected: root.selectionVisible && ListView.isCurrentItem
                 onPlayTrack: { ListView.view.currentIndex = index; root.playInPlaylist(model.uri, model.position) }
                 onQueueTrack: root.queueTrack(model.uri)
@@ -345,7 +346,7 @@ Item {
                 width: ListView.view.width
                 trackName: model.name; trackArtist: model.artist
                 trackUri: model.uri; image: model.image
-                meta: model.duration > 0 ? SystemState.formatTime(model.duration) : ""
+                meta: model.duration > 0 ? Util.clock(model.duration) : ""
                 selected: root.selectionVisible && ListView.isCurrentItem
                 onPlayTrack: { ListView.view.currentIndex = index; root.playInPlaylist(model.uri, model.position) }
                 onQueueTrack: root.queueTrack(model.uri)

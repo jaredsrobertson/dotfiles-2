@@ -26,7 +26,7 @@ Rectangle {
 
     function refresh() {
         loading = true; error = "";
-        Music.request("devices", {}, function(d, err) {
+        MusicDaemon.request("devices", {}, function(d, err) {
             root.loading = false;
             if (err) { root.error = err; return; }
             devModel.clear();

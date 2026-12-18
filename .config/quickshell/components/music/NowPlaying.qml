@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
 
@@ -20,10 +21,10 @@ Item {
     signal toggleDetach()
 
     readonly property bool wide: width > 460
-    readonly property bool ring: Music.visStyle === "ring"
+    readonly property bool ring: MusicView.visStyle === "ring"
     // Strip visualizer under the cover; the ring style draws around the cover instead
     readonly property real visHeight: ring ? 0 : (wide ? 84 : 28)
-    readonly property bool visRunning: active && SystemState.mediaState === "playing" && !SystemState.mediaLoading
+    readonly property bool visRunning: active && Music.playback === "playing" && !Music.loading
     readonly property real ctrlWidth: wide ? Math.min(width, 560) : width
     // Everything but the cover, top to bottom (header, gaps, rows, device button).
     readonly property real fixedHeight: header.height + Config.gapBlock
@@ -33,14 +34,14 @@ Item {
     readonly property real artSize: Math.max(96, Math.min(wide ? width * 0.62 : width,
                                                           height - fixedHeight))
 
-    readonly property bool idle: SystemState.mediaState === "stopped" && !SystemState.mediaLoading
+    readonly property bool idle: Music.playback === "stopped" && !Music.loading
 
     // Seek preview while the knob is held: one seek on release, not per pixel.
     property bool _dragging: false
     property real _previewSec: 0
     readonly property real shownSec: _dragging ? _previewSec : Music.positionMs / 1000
-    readonly property real fraction: SystemState.mediaDuration > 0
-        ? Math.max(0, Math.min(1, shownSec / SystemState.mediaDuration)) : 0
+    readonly property real fraction: Music.duration > 0
+        ? Math.max(0, Math.min(1, shownSec / Music.duration)) : 0
 
     function openDevices() { devicePicker.open() }
 
@@ -101,9 +102,9 @@ Item {
         Row {
             spacing: 4
             HeaderBtn {
-                icon: Music.focusMode ? "󰊔" : "󰊓"
-                tip: Music.focusMode ? "Exit focus  (Ctrl F)" : "Focus  (Ctrl F)"
-                lit: Music.focusMode
+                icon: MusicView.focusMode ? "󰊔" : "󰊓"
+                tip: MusicView.focusMode ? "Exit focus  (Ctrl F)" : "Focus  (Ctrl F)"
+                lit: MusicView.focusMode
                 onClicked: root.toggleFocus()
             }
             HeaderBtn {
@@ -114,7 +115,7 @@ Item {
         }
         HeaderBtn {
             anchors.right: parent.right
-            visible: root.canCollapse && !Music.focusMode
+            visible: root.canCollapse && !MusicView.focusMode
             icon: "󰅁"; tip: "Collapse"; tipAlign: "end"
             onClicked: root.collapse()
         }
@@ -135,7 +136,7 @@ Item {
             style: "ring"
             ringInner: cover.width / 2
             running: root.ring && root.visRunning
-            onClicked: Music.cycleVis()
+            onClicked: MusicView.cycleVis()
         }
 
         // ClippingRectangle: clips the image to the rounded corners / circle
@@ -149,7 +150,7 @@ Item {
 
             Image {
                 id: albumArt; anchors.fill: parent
-                source: SystemState.mediaArtUrl || ""
+                source: Music.artUrl || ""
                 sourceSize.width: 640; sourceSize.height: 640
                 fillMode: Image.PreserveAspectCrop; smooth: true; asynchronous: true
                 opacity: status === Image.Ready ? 1 : 0
@@ -158,7 +159,7 @@ Item {
 
             Column {
                 anchors.centerIn: parent; spacing: 4
-                visible: albumArt.status !== Image.Ready && !SystemState.mediaLoading
+                visible: albumArt.status !== Image.Ready && !Music.loading
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Music.source === "yt" ? "󰗃" : "󰎈"
@@ -169,15 +170,15 @@ Item {
 
             // Loading veil
             Rectangle {
-                anchors.fill: parent; radius: parent.radius
-                visible: SystemState.mediaLoading
+                anchors.fill: parent; radius: cover.radius
+                visible: Music.loading
                 color: Theme.bgAlpha(0.6)
                 Text {
                     anchors.centerIn: parent
                     text: "Loading…"; color: Theme.accent
                     font.family: Theme.fontFamily; font.pixelSize: Config.textHeader; font.weight: Font.DemiBold
                     SequentialAnimation on opacity {
-                        running: SystemState.mediaLoading; loops: Animation.Infinite
+                        running: Music.loading; loops: Animation.Infinite
                         NumberAnimation { from: 1.0; to: 0.35; duration: Config.animPulse; easing.type: Easing.InOutQuad }
                         NumberAnimation { from: 0.35; to: 1.0; duration: Config.animPulse; easing.type: Easing.InOutQuad }
                     }
@@ -187,7 +188,7 @@ Item {
             // Source badge
             Rectangle {
                 anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 10
-                visible: Music.source !== "" && !SystemState.mediaLoading && !root.ring
+                visible: Music.source !== "" && !Music.loading && !root.ring
                 width: srcText.implicitWidth + 14; height: 20; radius: height / 2
                 color: Theme.bgAlpha(0.75)
                 Text {
@@ -210,7 +211,7 @@ Item {
         visible: !root.ring
         spacing: root.wide ? 3 : 2
         running: !root.ring && root.visRunning
-        onClicked: Music.cycleVis()
+        onClicked: MusicView.cycleVis()
     }
 
     // --- Track info + like ---
@@ -232,7 +233,7 @@ Item {
                     width: root.wide ? Math.min(implicitWidth, info.width - 32)
                                      : info.width - (likeBtn.visible ? 32 : 0)
                     elide: Text.ElideRight; maximumLineCount: 1
-                    text: root.idle ? "Nothing playing" : SystemState.mediaTitle
+                    text: root.idle ? "Nothing playing" : Music.title
                     color: root.idle ? Theme.fgAlpha(Config.alphaSecondary) : Theme.fg
                     font.family: Theme.fontFamily; font.pixelSize: root.wide ? 20 : 17; font.weight: Font.DemiBold
                 }
@@ -277,13 +278,13 @@ Item {
                     return out;
                 }
                 let p = [];
-                if (SystemState.mediaArtist) p.push(SystemState.mediaArtist);
-                if (SystemState.mediaAlbum) p.push(SystemState.mediaAlbum);
+                if (Music.artist) p.push(Music.artist);
+                if (Music.album) p.push(Music.album);
                 return [{ text: p.join(" — ") }];
             }
             onActivated: function(href) {
                 let f = href.split("|");
-                Music.openPage(f[0], f[1], f.slice(2).join("|"));
+                MusicView.openPage(f[0], f[1], f.slice(2).join("|"));
             }
         }
     }
@@ -309,22 +310,22 @@ Item {
                 // Indeterminate sweep while loading (no duration yet)
                 Rectangle {
                     id: sweep
-                    visible: SystemState.mediaLoading
+                    visible: Music.loading
                     width: parent.width * 0.25; height: parent.height; radius: height / 2; color: Theme.accent
                     SequentialAnimation on x {
-                        running: SystemState.mediaLoading; loops: Animation.Infinite
+                        running: Music.loading; loops: Animation.Infinite
                         NumberAnimation { from: 0; to: groove.width - sweep.width; duration: Config.animPulse * 1.5; easing.type: Easing.InOutQuad }
                         NumberAnimation { from: groove.width - sweep.width; to: 0; duration: Config.animPulse * 1.5; easing.type: Easing.InOutQuad }
                     }
                 }
                 Rectangle {
-                    visible: !SystemState.mediaLoading
+                    visible: !Music.loading
                     width: parent.width * root.fraction; height: parent.height; radius: height / 2
                     color: Theme.accent
                 }
             }
             Rectangle {
-                visible: SystemState.mediaDuration > 0 && !SystemState.mediaLoading
+                visible: Music.duration > 0 && !Music.loading
                 x: (parent.width - width) * root.fraction
                 anchors.verticalCenter: parent.verticalCenter
                 width: seekMa.containsMouse || root._dragging ? 14 : 10; height: width; radius: width / 2
@@ -336,9 +337,9 @@ Item {
                 id: seekMa
                 anchors.fill: parent; anchors.topMargin: -4; anchors.bottomMargin: -4
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                enabled: SystemState.mediaDuration > 0 && !SystemState.mediaLoading
+                enabled: Music.duration > 0 && !Music.loading
                 preventStealing: true
-                function secAt(mx) { return Math.max(0, Math.min(1, mx / width)) * SystemState.mediaDuration }
+                function secAt(mx) { return Math.max(0, Math.min(1, mx / width)) * Music.duration }
                 onPressed: function(mouse) { root._previewSec = secAt(mouse.x); root._dragging = true; }
                 onPositionChanged: function(mouse) { if (pressed) root._previewSec = secAt(mouse.x) }
                 onReleased: { Music.seek(root._previewSec); root._dragging = false; }
@@ -348,13 +349,13 @@ Item {
 
         Text {
             anchors.left: parent.left; anchors.bottom: parent.bottom
-            text: SystemState.formatTime(root.shownSec)
+            text: Util.clock(root.shownSec)
             color: root._dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
             font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
         }
         Text {
             anchors.right: parent.right; anchors.bottom: parent.bottom
-            text: SystemState.mediaDuration > 0 ? SystemState.formatTime(SystemState.mediaDuration) : "–:––"
+            text: Music.duration > 0 ? Util.clock(Music.duration) : "–:––"
             color: Theme.fgAlpha(Config.alphaMeta)
             font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
         }
@@ -367,7 +368,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 6
 
-        IconBtn { icon: "󰒝"; size: 17; dim: true; lit: SystemState.mediaShuffle; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.shuffle() }
+        IconBtn { icon: "󰒝"; size: 17; dim: true; lit: Music.shuffled; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.shuffle() }
         IconBtn { icon: "󰒮"; size: 24; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.prev() }
 
         Rectangle {
@@ -378,7 +379,7 @@ Item {
             Behavior on scale { Anim { duration: Config.animFast } }
             Text {
                 anchors.centerIn: parent
-                text: SystemState.mediaState === "playing" ? "󰏤" : "󰐊"
+                text: Music.playback === "playing" ? "󰏤" : "󰐊"
                 color: Theme.bg; font.family: Theme.fontFamily; font.pixelSize: Config.displaySm
             }
             MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Music.toggle() }
@@ -386,8 +387,8 @@ Item {
 
         IconBtn { icon: "󰒭"; size: 24; anchors.verticalCenter: parent.verticalCenter; onClicked: Music.next() }
         IconBtn {
-            icon: SystemState.mediaSingle ? "󰑘" : "󰑖"; size: 17; dim: true
-            lit: SystemState.mediaRepeat; anchors.verticalCenter: parent.verticalCenter
+            icon: Music.single ? "󰑘" : "󰑖"; size: 17; dim: true
+            lit: Music.repeating; anchors.verticalCenter: parent.verticalCenter
             onClicked: Music.repeat()
         }
     }

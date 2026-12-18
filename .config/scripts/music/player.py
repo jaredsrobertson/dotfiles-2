@@ -9,7 +9,13 @@ Status is recomputed only when something changes (mpv observer, playerctl
 follow, a command) or, for a remote device, on a slow poll; it is pushed to
 QuickShell as an event. Each new track that plays is logged to history.
 Reading the status changes nothing; the status loop is what reacts to it
-(history, audio routing).
+(history).
+
+Sound: Spotify and mpv play at 100 % into the PipeWire sink "music"
+(pipewire.conf.d/50-music-sink.conf; Spotify is put there by the stream rule
+in 51-music-route.conf, mpv asks for it). The music volume is that sink's
+onward stream, set by the panel itself. Only a remote device's volume goes
+through here (Web API).
 """
 
 import json
@@ -20,7 +26,7 @@ import sys
 import threading
 import time
 
-from . import backends, history, lyrics, mpv as mpvmod, volume, youtube
+from . import backends, history, lyrics, mpv as mpvmod, youtube
 from .cache import Capped
 from .spotify import auth, connect, library, mpris
 from .spotify.auth import SpotifyError
@@ -62,7 +68,6 @@ class Player:
     def __init__(self, emit):
         self._emit = emit
         self.history = history.History()
-        self.volume = volume.load()
         self.remote = None              # Connect device playing elsewhere: {"id", "name", ...}
         self._loading = None            # {"prev": uri, "until": t} after a play request
         self._spotify_queue = []        # uris of the last Spotify queue sent to the panel
@@ -74,7 +79,6 @@ class Player:
         self.mpv = mpvmod.Mpv(self.touch)
         self._yt = backends.Mpv(self.mpv, self._yt_fallback)
         self._local = backends.Mpris()
-        self._router = volume.Router(self.touch)
         for target in (self._status_loop, self._follow_spotify, self._discover_remote):
             threading.Thread(target=target, daemon=True).start()
         self.touch()
@@ -138,7 +142,6 @@ class Player:
             self._dirty.clear()
             try:
                 st = self.status()
-                self._router.update(st, st["source"] == "spotify" and not self.remote, self.volume)
             except Exception as e:      # never let the loop die
                 _log("status failed:", repr(e))
                 continue
@@ -184,15 +187,14 @@ class Player:
         st.setdefault("can_reorder", False)
         st["liked"] = self._track_info(st, self._liked, library.liked)
         st["links"] = st.pop("links", None) or self._track_info(st, self._links, library.track_links)
-        st["music_sink"] = volume.music_sink() is not None
         st.pop("context", None)
         dev = st.pop("device", None)
         if self.remote and st["source"] == "spotify" and dev:
             st["device"] = {"name": dev["name"], "type": dev["type"], "remote": True}
-            st["volume"] = dev.get("volume") if dev.get("volume") is not None else self.volume
+            st["volume"] = dev.get("volume")      # the device's own; None if it has none
         else:
             st["device"] = {"name": "This computer", "type": "Computer", "remote": False}
-            st["volume"] = self.volume
+            st["volume"] = None                   # the Music output's: the panel reads PipeWire
         return st
 
     def _track_info(self, st, cache, fetch):
@@ -233,11 +235,10 @@ class Player:
         return self.remote["id"] if self.remote else connect.local_device_id()
 
     def _pin(self):
-        """Spotify client volume to set at play start (this computer only):
-        100 into the Music output, else the music volume itself."""
-        if self.remote:
-            return None
-        return 100 if volume.music_sink() is not None else self.volume
+        """Spotify client volume to set at play start: 100 on this computer
+        (Spotify keeps its own per-device volume, which drifts), nothing on a
+        remote device."""
+        return None if self.remote else 100
 
     def _current_uri(self):
         """What is playing right now (not the last pushed status, which can lag)."""
@@ -280,7 +281,7 @@ class Player:
                 raise ValueError(f"not a YouTube uri: {uri}")
             self._pause_spotify()
             self._start_loading()
-            self.mpv.play(vid, self.volume, volume.music_sink() is not None)
+            self.mpv.play(vid)
         else:
             self.mpv.kill()
             self._start_loading()
@@ -344,18 +345,11 @@ class Player:
         self.touch()
 
     def set_volume(self, v):
+        """Volume of the remote device in use."""
+        if not self.remote or self.mpv.active():
+            raise ValueError("this computer's music volume is the Music output's (PipeWire)")
         v = max(0, min(100, int(v)))
-        backend = self._backend()
-        if not self._guard(lambda: backend.set_volume(v)):
-            # Players on this computer share one stored level.
-            self.volume = v
-            volume.save(v)
-            if volume.music_sink() is not None and volume.set_music_output(v):
-                pass                          # players stay at 100 inside the Music output
-            else:
-                if backend is self._yt:
-                    self.mpv.set("volume", v)
-                volume.set_spotify_stream(v)  # keep the local client level in step
+        self._guard(lambda: connect.control("volume", self.remote["id"], volume_percent=v))
         self.touch()
 
     # ── commands: queue ──────────────────────────────────────────────────
@@ -375,7 +369,7 @@ class Player:
             if not self.mpv.active():
                 self._pause_spotify()
                 self._start_loading()
-            self.mpv.append(vid, self.volume, volume.music_sink() is not None)
+            self.mpv.append(vid)
         else:
             self._guard(lambda: connect.queue_add(uri, self._target()))
         self.touch()
@@ -435,7 +429,7 @@ class Player:
             self._transfer_until = 0
             try:
                 auth.player_api("PUT", "me/player/volume",
-                                volume_percent=self.volume, device_id=local)
+                                volume_percent=self._pin(), device_id=local)
             except SpotifyError:
                 pass
         else:

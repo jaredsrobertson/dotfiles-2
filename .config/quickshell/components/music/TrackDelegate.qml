@@ -16,7 +16,7 @@ Item {
     property bool youtube: trackUri.startsWith("yt:")
     property bool selected: false         // keyboard selection
     property bool canQueue: true
-    property bool isCurrent: trackUri !== "" && trackUri === SystemState.mediaUri
+    property bool isCurrent: trackUri !== "" && trackUri === Music.uri
     property bool isHovered: mainMa.containsMouse || addMa.containsMouse
 
     signal playTrack()
@@ -61,7 +61,7 @@ Item {
             color: Theme.bgAlpha(0.55)
             Text {
                 anchors.centerIn: parent
-                text: SystemState.mediaState === "playing" ? "󰐊" : "󰏤"
+                text: Music.playback === "playing" ? "󰐊" : "󰏤"
                 color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
             }
         }

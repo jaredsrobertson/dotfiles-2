@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
 
@@ -60,7 +61,7 @@ ListView {
             visible: res.isTrack
             trackName: (root.numbered ? (res.model.position + 1) + ".  " : "") + res.model.name
             trackArtist: res.model.artist; trackUri: res.model.uri; image: res.model.image || ""
-            meta: res.model.duration > 0 ? SystemState.formatTime(res.model.duration) : ""
+            meta: res.model.duration > 0 ? Util.clock(res.model.duration) : ""
             selected: res.selected
             onPlayTrack: { res.ListView.view.currentIndex = res.index; root.playRow(res.index) }
             onQueueTrack: root.queueRow(res.index)

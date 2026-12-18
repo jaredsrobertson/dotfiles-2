@@ -2,20 +2,20 @@ import QtQuick
 import Quickshell.Io
 import "../../globals"
 
-// Music visualizer. Styles (Music.visStyle, click to cycle):
+// Music visualizer. Styles (MusicView.visStyle, click to cycle):
 //   bars    spectrum bars from the bottom
 //   mirror  spectrum bars from the center, up and down
 //   wave    smooth filled curve through the spectrum
 //   ring    spectrum bars around a circle (NowPlaying puts the cover inside)
-// cava (64 bars, 30 fps) listens to the "Music" output when it exists (before
-// the music volume, music only), else to the default output. Runs only while
+// cava (64 bars, 30 fps) listens to the "Music" output (before the music
+// volume, music only). Runs only while
 // `running`. cava frames are targets; the drawn levels ease toward them once
 // per display frame (FrameAnimation), so motion is smooth at any refresh rate.
 Item {
     id: root
 
     property bool running: false
-    property string style: Music.visStyle
+    property string style: MusicView.visStyle
     property color barColor: Theme.accent
     property real spacing: 2
     property real ringInner: Math.min(width, height) * 0.36   // ring: cover radius
@@ -48,7 +48,7 @@ Item {
     Process {
         id: cava
         running: root.running
-        command: ["cava", "-p", Config.scriptsDir + "/music/" + (Music.musicSink ? "cava-music.conf" : "cava.conf")]
+        command: ["cava", "-p", Config.scriptsDir + "/music/cava.conf"]
         stdout: SplitParser {
             onRead: data => {
                 let parts = data.split(";");

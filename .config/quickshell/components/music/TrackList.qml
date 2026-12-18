@@ -1,4 +1,5 @@
 import QtQuick
+import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
 
@@ -62,7 +63,7 @@ Item {
             trackName: model.name; trackArtist: model.artist
             trackUri: model.uri; image: model.image || ""
             meta: root.metaMode === "ago" ? root.ago(model.ts)
-                : (model.duration > 0 ? SystemState.formatTime(model.duration) : "")
+                : (model.duration > 0 ? Util.clock(model.duration) : "")
             selected: root.selectionVisible && ListView.isCurrentItem
             onPlayTrack: { ListView.view.currentIndex = index; root.playTrack(model.uri) }
             onQueueTrack: root.queueTrack(model.uri)

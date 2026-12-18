@@ -7,7 +7,6 @@
 Player picks the active one for each transport command. Every backend has:
 
     toggle() next() prev() seek(seconds) shuffle() repeat()
-    set_volume(v)   True if the backend has its own volume and took it
     queue(limit)    {"tracks", "total", "reorder"}, or None when it has none
 """
 
@@ -74,9 +73,6 @@ class Mpv:
     def repeat(self):
         self.mpv.set("loop-playlist", "no" if _looping(self.mpv.get("loop-playlist")) else "inf")
 
-    def set_volume(self, v):
-        return False
-
     def queue(self, limit):
         tracks = []
         for i, it in enumerate(self.mpv.playlist()[:limit]):
@@ -118,10 +114,6 @@ class Connect:
     def repeat(self):
         connect.control("repeat", self.id, state="off" if self._last.get("repeat") else "context")
 
-    def set_volume(self, v):
-        connect.control("volume", self.id, volume_percent=v)
-        return True
-
     def queue(self, limit):
         return connect.queue(limit) if auth.player_linked() else None
 
@@ -148,9 +140,6 @@ class Mpris:
 
     def repeat(self):
         mpris.repeat()
-
-    def set_volume(self, v):
-        return False
 
     def queue(self, limit):
         return connect.queue(limit) if auth.player_linked() and mpris.status() else None

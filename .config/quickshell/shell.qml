@@ -65,7 +65,7 @@ ShellRoot {
         musicVisible = persist.pMusicVisible;
         musicDetached = persist.pMusicDetached;
         monitors.start();
-        Music.refresh();                 // starts the music daemon
+        Music.refresh();                 // first use starts the music daemon
         _initialized = true;
     }
 

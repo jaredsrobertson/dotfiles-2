@@ -21,19 +21,19 @@ Item {
     // --- Column geometry ---
     readonly property real pad: Config.overlayPadding
     readonly property real sep: pad * 2 + 1               // gap + divider + gap
-    readonly property real rail: 36
+    readonly property real rail: Config.musicRail
     readonly property real innerW: width - 2 * pad
-    readonly property string flexCol: Music.colBrowse ? "browse" : (Music.colSide ? "side" : "now")
+    readonly property string flexCol: MusicView.colBrowse ? "browse" : (MusicView.colSide ? "side" : "now")
     function _fixed(name) {
-        if (name === "now") return Music.colNow ? 288 : rail;
-        if (name === "side") return Music.colSide ? 320 : rail;
-        return Music.colBrowse ? 0 : rail;
+        if (name === "now") return MusicView.colNow ? Config.musicNowWidth : rail;
+        if (name === "side") return MusicView.colSide ? Config.musicSideWidth : rail;
+        return MusicView.colBrowse ? 0 : rail;
     }
-    readonly property real flexW: Math.max(160, innerW - 2 * sep
+    readonly property real flexW: Math.max(Config.musicColumnMin, innerW - 2 * sep
         - (flexCol === "now" ? 0 : _fixed("now"))
         - (flexCol === "browse" ? 0 : _fixed("browse"))
         - (flexCol === "side" ? 0 : _fixed("side")))
-    readonly property real wNow: Music.focusMode ? innerW : (flexCol === "now" ? flexW : _fixed("now"))
+    readonly property real wNow: MusicView.focusMode ? innerW : (flexCol === "now" ? flexW : _fixed("now"))
     readonly property real wBrowse: flexCol === "browse" ? flexW : _fixed("browse")
     readonly property real wSide: flexCol === "side" ? flexW : _fixed("side")
     readonly property real xNow: pad
@@ -75,7 +75,7 @@ Item {
         property string tip: "Collapse"
         signal clicked()
         width: 28; height: Config.inputHeight; radius: Config.radiusControl
-        visible: (Music.colNow + Music.colBrowse + Music.colSide) > 1
+        visible: (MusicView.colNow + MusicView.colBrowse + MusicView.colSide) > 1
         color: cbMa.containsMouse ? Theme.hoverBg : "transparent"
         Text {
             anchors.centerIn: parent; text: cb.icon
@@ -177,11 +177,8 @@ Item {
     }
 
     Connections {
-        target: SystemState
-        function onMediaUriChanged() { if (root.active) queueRefresh.restart() }
-    }
-    Connections {
         target: Music
+        function onUriChanged() { if (root.active) queueRefresh.restart() }
         function onRecentRevisionChanged() { if (root.active) root.loadRecent() }
         function onLibraryRevisionChanged() {
             // Liked Songs changed: refresh its count, and its list if open
@@ -195,7 +192,7 @@ Item {
 
     function loadPlaylists() {
         loadingPlaylists = true; spotifyError = "";
-        Music.request("playlists", {}, function(d, err) {
+        MusicDaemon.request("playlists", {}, function(d, err) {
             root.loadingPlaylists = false;
             if (err) { root.spotifyError = err; return; }
             root.fill(playlistModel, d);
@@ -249,7 +246,7 @@ Item {
             album: r.album || "", duration: r.duration || 0, source: "spotify",
             total: r.total || 0, position: r.position || 0, section: section });
         if (kind === "artist") {
-            Music.request("artist_page", { uri: uri }, function(d, err) {
+            MusicDaemon.request("artist_page", { uri: uri }, function(d, err) {
                 if (gen !== root._pageGen) return;
                 root.pageLoading = false;
                 if (err) { toast.show(err); return; }
@@ -259,7 +256,7 @@ Item {
                 root.applyPageFilter();
             });
         } else {
-            Music.request("album_page", { uri: uri }, function(d, err) {
+            MusicDaemon.request("album_page", { uri: uri }, function(d, err) {
                 if (gen !== root._pageGen) return;
                 root.pageLoading = false;
                 if (err) { toast.show(err); return; }
@@ -303,12 +300,12 @@ Item {
     }
 
     Connections {
-        target: Music
+        target: MusicView
         // Artist / album names under the cover
         function onOpenPage(kind, uri, name) {
             if (!root.active) return;
-            Music.focusMode = false;
-            if (!Music.colBrowse) Music.toggleColumn("browse");
+            MusicView.focusMode = false;
+            if (!MusicView.colBrowse) MusicView.toggleColumn("browse");
             root.tab = "spotify";
             root.openPage(kind, uri, name);
         }
@@ -318,7 +315,7 @@ Item {
         if (loadingTracks && trackOffset > 0) return;
         let uri = selectedUri, offset = trackOffset;
         loadingTracks = true;
-        Music.request("playlist_tracks", { uri: uri, offset: offset, limit: 50 }, function(d, err) {
+        MusicDaemon.request("playlist_tracks", { uri: uri, offset: offset, limit: 50 }, function(d, err) {
             if (root.selectedUri !== uri) return;            // another playlist opened meanwhile
             root.loadingTracks = false;
             if (err) { toast.show(err); return; }
@@ -334,7 +331,7 @@ Item {
 
     function loadQueue() {
         queueLoading = true;
-        Music.request("queue", { limit: 50 }, function(d, err) {
+        MusicDaemon.request("queue", { limit: 50 }, function(d, err) {
             root.queueLoading = false;
             if (err || !d) return;
             root.fill(queueModel, d.tracks);
@@ -344,7 +341,7 @@ Item {
     }
 
     function loadRecent() {
-        Music.request("recent", { limit: 200 }, function(d, err) {
+        MusicDaemon.request("recent", { limit: 200 }, function(d, err) {
             if (err || !d) return;
             let all = [], yt = [];
             let q = root.recentFilter.toLowerCase();
@@ -366,7 +363,7 @@ Item {
         onTriggered: {
             let gen = ++root._spotifyGen, q = root.spotifySearch;
             root.spotifySearching = true;
-            Music.request("search", { query: q }, function(d, err) {
+            MusicDaemon.request("search", { query: q }, function(d, err) {
                 if (gen !== root._spotifyGen) return;
                 root.spotifySearching = false;
                 root.spotifyError = err || "";
@@ -379,7 +376,7 @@ Item {
         onTriggered: {
             let gen = ++root._filterGen, q = root.playlistFilter, uri = root.selectedUri;
             root.filtering = true;
-            Music.request("playlist_filter", { uri: uri, query: q }, function(d, err) {
+            MusicDaemon.request("playlist_filter", { uri: uri, query: q }, function(d, err) {
                 if (gen !== root._filterGen) return;
                 root.filtering = false;
                 if (err) { toast.show(err); return; }
@@ -392,7 +389,7 @@ Item {
         onTriggered: {
             let gen = ++root._ytGen, q = root.ytSearch;
             root.ytSearching = true;
-            Music.request("yt_search", { query: q }, function(d, err) {
+            MusicDaemon.request("yt_search", { query: q }, function(d, err) {
                 if (gen !== root._ytGen) return;
                 root.ytSearching = false;
                 root.ytError = err || "";
@@ -436,7 +433,7 @@ Item {
     // =========================================================================
 
     function queueTrack(uri) {
-        Music.request("queue_add", { uri: uri }, function(d, err) {
+        MusicDaemon.request("queue_add", { uri: uri }, function(d, err) {
             if (err) { toast.show(err); return; }
             toast.show("Added to queue", true);
             root.loadQueue();
@@ -486,8 +483,8 @@ Item {
                 case Qt.Key_Right: Music.next(); break;
                 case Qt.Key_Up: Music.setVolume(Math.min(100, Music.volume + 5)); break;
                 case Qt.Key_Down: Music.setVolume(Math.max(0, Music.volume - 5)); break;
-                case Qt.Key_L: sideTab = sideTab === "queue" ? "lyrics" : "queue"; if (!Music.colSide) Music.toggleColumn("side"); break;
-                case Qt.Key_F: Music.focusMode = !Music.focusMode; break;
+                case Qt.Key_L: sideTab = sideTab === "queue" ? "lyrics" : "queue"; if (!MusicView.colSide) MusicView.toggleColumn("side"); break;
+                case Qt.Key_F: MusicView.focusMode = !MusicView.focusMode; break;
                 case Qt.Key_H: Music.toggleLike(); break;
                 case Qt.Key_D: nowPlaying.openDevices(); break;
                 case Qt.Key_S: Music.shuffle(); break;
@@ -497,8 +494,8 @@ Item {
             e.accepted = true; return;
         }
         if (alt && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) {
-            if (SystemState.mediaDuration > 0)
-                Music.seek(Math.max(0, Math.min(SystemState.mediaDuration,
+            if (Music.duration > 0)
+                Music.seek(Math.max(0, Math.min(Music.duration,
                     Music.positionMs / 1000 + (e.key === Qt.Key_Left ? -10 : 10))));
             e.accepted = true; return;
         }
@@ -538,21 +535,21 @@ Item {
         NowPlaying {
             id: nowPlaying
             anchors.fill: parent
-            visible: Music.colNow || Music.focusMode
+            visible: MusicView.colNow || MusicView.focusMode
             resumeHint: root.resumeHint
             active: root.active && visible
             detached: root.detached
-            canCollapse: (Music.colNow + Music.colBrowse + Music.colSide) > 1
-            onCollapse: Music.toggleColumn("now")
-            onToggleFocus: Music.focusMode = !Music.focusMode
+            canCollapse: (MusicView.colNow + MusicView.colBrowse + MusicView.colSide) > 1
+            onCollapse: MusicView.toggleColumn("now")
+            onToggleFocus: MusicView.focusMode = !MusicView.focusMode
             onToggleDetach: root.detached ? root.attachRequested() : root.detachRequested()
         }
-        Rail { visible: !Music.colNow && !Music.focusMode; icon: "󰎈"; tip: "Now playing"; onExpand: Music.toggleColumn("now") }
+        Rail { visible: !MusicView.colNow && !MusicView.focusMode; icon: "󰎈"; tip: "Now playing"; onExpand: MusicView.toggleColumn("now") }
     }
 
     Rectangle {
         id: leftDivider
-        visible: !Music.focusMode
+        visible: !MusicView.focusMode
         x: root.xNow + root.wNow + Config.overlayPadding
         anchors.top: parent.top; anchors.topMargin: Config.overlayPadding
         anchors.bottom: footer.top; anchors.bottomMargin: Config.gapBlock
@@ -565,24 +562,24 @@ Item {
 
     Item {
         id: sideCol
-        visible: !Music.focusMode
+        visible: !MusicView.focusMode
         x: root.xSide; width: root.wSide
         anchors.top: parent.top; anchors.bottom: footer.top
         anchors.topMargin: Config.overlayPadding; anchors.bottomMargin: Config.gapBlock
         Behavior on width { Anim {} }
 
-        Rail { visible: !Music.colSide; icon: root.sideTab === "lyrics" ? "󰍬" : "󰲸"; tip: root.sideTab === "lyrics" ? "Lyrics" : "Up next"; tipSide: "left"; onExpand: Music.toggleColumn("side") }
+        Rail { visible: !MusicView.colSide; icon: root.sideTab === "lyrics" ? "󰍬" : "󰲸"; tip: root.sideTab === "lyrics" ? "Lyrics" : "Up next"; tipSide: "left"; onExpand: MusicView.toggleColumn("side") }
 
     Item {
         id: side
         anchors.fill: parent
-        visible: Music.colSide
+        visible: MusicView.colSide
 
         CollapseBtn {
             id: sideCollapse
             anchors.right: parent.right; anchors.top: parent.top
             icon: "󰅂"
-            onClicked: Music.toggleColumn("side")
+            onClicked: MusicView.toggleColumn("side")
         }
 
         Row {
@@ -633,12 +630,12 @@ Item {
             reorderable: root.queueReorder
             loading: root.queueLoading
             onPlayPosition: function(position, uri) {
-                Music.request("queue_play", { position: position, uri: uri }, function(d, err) {
+                MusicDaemon.request("queue_play", { position: position, uri: uri }, function(d, err) {
                     if (err) toast.show(err);
                 });
             }
             onMoveEntry: function(from, to) {
-                Music.request("queue_move", { frm: from, to: to }, function(d, err) {
+                MusicDaemon.request("queue_move", { frm: from, to: to }, function(d, err) {
                     if (err) toast.show(err);
                     root.loadQueue();
                 });
@@ -656,7 +653,7 @@ Item {
 
     Rectangle {
         id: rightDivider
-        visible: !Music.focusMode
+        visible: !MusicView.focusMode
         x: root.xSide - Config.overlayPadding - 1
         anchors.top: parent.top; anchors.topMargin: Config.overlayPadding
         anchors.bottom: footer.top; anchors.bottomMargin: Config.gapBlock
@@ -669,24 +666,24 @@ Item {
 
     Item {
         id: browseCol
-        visible: !Music.focusMode
+        visible: !MusicView.focusMode
         x: root.xBrowse; width: root.wBrowse
         anchors.top: parent.top; anchors.bottom: footer.top
         anchors.topMargin: Config.overlayPadding; anchors.bottomMargin: Config.gapBlock
         Behavior on width { Anim {} }
 
-        Rail { visible: !Music.colBrowse; icon: "󰍉"; tip: "Browse"; onExpand: Music.toggleColumn("browse") }
+        Rail { visible: !MusicView.colBrowse; icon: "󰍉"; tip: "Browse"; onExpand: MusicView.toggleColumn("browse") }
 
     Item {
         id: middle
         anchors.fill: parent
-        visible: Music.colBrowse
+        visible: MusicView.colBrowse
 
         CollapseBtn {
             id: browseCollapse
             anchors.right: parent.right; anchors.top: parent.top
             icon: "󰅁"
-            onClicked: Music.toggleColumn("browse")
+            onClicked: MusicView.toggleColumn("browse")
         }
 
         Row {
@@ -898,7 +895,7 @@ Item {
             color: toast.good ? Theme.accent : Theme.red
             font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
         }
-        Timer { id: toastTimer; interval: 3500; onTriggered: toast.opacity = 0 }
+        Timer { id: toastTimer; interval: Config.toastMs; onTriggered: toast.opacity = 0 }
         Behavior on opacity { Anim {} }
     }
 }

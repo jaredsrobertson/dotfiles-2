@@ -7,23 +7,23 @@ import "../controls"
 // click the title or right-click = music panel.
 Item {
     id: root
-    width: SystemState.mediaActive ? layout.implicitWidth : 0
+    width: Music.active ? layout.implicitWidth : 0
     height: parent.height
     visible: width > 0
     clip: true
     Behavior on width { Anim {} }
 
     property bool reveal: false             // track just changed
-    readonly property bool showTitle: (hover.hovered || reveal) && SystemState.mediaTitle !== ""
-                                      && !SystemState.mediaLoading
+    readonly property bool showTitle: (hover.hovered || reveal) && Music.title !== ""
+                                      && !Music.loading
 
     Connections {
-        target: SystemState
-        function onMediaTitleChanged() {
-            if (SystemState.mediaTitle !== "" && !SystemState.mediaLoading) { root.reveal = true; revealTimer.restart(); }
+        target: Music
+        function onTitleChanged() {
+            if (Music.title !== "" && !Music.loading) { root.reveal = true; revealTimer.restart(); }
         }
-        function onMediaLoadingChanged() {
-            if (!SystemState.mediaLoading && SystemState.mediaTitle !== "") { root.reveal = true; revealTimer.restart(); }
+        function onLoadingChanged() {
+            if (!Music.loading && Music.title !== "") { root.reveal = true; revealTimer.restart(); }
         }
     }
     Timer { id: revealTimer; interval: 5000; onTriggered: root.reveal = false }
@@ -44,14 +44,14 @@ Item {
 
         BarButton {
             id: playBtn
-            glyph: SystemState.mediaState === "playing" ? "󰏤" : "󰐊"
+            glyph: Music.playback === "playing" ? "󰏤" : "󰐊"
             size: Config.iconLg
-            glyphColor: SystemState.mediaLoading ? Theme.accent : Theme.fg
+            glyphColor: Music.loading ? Theme.accent : Theme.fg
             onClicked: Music.toggle()
             onRightClicked: ShellBus.call("toggleMusic", "")
             // Loading: pulse until audio really runs
             SequentialAnimation on opacity {
-                running: SystemState.mediaLoading; loops: Animation.Infinite
+                running: Music.loading; loops: Animation.Infinite
                 onRunningChanged: if (!running) playBtn.opacity = 1
                 NumberAnimation { to: 0.3; duration: Config.animPulse; easing.type: Easing.InOutQuad }
                 NumberAnimation { to: 1.0; duration: Config.animPulse; easing.type: Easing.InOutQuad }
@@ -75,9 +75,9 @@ Item {
                 bold: true
                 opacity: root.showTitle ? 1 : 0
                 Behavior on opacity { Anim {} }
-                text: SystemState.mediaArtist && SystemState.mediaTitle
-                    ? SystemState.mediaArtist + " — " + SystemState.mediaTitle
-                    : (SystemState.mediaTitle || "")
+                text: Music.artist && Music.title
+                    ? Music.artist + " — " + Music.title
+                    : (Music.title || "")
             }
             MouseArea {
                 anchors.fill: parent

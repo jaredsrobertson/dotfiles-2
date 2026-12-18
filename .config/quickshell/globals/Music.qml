@@ -2,138 +2,112 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
-// Bridge to scripts/music-daemon.py: one long-running process, JSON lines.
+// What is playing, and the controls for it. The daemon (MusicDaemon) pushes a
+// status on every player change; the bar and the music panel read it here.
 //
-//   Music.request("playlists", {}, function(data, error) { ... })
-//   Music.toggle(), Music.play(uri), Music.setVolume(60), ...
+//   Music.toggle(), Music.play(uri), Music.seek(42), Music.setVolume(60), ...
 //
-// The daemon pushes a status event on every player change; it lands in
-// SystemState.media* (what the bar reads) and in the extra state below.
+// Volume: on this computer it is the "Music" output's onward stream
+// (pipewire.conf.d/50-music-sink.conf), set here through PipeWire; the players
+// stay at 100 %. On a remote Spotify device it is that device's volume, set
+// through the daemon.
 Singleton {
     id: root
 
-    // --- State beyond SystemState.media* ---
+    // --- Track ---
+    property string playback: "stopped"        // "playing" | "paused" | "stopped"
+    readonly property bool active: playback !== "stopped"
+    // From the moment a track is requested until audio really runs (YouTube
+    // needs several seconds to resolve a stream).
+    property bool loading: false
+    property string title: ""
+    property string artist: ""
+    property string album: ""
+    property string artUrl: ""
+    property string uri: ""
     property string source: ""                  // "spotify" | "yt" | ""
+    property int duration: 0                    // seconds
+    property int position: 0                    // seconds
+    property real positionMs: 0                 // ticking clock, for seek bar + lyrics
+    property bool shuffled: false
+    property bool repeating: false
+    property bool single: false
+    property bool canReorder: false             // YouTube queue (mpv) only
+    property var liked: null                    // true / false / null (unknown, YouTube)
+    property var links: null                    // { artists: [{name, uri}], album: {name, uri} }
+
+    // --- Device ---
     property string deviceName: "This computer"
     property bool deviceRemote: false
-    property int volume: 80
-    property bool canReorder: false             // YouTube queue (mpv) only
-    property real positionMs: 0                 // ticking clock, for seek bar + lyrics
+    property int volume: 80                     // 0-100, of the device in use
+
+    // --- Changes elsewhere ---
     property int recentRevision: 0              // bumps when the history changes
     property int libraryRevision: 0             // bumps when a track is liked / unliked
-    property var liked: null                    // current track: true / false / null (unknown, YouTube)
-    property var links: null                    // current track: { artists: [{name, uri}], album: {name, uri} }
-    property bool musicSink: false              // "Music" PipeWire output present
-
-    // Visualizer style, saved by the daemon (prefs.json); click a visualizer to cycle.
-    readonly property var visStyles: ["bars", "mirror", "wave", "ring"]
-    property string visStyle: "bars"
-    function cycleVis() {
-        visStyle = visStyles[(visStyles.indexOf(visStyle) + 1) % visStyles.length];
-        request("set_pref", { key: "vis_style", value: visStyle });
-    }
-
-    // Artist / album pages: the player (overlay or window) opens them in its browse column.
-    signal openPage(string kind, string uri, string name)
-
-    // Panel layout, shared by the overlay and the detached window.
-    // At least one column stays open; focus = now playing fills the panel.
-    property bool colNow: true
-    property bool colBrowse: true
-    property bool colSide: true
-    property bool focusMode: false
-
-    function toggleColumn(name) {
-        let open = { now: colNow, browse: colBrowse, side: colSide };
-        if (open[name] && (colNow + colBrowse + colSide) === 1) return;   // keep one open
-        if (name === "now") colNow = !colNow;
-        else if (name === "browse") colBrowse = !colBrowse;
-        else colSide = !colSide;
-    }
-    property string lastError: ""               // last failed fire-and-forget command
+    property string lastError: ""               // last failed command
     property int errorRevision: 0
 
-    property real _posBase: 0
-    property real _posAt: 0
-    property real _volumeHoldUntil: 0           // ignore pushed volume while dragging
-    property var _pending: ({})
-    property int _nextId: 1
-    property var _outbox: []
-    property bool _ready: false                 // daemon started; stdin writable
+    function fail(error) { lastError = error; errorRevision++; }
 
     // =========================================================================
-    // Requests
+    // Commands
     // =========================================================================
 
-    // cb(data, error): error is "" on success. Without cb, a failure is shown
-    // through lastError.
-    function request(cmd, args, cb) {
-        let id = _nextId++;
-        _pending[id] = cb || null;
-        let line = JSON.stringify({ id: id, cmd: cmd, args: args || {} }) + "\n";
-        if (_ready) daemon.write(line);
-        else { _outbox.push(line); daemon.running = true; }
-        return id;
-    }
+    function refresh() { MusicDaemon.request("status", {}, function(d) { if (d) root._apply(d) }) }
+    function toggle()  { MusicDaemon.request("toggle") }
+    function next()    { MusicDaemon.request("next") }
+    function prev()    { MusicDaemon.request("prev") }
+    function shuffle() { MusicDaemon.request("shuffle") }
+    function repeat()  { MusicDaemon.request("repeat") }
 
-    function refresh()           { request("status", {}, function(d) { if (d) root._applyStatus(d) }) }
-    function toggle()            { request("toggle") }
-    function next()              { request("next") }
-    function prev()              { request("prev") }
-    function shuffle()           { request("shuffle") }
-    function toggleLike() {
-        if (source !== "spotify" || !SystemState.mediaUri.startsWith("spotify:track:")) return;
-        liked = liked === true ? false : true;          // optimistic; status confirms
-        request("like", { uri: SystemState.mediaUri, on: liked });
-    }
-    function repeat()            { request("repeat") }
     function seek(seconds) {
         _setPosition(seconds * 1000);
-        request("seek", { seconds: seconds });
+        MusicDaemon.request("seek", { seconds: seconds });
     }
-    function setVolume(v) {
-        volume = v;
-        _volumeHoldUntil = Date.now() + 1000;
-        request("set_volume", { v: v });
+
+    function toggleLike() {
+        if (source !== "spotify" || !uri.startsWith("spotify:track:")) return;
+        liked = liked !== true;                         // shown at once; status confirms
+        MusicDaemon.request("like", { uri: uri, on: liked });
     }
+
+    function _start(cmd, args) {
+        loading = true;                                 // shown at once; status clears it
+        MusicDaemon.request(cmd, args);
+    }
+    function play(uri) { _start("play", { uri: uri }) }
+    function playUris(uris, index) { _start("play_uris", { uris: uris, index: index || 0 }) }
+    function playContext(context, trackUri, index, shuffle, total) {
+        _start("play_context", { context: context, track_uri: trackUri || null,
+                                 index: index || 0, shuffle: !!shuffle, total: total || 0 });
+    }
+
     // Spotify Connect switch. The button changes at once; the daemon keeps
     // showing the picked device until Spotify's API agrees.
     function transfer(deviceId, name, isLocal, cb) {
         let before = { name: deviceName, remote: deviceRemote };
         deviceName = isLocal ? "This computer" : name;
         deviceRemote = !isLocal;
-        request("transfer", { device_id: deviceId }, function(d, err) {
-            if (err) { deviceName = before.name; deviceRemote = before.remote; lastError = err; errorRevision++; }
+        MusicDaemon.request("transfer", { device_id: deviceId }, function(d, err) {
+            if (err) { deviceName = before.name; deviceRemote = before.remote; root.fail(err); }
             if (cb) cb(d, err);
         });
     }
-    function play(uri) {
-        SystemState.mediaLoading = true;        // instant feedback; status clears it
-        request("play", { uri: uri });
-    }
-    function playUris(uris, index) {
-        SystemState.mediaLoading = true;
-        request("play_uris", { uris: uris, index: index || 0 });
-    }
-    function playContext(context, trackUri, index, shuffle, total) {
-        SystemState.mediaLoading = true;
-        request("play_context", { context: context, track_uri: trackUri || null,
-                                  index: index || 0, shuffle: !!shuffle, total: total || 0 });
-    }
 
-    // Play by name (agent / voice: "play feliz navidad"). Spotify search, best
+    // Play by name (computer-agent: "play feliz navidad"). Spotify search, best
     // result first (track, album, playlist or artist); YouTube when Spotify
     // finds nothing or fails. Progress in queryStatus, read over IPC.
     property string queryStatus: ""
     function playQuery(query) {
         queryStatus = "searching: " + query;
-        SystemState.mediaLoading = true;
-        request("search", { query: query }, function(rows, err) {
+        loading = true;
+        MusicDaemon.request("search", { query: query }, function(rows, err) {
             if (rows && rows.length) { _playRow(rows[0], "Spotify"); return; }
-            request("yt_search", { query: query }, function(yrows, yerr) {
+            MusicDaemon.request("yt_search", { query: query }, function(yrows, yerr) {
                 if (yrows && yrows.length) { _playRow(yrows[0], "YouTube"); return; }
-                SystemState.mediaLoading = false;
+                loading = false;
                 queryStatus = "error: nothing found for '" + query + "'"
                     + (err ? " (Spotify: " + err + ")" : "") + (yerr ? " (YouTube: " + yerr + ")" : "");
             });
@@ -147,87 +121,105 @@ Singleton {
     }
 
     // =========================================================================
-    // Daemon
+    // Volume
     // =========================================================================
+
+    readonly property PwNode output: Pipewire.nodes.values.find(n => n.name === "music.output") || null
+    PwObjectTracker { objects: root.output ? [root.output] : [] }     // audio.* needs a bound node
+    readonly property int outputVolume: output && output.audio ? Math.round(output.audio.volume * 100) : -1
+
+    property real _volumeHoldUntil: 0           // ignore reported volume while dragging
+    function _holding() { return Date.now() < _volumeHoldUntil }
+
+    function setVolume(v) {
+        v = Math.max(0, Math.min(100, Math.round(v)));
+        volume = v;
+        _volumeHoldUntil = Date.now() + 1000;
+        if (deviceRemote) { MusicDaemon.request("set_volume", { v: v }); return; }
+        if (output && output.audio) output.audio.volume = v / 100;
+        saved.level = v;
+        save.restart();
+    }
+
+    // The level outlives PipeWire and session restarts: kept in a file and put
+    // back on the output when it (re)appears.
+    FileView {
+        id: saved
+        property int level: -1
+        path: Config.homeDir + "/.local/state/music/volume"
+        blockLoading: true
+        printErrors: false
+        onLoaded: { let v = parseInt(text()); if (!isNaN(v)) level = Math.max(0, Math.min(100, v)); }
+    }
+    Timer { id: save; interval: 500; onTriggered: saved.setText(saved.level + "\n") }
+
+    property bool _restored: false
+    onOutputVolumeChanged: {
+        if (outputVolume < 0) { _restored = false; return; }            // output gone
+        if (!_restored) {
+            _restored = true;
+            if (saved.level >= 0 && saved.level !== outputVolume) { output.audio.volume = saved.level / 100; return; }
+        }
+        if (!deviceRemote && !_holding()) volume = outputVolume;        // changed elsewhere (mixer)
+    }
+    onDeviceRemoteChanged: if (!deviceRemote && outputVolume >= 0) volume = outputVolume
+
+    // =========================================================================
+    // Status
+    // =========================================================================
+
+    property real _posBase: 0
+    property real _posAt: 0
 
     function _setPosition(ms) {
         _posBase = ms; _posAt = Date.now(); positionMs = ms;
-        SystemState.mediaPosition = Math.floor(ms / 1000);
+        position = Math.floor(ms / 1000);
     }
 
-    function _applyStatus(d) {
-        SystemState.mediaState = d.state || "stopped";
-        SystemState.mediaTitle = d.title || "";
-        SystemState.mediaArtist = d.artist || "";
-        SystemState.mediaAlbum = d.album || "";
-        SystemState.mediaArtUrl = d.art_url || "";
-        SystemState.mediaUri = d.uri || "";
-        SystemState.mediaDuration = Math.round(d.duration || 0);
-        SystemState.mediaShuffle = !!d.shuffle;
-        SystemState.mediaRepeat = !!d.repeat;
-        SystemState.mediaSingle = !!d.single;
-        SystemState.mediaLoading = !!d.loading;
+    function _apply(d) {
+        playback = d.state || "stopped";
+        title = d.title || "";
+        artist = d.artist || "";
+        album = d.album || "";
+        artUrl = d.art_url || "";
+        uri = d.uri || "";
+        duration = Math.round(d.duration || 0);
+        shuffled = !!d.shuffle;
+        repeating = !!d.repeat;
+        single = !!d.single;
+        loading = !!d.loading;
         source = d.source || "";
         deviceName = d.device ? d.device.name : "This computer";
         deviceRemote = d.device ? !!d.device.remote : false;
         canReorder = !!d.can_reorder;
         liked = d.liked === undefined ? null : d.liked;
         links = d.links || null;
-        musicSink = !!d.music_sink;
-        if (Date.now() > _volumeHoldUntil && d.volume !== undefined && d.volume !== null)
+        if (deviceRemote && !_holding() && d.volume !== undefined && d.volume !== null)
             volume = d.volume;
         _setPosition((d.position || 0) * 1000);
     }
 
-    function _onLine(line) {
-        let msg;
-        try { msg = JSON.parse(line); } catch (e) { return; }
-        if (msg.event === "status") { _applyStatus(msg.data); return; }
-        if (msg.event === "recent") { recentRevision++; return; }
-        if (msg.event === "library") { libraryRevision++; return; }
-        if (msg.id === undefined) return;
-        let cb = _pending[msg.id];
-        delete _pending[msg.id];
-        if (cb) cb(msg.ok ? msg.data : null, msg.ok ? "" : (msg.error || "failed"));
-        else if (!msg.ok) { lastError = msg.error || "failed"; errorRevision++; }
-    }
-
-    Process {
-        id: daemon
-        command: ["python3", "-u", Config.scriptsDir + "/music-daemon.py"]
-        running: true
-        stdinEnabled: true
-        stdout: SplitParser { onRead: data => root._onLine(data) }
-        stderr: SplitParser { onRead: data => console.warn("music-daemon:", data) }
-        onStarted: {
-            root._ready = true;
-            let queued = root._outbox; root._outbox = [];
-            for (let i = 0; i < queued.length; i++) daemon.write(queued[i]);
-            root.refresh();
-            root.request("prefs", {}, function(p) {
-                if (p && root.visStyles.indexOf(p.vis_style) >= 0) root.visStyle = p.vis_style;
-            });
+    Connections {
+        target: MusicDaemon
+        function onEvent(name, data) {
+            if (name === "status") root._apply(data);
+            else if (name === "recent") root.recentRevision++;
+            else if (name === "library") root.libraryRevision++;
         }
-        onExited: function(code) {
-            root._ready = false;
-            // Fail whatever was in flight, then come back (crash or reload).
-            let pending = root._pending; root._pending = ({});
-            for (let id in pending) if (pending[id]) pending[id](null, "music daemon restarted");
-            SystemState.mediaLoading = false;
-            restartTimer.start();
-        }
+        function onFailed(error) { root.fail(error) }
+        function onStarted() { root.refresh() }
+        function onStopped() { root.loading = false }
     }
-    Timer { id: restartTimer; interval: 2000; onTriggered: daemon.running = true }
 
     // Position clock between pushes (status only arrives on changes).
     Timer {
         interval: 250; repeat: true
-        running: SystemState.mediaState === "playing" && !SystemState.mediaLoading
+        running: root.playback === "playing" && !root.loading
         onTriggered: {
             let ms = root._posBase + (Date.now() - root._posAt);
-            if (SystemState.mediaDuration > 0) ms = Math.min(ms, SystemState.mediaDuration * 1000);
+            if (root.duration > 0) ms = Math.min(ms, root.duration * 1000);
             root.positionMs = ms;
-            SystemState.mediaPosition = Math.floor(ms / 1000);
+            root.position = Math.floor(ms / 1000);
         }
     }
 }
