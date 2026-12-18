@@ -1,0 +1,54 @@
+# =============================================================================
+# computer-agent: this desktop's settings (layer 2 of 3).
+#   defaults   computer-agent's own defaults.toml (every key, with comments)
+#   this file  same on every machine that uses these dotfiles
+#   local.toml next to this file, untracked: model names, peer host, MCP servers
+# Public repo: no secrets, no hostnames.
+# =============================================================================
+
+[agent]
+about = """
+CachyOS with Hyprland (Lua config) and QuickShell. Dotfiles: bare git repo ~/.dotfiles with work tree ~
+(`dotfiles status` and other git commands through run_command).
+Layout: ~/.config/hypr/*.lua (Hyprland; hosts/local.lua per machine), ~/.config/quickshell/ (bar, panels: QML),
+~/.config/scripts/ (helpers), ~/.config/themes/ (theme files), ~/.local/bin/theme-switch, ~/.local/bin/dots (setup).
+Hyprland reloads on save; check `hyprctl configerrors` after editing it. QuickShell runs as user unit `quickshell`.
+Desktop and laptop share these dotfiles."""
+
+[files]
+roots = ["~/.config", "~/.local/bin", "~/.claude/CLAUDE.md", "~/.claude/settings.json", "~/.claude/hooks"]
+read_roots = ["~/Documents", "~/Downloads", "~/Pictures", "~/Desktop", "/tmp"]
+deny = [
+    "~/.ssh/*", "~/.gnupg/*", "~/.config/git/local",
+    "**/.env", "**/.env.*", "**/.envrc",
+    "~/.local/state/spotify-connect/*", "~/.local/state/quickshell/trusted-networks",
+    "~/.config/computer-agent/local.toml",
+]
+# Readable, not writable: what runs as root or starts with the session.
+deny_write = ["~/.config/dotfiles/system/*", "~/.config/systemd/user/*"]
+
+[commands]
+safe = [
+    "uptime", "free -h", "df -h", "nvidia-smi", "sensors", "fastfetch --pipe",
+    "hyprctl configerrors", "hyprctl monitors", "hyprctl version",
+    "systemctl --user status", "systemctl --user is-active", "systemctl --user list-units",
+    "systemctl status", "systemctl is-active",
+    "journalctl --user -u", "journalctl -u",
+    "dotfiles status", "dotfiles diff", "dotfiles log", "dotfiles show",
+    "dots doctor",
+    "tailscale status", "tailscale ping",
+    "pacman -Q", "checkupdates",
+    "ls", "ip -br addr",
+]
+confirm = [
+    "systemctl --user restart", "systemctl --user start", "systemctl --user stop",
+    "dotfiles add", "dotfiles commit", "dotfiles push", "dotfiles pull --ff-only",
+    "dotfiles restore", "dotfiles stash",
+    "theme-switch",
+    "hyprctl reload", "hyprctl dispatch",
+    "notify-send",
+]
+
+[commands.aliases]
+# Commands run in the home directory, so these relative paths are ~/.dotfiles and ~.
+dotfiles = "git --git-dir=.dotfiles --work-tree=."
