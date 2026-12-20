@@ -23,7 +23,9 @@ DOT_DIR="$HOME/.config/dotfiles"
 GIT_DIR="$HOME/.dotfiles"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
 AGENT_URL="https://github.com/jaredsrobertson/computer-agent.git"
-AGENT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/computer-agent"
+# The working clone: the agent runs from it (editable install). Its data
+# (venv, voice models) lives in ~/.local/share/computer-agent, apart from the code.
+AGENT_DIR="$HOME/src/computer-agent"
 HYPR_MIN="0.57"
 
 DNS="$HOME/.config/scripts/dns.sh"
@@ -374,7 +376,7 @@ cmd_setup() {
     say "gh auth login                 git credentials for GitHub"
     say "\$HOME/.config/git/local      private git settings (untracked)"
     say "dots autologin on             optional: hyprlock as the login screen"
-    say "dots agent                    optional: local AI agent"
+    say "dots agent [--enable-voice]   optional: local AI agent (also --enable-webui, --no-voice, --no-webui)"
     say "music panel                   spotify-connect.py login, then: spotify-connect.py reader"
 }
 
