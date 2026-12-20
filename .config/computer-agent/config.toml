@@ -18,7 +18,8 @@ search for `" + G"`.
 Hyprland reloads on save; check `hyprctl configerrors` after editing it. QuickShell runs as user unit `quickshell`.
 Desktop and laptop share these dotfiles.
 Examples: "restart quickshell" -> run_command `systemctl --user restart quickshell`; "is X running" ->
-run_command `systemctl --user is-active X`; "what changed in my dotfiles" -> run_command `dotfiles status`."""
+run_command `systemctl --user is-active X`; "what changed in my dotfiles" -> run_command `dotfiles status`;
+"show the keybinds" or "keybinds cheat sheet" -> ui `keybinds` (the panel, not the file)."""
 
 [files]
 # The directories these dotfiles own, not all of ~/.config: other programs
