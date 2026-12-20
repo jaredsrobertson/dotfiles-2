@@ -10,8 +10,11 @@
 about = """
 CachyOS with Hyprland (Lua config) and QuickShell. Dotfiles: bare git repo ~/.dotfiles with work tree ~
 (`dotfiles status` and other git commands through run_command).
-Layout: ~/.config/hypr/*.lua (Hyprland; hosts/local.lua per machine), ~/.config/quickshell/ (bar, panels: QML),
-~/.config/scripts/ (helpers), ~/.config/themes/ (theme files), ~/.local/bin/theme-switch, ~/.local/bin/dots (setup).
+Layout: ~/.config/hypr/*.lua (Hyprland; hosts/local.lua per machine), ~/.config/hypr/hypridle.conf and
+hyprlock.conf (idle, lock: not Lua), ~/.config/quickshell/ (bar, panels: QML), ~/.config/scripts/ (helpers),
+~/.config/themes/ (theme files), ~/.local/bin/theme-switch, ~/.local/bin/dots (setup).
+Keybinds: ~/.config/hypr/keybinds.lua, written `bind(MOD .. " + G", …)` with MOD = SUPER: to find SUPER+G,
+search for `" + G"`.
 Hyprland reloads on save; check `hyprctl configerrors` after editing it. QuickShell runs as user unit `quickshell`.
 Desktop and laptop share these dotfiles.
 Examples: "restart quickshell" -> run_command `systemctl --user restart quickshell`; "is X running" ->
