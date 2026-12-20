@@ -92,6 +92,7 @@ claude   = "claude-desktop"
 ipc      = "quickshell ipc call shell"
 overview = "quickshell ipc -c overview call overview toggle"
 themes   = "~/.config/themes"
+gaming_flag  = "$XDG_RUNTIME_DIR/gaming-mode"     # power-mode.sh: voice pauses while it exists
 close_panels = ["closeMenu", "closeLauncher", "closeKeybinds", "closeClipboard", "closeThemes", "closeMusic"]
 
 [desktop.calls]
@@ -131,3 +132,9 @@ brightness   = "~/.config/scripts/brightness.sh set"
 power_mode   = "~/.config/scripts/power-mode.sh"
 transparency = "~/.config/scripts/transparency-toggle.sh"
 screen_off   = "~/.config/scripts/dpms.sh off"
+
+[voice]
+# Wake word, voice and devices are per machine: local.toml.
+hotwords = """Hyprland, QuickShell, dotfiles, kitty, yazi, Zen, Dolphin, codium, btop, Spotify, Claude Code,
+Tailscale, workspace, scratchpad, launcher, clipboard, keybinds, control center, overview, Wi-Fi, Bluetooth,
+brightness, volume, mute, power mode, gaming mode, lock screen, transparency, glass, blur, timer, reminder, theme"""
