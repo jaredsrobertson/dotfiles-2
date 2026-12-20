@@ -135,6 +135,6 @@ screen_off   = "~/.config/scripts/dpms.sh off"
 
 [voice]
 # Wake word, voice and devices are per machine: local.toml.
-hotwords = """Hyprland, QuickShell, dotfiles, kitty, yazi, Zen, Dolphin, codium, btop, Spotify, Claude Code,
+hotwords = """Hyprland, hypridle, hyprlock, hyprctl, QuickShell, dotfiles, kitty, yazi, Zen, Dolphin, codium, btop, Spotify, Claude Code,
 Tailscale, workspace, scratchpad, launcher, clipboard, keybinds, control center, overview, Wi-Fi, Bluetooth,
 brightness, volume, mute, power mode, gaming mode, lock screen, transparency, glass, blur, timer, reminder, theme"""
