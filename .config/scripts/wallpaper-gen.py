@@ -30,6 +30,7 @@ def design(r: random.Random, w: int, h: int) -> dict:
     n = 1 + int(r.random() * 3)
     arr = r.choice(["offset", "offset", "edge"] if n == 1
                    else ["cluster", "cluster", "spread", "diagonal", "edge"])
+    down = arr == "diagonal" and r.random() < 0.5     # one slope for the whole row
     ax, ay = (0.32 if r.random() < 0.5 else 0.68), 0.35 + r.random() * 0.3
     blobs = []
     for i in range(n):
@@ -40,7 +41,6 @@ def design(r: random.Random, w: int, h: int) -> dict:
             cx, cy = w * (0.18 + r.random() * 0.64), h * (0.2 + r.random() * 0.6)
         elif arr == "diagonal":
             t = i / max(1, n - 1)
-            down = r.random() < 0.5
             cx, cy = w * (0.28 + t * 0.44), h * (0.32 + t * 0.36 if down else 0.68 - t * 0.36)
         elif arr == "edge":
             if i == 0:

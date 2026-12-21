@@ -33,7 +33,6 @@
     "bright_white":  "#c8c093"
   },
   "apps": {
-    "kitty_theme":  "Kanagawa",
     "codium_theme": "Kanagawa Wave",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

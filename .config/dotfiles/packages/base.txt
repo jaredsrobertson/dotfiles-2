@@ -21,6 +21,7 @@ fish
 tmux
 micro
 fastfetch
+imagemagick             # fastfetch draws its image logo through it
 eza
 bat
 ripgrep

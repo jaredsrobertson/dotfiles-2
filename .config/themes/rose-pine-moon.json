@@ -33,7 +33,6 @@
     "bright_white":  "#e0def4"
   },
   "apps": {
-    "kitty_theme":  "Rosé Pine Moon",
     "codium_theme": "Rosé Pine Moon",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

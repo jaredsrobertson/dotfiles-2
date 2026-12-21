@@ -47,21 +47,33 @@ fi
 FILENAME="Recording_$(date '+%Y-%m-%d_%H-%M-%S').mp4"
 FILEPATH="$RECORDING_DIR/$FILENAME"
 
+# start <what> <recorder options>...
+start() {
+    local what="$1" pid; shift
+    gpu-screen-recorder "$@" -f 60 -a default_output -o "$FILEPATH" &
+    pid=$!
+    echo "$pid" > "$PIDFILE"
+    disown
+    # Bad options or no encoder: it exits at once.
+    sleep 0.5
+    if kill -0 "$pid" 2>/dev/null; then
+        notify-send --app-name="Recording" -t 2000 "󰑊 Recording $what" "Press bind again to stop"
+    else
+        rm -f "$PIDFILE"
+        notify-send --app-name="Recording" -u critical "Recording failed" "gpu-screen-recorder exited at once"
+        exit 1
+    fi
+}
+
 case "${1:-region}" in
     region)
-        GEOMETRY=$(slurp 2>/dev/null) || exit 0
-        notify-send --app-name="Recording" -t 2000 \
-            "󰑊 Recording region" "Press bind again to stop"
-        gpu-screen-recorder -w "$GEOMETRY" -f 60 -a default_output -o "$FILEPATH" &
-        echo $! > "$PIDFILE"
-        disown
+        # A second press while the region picker is open cancels it.
+        if pkill -x slurp; then exit 0; fi
+        GEOMETRY=$(slurp -f '%wx%h+%x+%y' 2>/dev/null) || exit 0
+        start region -w region -region "$GEOMETRY"
         ;;
     screen)
-        notify-send --app-name="Recording" -t 2000 \
-            "󰑊 Recording screen" "Press bind again to stop"
-        gpu-screen-recorder -w screen -f 60 -q ultra -a default_output -o "$FILEPATH" &
-        echo $! > "$PIDFILE"
-        disown
+        start screen -w screen -q ultra
         ;;
     *)
         echo "Usage: screen-record.sh {region|screen}" >&2

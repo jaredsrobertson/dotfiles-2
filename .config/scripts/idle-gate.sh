@@ -10,8 +10,11 @@
 #   idle-gate.sh dim     <home|away>    brightness.sh dim, remembers it did
 #   idle-gate.sh undim                  restore brightness only if dimmed
 #   idle-gate.sh lock    <home|away>    loginctl lock-session
-#   idle-gate.sh off     <home|away>    screen off (+ charge limit on AC)
-#   idle-gate.sh lockoff <home|away>    lock, then screen off (Home: same minute)
+#   idle-gate.sh off     <home|away>    lock, then screen off (+ charge limit on
+#                                       AC). Locks again even after `lock`: the
+#                                       profile may have changed since, and the
+#                                       other profile's lock step was skipped
+#   idle-gate.sh lockoff <home|away>    the same, where it is also the lock step
 #   idle-gate.sh on                     screen on  (+ charge limit off)
 #   idle-gate.sh suspend <home|away>    systemctl suspend
 #   idle-gate.sh sleep                  before suspend: charge limit on AC
@@ -96,8 +99,7 @@ case "${1:-}" in
     dim)     is "${2:-}" && { "$S/brightness.sh" dim; touch "$DIM_MARK"; } ;;
     undim)   [[ -e "$DIM_MARK" ]] && { rm -f "$DIM_MARK"; "$S/brightness.sh" restore; } ;;
     lock)    is "${2:-}" && loginctl lock-session ;;
-    off)     is "${2:-}" && screen_off ;;
-    lockoff) is "${2:-}" && { loginctl lock-session; sleep 1; screen_off; } ;;
+    off|lockoff) is "${2:-}" && { loginctl lock-session; sleep 1; screen_off; } ;;
     on)      [[ -e "$OFF_MARK" ]] && { rm -f "$OFF_MARK"; "$S/dpms.sh" on; charge_limit 0; } ;;
     suspend) is "${2:-}" && systemctl suspend ;;
     sleep)   on_ac && charge_limit 1 ;;

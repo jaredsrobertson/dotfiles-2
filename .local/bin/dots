@@ -112,6 +112,22 @@ system_current() {
         && [[ "$(cat "$STATE_DIR/system.sha256" 2>/dev/null)" == "$(system_hash)" ]]
 }
 
+# --overwrite: these paths are this package's alone. On a machine set up before
+# the package existed they are there unowned, and pacman would refuse to install.
+install_system() {
+    local pkg
+    pkg="$(cd "$1" && makepkg --packagelist | grep -v -- '-debug-' | head -n1)"
+    [[ -f "$pkg" ]] || { warn "package file not found: ${pkg:-none}"; return 1; }
+    sudo pacman -U \
+        --overwrite 'usr/lib/dotfiles/*' \
+        --overwrite 'etc/sudoers.d/dotfiles' \
+        --overwrite 'etc/modprobe.d/legion-on-demand.conf' \
+        --overwrite 'etc/sddm.conf.d/10-hyprland.conf' \
+        --overwrite 'usr/share/sddm/themes/hypr-greeter/*' \
+        --overwrite 'var/lib/sddm/.config/hypr/*' \
+        "$pkg"
+}
+
 cmd_system() {
     section "System package"
     [[ -f "$DOT_DIR/system/PKGBUILD" ]] || die "$DOT_DIR/system/PKGBUILD missing"
@@ -124,7 +140,7 @@ cmd_system() {
     build="$(mktemp -d)" || die "mktemp failed"
     cp -L "$DOT_DIR/system/"* "$build/"
     say "building in $build; pacman asks for your password to install"
-    if ( cd "$build" && makepkg --syncdeps --install --force --clean ); then
+    if ( cd "$build" && makepkg --syncdeps --force --clean ) && install_system "$build"; then
         mkdir -p "$STATE_DIR"
         system_hash > "$STATE_DIR/system.sha256"
         say "installed: $(pacman -Q dotfiles-system 2>/dev/null)"
@@ -349,6 +365,19 @@ cmd_apply() {
 # -----------------------------------------------------------------------------
 # update / setup
 # -----------------------------------------------------------------------------
+# Files the update adds that already exist here, untracked: git refuses to
+# overwrite them, even identical ones. Same place as bootstrap.sh's backups.
+move_aside_incoming() {
+    local f backup
+    backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+    while IFS= read -r -d '' f; do
+        [[ -e "$HOME/$f" || -L "$HOME/$f" ]] || continue
+        mkdir -p "$backup/$(dirname "$f")"
+        mv "$HOME/$f" "$backup/$f" || die "could not move $HOME/$f aside"
+        say "now tracked, old copy moved to $backup: $f"
+    done < <(dotfiles diff -z --name-only --no-renames --diff-filter=A HEAD origin/main)
+}
+
 cmd_update() {
     section "Update"
     [[ -d "$GIT_DIR" ]] || die "no bare repo at $GIT_DIR. Fresh machine: run bootstrap.sh"
@@ -357,7 +386,15 @@ cmd_update() {
         dotfiles status --short >&2
         die "uncommitted changes above: commit or stash them, then re-run"
     fi
-    dotfiles pull --ff-only || die "pull failed (local commits not on GitHub, or diverged history)"
+    dotfiles fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main' || die "fetch failed (offline?)"
+    if dotfiles merge-base --is-ancestor origin/main HEAD; then
+        say "nothing to pull"
+    elif dotfiles merge-base --is-ancestor HEAD origin/main; then
+        move_aside_incoming
+        dotfiles merge --ff-only origin/main || die "update failed; files moved aside are in ~/.dotfiles-backup"
+    else
+        die "local commits and origin/main have diverged: rebase and push first"
+    fi
     # The pull may have replaced this file: continue with the new one.
     exec "$HOME/.local/bin/dots" apply
 }
@@ -396,7 +433,10 @@ cmd_doctor() {
         if dotfiles diff --quiet && dotfiles diff --cached --quiet; then say "work tree: clean"
         else bad "work tree has uncommitted changes (dotfiles status)"; fi
         if dotfiles rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
-            say "ahead/behind origin/main (as of last fetch): $(dotfiles rev-list --left-right --count main...origin/main 2>/dev/null | tr '\t' '/')"
+            v="$(dotfiles rev-list --count origin/main..main 2>/dev/null)"
+            if [[ "$v" == 0 ]]; then say "all commits pushed"
+            else bad "${v:-?} commit(s) not pushed (dotfiles push origin main)"; fi
+            say "behind origin/main (as of last fetch): $(dotfiles rev-list --count main..origin/main 2>/dev/null)"
         else
             bad "no origin/main tracking ref (run: dots apply)"
         fi
@@ -467,7 +507,7 @@ cmd_doctor() {
     echo "All good."
 }
 
-usage() { sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
     setup)     cmd_setup ;;

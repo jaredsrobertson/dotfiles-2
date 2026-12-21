@@ -33,7 +33,6 @@
     "bright_white":  "#a6adc8"
   },
   "apps": {
-    "kitty_theme":  "Catppuccin-Mocha",
     "codium_theme": "Catppuccin Mocha",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

@@ -33,7 +33,6 @@
     "bright_white":  "#c0caf5"
   },
   "apps": {
-    "kitty_theme":  "Tokyo Night",
     "codium_theme": "Tokyo Night",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

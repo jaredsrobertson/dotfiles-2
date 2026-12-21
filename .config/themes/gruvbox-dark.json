@@ -33,7 +33,6 @@
     "bright_white":  "#fbf1c7"
   },
   "apps": {
-    "kitty_theme":  "Gruvbox Dark",
     "codium_theme": "Gruvbox Dark Medium",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

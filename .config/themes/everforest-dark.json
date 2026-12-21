@@ -33,7 +33,6 @@
     "bright_white":  "#d3c6aa"
   },
   "apps": {
-    "kitty_theme":  "Everforest Dark Hard",
     "codium_theme": "Everforest Dark",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

@@ -33,7 +33,6 @@
     "bright_white":  "#dce4cc"
   },
   "apps": {
-    "kitty_theme":  "Jungle Canopy",
     "codium_theme": "Everforest Dark",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

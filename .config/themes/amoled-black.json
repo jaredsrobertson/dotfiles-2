@@ -34,7 +34,6 @@
     "bright_white":  "#ffffff"
   },
   "apps": {
-    "kitty_theme":  "AMOLED Black",
     "codium_theme": "Default Dark Modern",
     "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",

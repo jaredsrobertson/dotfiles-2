@@ -249,7 +249,7 @@ SDDMEOF
 # ---------------------------------------------------------------------------
 
 write_solid_png() {
-    # Flat-color PNG for hyprlock (via WALLPAPER_LINK), wallpaper-toggle.sh and
+    # Flat-color PNG for hyprlock (via WALLPAPER_LINK), wallpaper.sh and
     # awww's restore cache. Off the critical path: `awww clear` paints first.
     local tmp="${WALLPAPER_SOLID%.png}.tmp.png"
     python3 -c "
@@ -490,7 +490,6 @@ eval "$(jq -r '
     "THEME_NAME=" + (.name | @sh),
     "THEME_ID=" + (.id | @sh),
     (.colors | to_entries[] | .key + "=" + (.value | @sh)),
-    "kitty_theme=" + (.apps.kitty_theme | @sh),
     "codium_theme=" + (.apps.codium_theme | @sh),
     "gtk_theme=" + (.apps.gtk_theme | @sh),
     "icon_theme=" + (.apps.icon_theme | @sh),
