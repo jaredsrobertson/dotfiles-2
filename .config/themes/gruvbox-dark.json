@@ -3,7 +3,6 @@
   "id": "gruvbox-dark",
   "order": 2,
   "variant": "dark",
-  "wallpaper": "cloud2.jpg",
   "colors": {
     "bg":            "#282828",
     "desktop":       "#2e2c28",

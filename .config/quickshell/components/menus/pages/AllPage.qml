@@ -74,10 +74,10 @@ Column {
 
         ToggleChip {
             cellWidth: toggleGrid.cellW
-            active: Appearance.wallpaper === "image"
+            active: Appearance.wallpaper !== "solid"
             icon: active ? "󰸉" : "󰏘"
             label: "Wallpaper"
-            sublabel: active ? "Image" : "Solid color"
+            sublabel: active ? "Generated" : "Solid color"
             onClicked: Appearance.toggleWallpaper()
         }
     }

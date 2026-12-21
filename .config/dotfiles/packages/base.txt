@@ -88,5 +88,6 @@ claude-desktop          # AUR, community repackage of the official Debian build 
 
 # --- Script dependencies ---
 python-pillow
+python-numpy            # wallpaper-gen.py
 python-dbus
 python-gobject

@@ -25,7 +25,7 @@ run_command `systemctl --user is-active X`; "what changed in my dotfiles" -> run
 # The directories these dotfiles own, not all of ~/.config: other programs
 # keep tokens and session data there.
 roots = [
-    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes", "~/.config/wallpapers",
+    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes",
     "~/.config/kitty", "~/.config/fish", "~/.config/tmux", "~/.config/yazi", "~/.config/atuin",
     "~/.config/git", "~/.config/pipewire", "~/.config/qt6ct", "~/.config/edgepad",
     "~/.config/systemd/user", "~/.config/dotfiles", "~/.config/computer-agent",

@@ -3,7 +3,6 @@
   "id": "jungle-canopy",
   "order": 8,
   "variant": "dark",
-  "wallpaper": "jungle.jpg",
   "colors": {
     "bg":            "#1a2118",
     "desktop":       "#1e2a1c",

@@ -22,7 +22,6 @@ set -euo pipefail
 THEME_DIR="$HOME/.config/themes"
 # Current theme id. State, so not in ~/.config (autostart.lua reads it too).
 STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/theme"
-WALLPAPER_DIR="$HOME/.config/wallpapers"
 
 # Persistent state directory (survives reboot).
 # MUST be defined before the WALLPAPER_* assignments below — they reference it,
@@ -30,29 +29,24 @@ WALLPAPER_DIR="$HOME/.config/wallpapers"
 STATE_DIR="$HOME/.local/state/quickshell"
 
 WALLPAPER_SOLID="$STATE_DIR/theme-wallpaper-solid.png"
-WALLPAPER_IMAGE="$STATE_DIR/theme-wallpaper-image.png"
 WALLPAPER_LINK="$STATE_DIR/theme-wallpaper.png"
-COMPOSE_SCRIPT="$HOME/.config/scripts/wallpaper-compose.py"
+# Generated wallpaper: seed, cache and rendering live there (path + ensure)
+WALLPAPER_SCRIPT="$HOME/.config/scripts/wallpaper.sh"
 
 # Staged-then-committed files (see commit_switch)
 RESOLVED_COLORS="$STATE_DIR/resolved-colors.json"
 HYPR_COLORS="$HOME/.config/hypr/theme/colors.lua"
 
-# Composed image wallpapers, one per theme. Rebuilt only when the source
-# image, the theme JSON or the compose script is newer than the cached file.
-# Not resolution-aware: after changing monitors, `rm -r` this directory.
-WALLPAPER_CACHE="$STATE_DIR/wallpaper-cache"
-
-# Image-mode fade. Solid mode uses `awww clear` (instant, no PNG needed).
+# Generated-mode fade. Solid mode uses `awww clear` (instant, no PNG needed).
 AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
 
 WALLPAPER_MODE_FILE="$STATE_DIR/wallpaper-mode"
 LOG_FILE="$STATE_DIR/theme-switch.log"
 
-# Solid-fill wallpaper dimensions. The composed IMAGE wallpaper resolution is
-# detected by wallpaper-compose.py itself (per monitor). The solid fill is a
-# flat color, so its pixel size is cosmetically irrelevant — awww fits it to
-# any panel — and these constants are only a generous default canvas.
+# Solid-fill wallpaper dimensions. The generated wallpaper is rendered at the
+# monitor's own resolution (wallpaper.sh). The solid fill is a flat color, so
+# its pixel size is cosmetically irrelevant — awww fits it to any panel — and
+# these constants are only a generous default canvas.
 MONITOR_W=2560
 MONITOR_H=1600
 
@@ -113,7 +107,7 @@ generate_resolved_colors() {
     cat > "$RESOLVED_COLORS.tmp" << RESOLVEDEOF
 {
   "themeName": "$THEME_NAME", "themeId": "$THEME_ID",
-  "bg": "$bg", "fg": "$fg", "cursor": "$cursor",
+  "bg": "$bg", "desktop": "${desktop:-$bg}", "fg": "$fg", "cursor": "$cursor",
   "selection_bg": "$selection_bg", "selection_fg": "$selection_fg",
   "accent": "$accent", "accent_alt": "$accent_alt",
   "surface0": "$surface0", "surface1": "$surface1", "surface2": "$surface2",
@@ -278,29 +272,20 @@ prepare_wallpapers() {
 
     write_solid_png &
 
-    # Composed image wallpaper: cached per theme, composed only on a miss.
-    # wallpaper-compose.py detects the live monitor resolution itself.
-    local src="$WALLPAPER_DIR/$WALLPAPER_NAME"
-    HAS_IMAGE=false
-    COMPOSE_PID=""
-    if [[ -n "$WALLPAPER_NAME" && "$WALLPAPER_NAME" != "null" && -f "$src" ]]; then
-        HAS_IMAGE=true
-        mkdir -p "$WALLPAPER_CACHE"
-        local cached="$WALLPAPER_CACHE/$THEME_ID.png"
-        if [[ ! -f "$cached" || "$src" -nt "$cached" \
-              || "$THEME_FILE" -nt "$cached" || "$COMPOSE_SCRIPT" -nt "$cached" ]]; then
-            local tmp="$WALLPAPER_CACHE/$THEME_ID.tmp.png"
-            ( python3 "$COMPOSE_SCRIPT" "$src" "$WP_COLOR" "$tmp" \
-                  --border-color "$white" --tint 0.12 \
-              && mv "$tmp" "$cached" ) &
-            COMPOSE_PID=$!
-            log "Composing wallpaper (cache miss: $THEME_ID)"
+    # Generated wallpaper: same seed, new colors. Rendered (in the
+    # background) only on a cache miss; the screen does not wait for it.
+    WP_MODE=$(cat "$WALLPAPER_MODE_FILE" 2>/dev/null || echo "solid")
+    GEN_PATH=""
+    GEN_PID=""
+    if [[ "$WP_MODE" != "solid" ]]; then
+        GEN_PATH=$("$WALLPAPER_SCRIPT" path "$WP_COLOR" "$accent")
+        if [[ -f "$GEN_PATH" ]]; then
+            log "Wallpaper cache hit"
         else
-            log "Wallpaper cache hit: $THEME_ID"
+            "$WALLPAPER_SCRIPT" ensure "$WP_COLOR" "$accent" >/dev/null &
+            GEN_PID=$!
+            log "Rendering wallpaper (cache miss)"
         fi
-        ln -sf "$cached" "$WALLPAPER_IMAGE"
-    else
-        rm -f "$WALLPAPER_IMAGE"
     fi
 }
 
@@ -309,8 +294,8 @@ prepare_wallpapers() {
 #
 # Everything is generated/staged before this point. Here only cheap actions
 # run, back to back: wallpaper color, kitty, QuickShell, Hyprland. The
-# result is one visual switch instead of a ripple. Image wallpapers fade in
-# afterwards over the new desktop color (fade_in_image).
+# result is one visual switch instead of a ripple. The generated wallpaper
+# fades in afterwards over the new desktop color (fade_in_generated).
 # ---------------------------------------------------------------------------
 
 commit_staged_files() {
@@ -320,7 +305,7 @@ commit_staged_files() {
 
 commit_switch() {
     # awww first: client start + daemon render is the slowest path to pixels.
-    # Old image disappears here; the new one fades in later.
+    # Old wallpaper disappears here; the new one fades in later.
     awww clear "${WP_COLOR#\#}" &>/dev/null &
     CLEAR_PID=$!
     pkill -SIGUSR1 -x kitty 2>/dev/null || true
@@ -329,25 +314,24 @@ commit_switch() {
     log "Committed switch"
 }
 
-fade_in_image() {
-    local wp_mode
-    wp_mode=$(cat "$WALLPAPER_MODE_FILE" 2>/dev/null || echo "solid")
-
-    if [[ "$wp_mode" == "image" && "$HAS_IMAGE" == true ]]; then
+fade_in_generated() {
+    if [[ -n "$GEN_PATH" ]]; then
         # Blocks only on a cache miss; the screen already shows the new color
-        if [[ -n "$COMPOSE_PID" ]]; then
-            wait "$COMPOSE_PID" 2>/dev/null || true
+        if [[ -n "$GEN_PID" ]]; then
+            wait "$GEN_PID" 2>/dev/null || true
         fi
-        if [[ -f "$WALLPAPER_IMAGE" ]]; then
-            # The clear must land first, or the fade starts from the old image
+        if [[ -f "$GEN_PATH" ]]; then
+            # The clear must land first, or the fade starts from the old wallpaper
             wait "$CLEAR_PID" 2>/dev/null || true
-            awww img "$WALLPAPER_IMAGE" "${AWWW_FADE[@]}" &
-            ln -sf "$WALLPAPER_IMAGE" "$WALLPAPER_LINK"
-            log "Faded in wallpaper image"
+            awww img "$GEN_PATH" "${AWWW_FADE[@]}" &
+            ln -sf "$GEN_PATH" "$WALLPAPER_LINK"
+            # Also migrates the retired "image" mode
+            echo "generated" > "$WALLPAPER_MODE_FILE"
+            log "Faded in generated wallpaper"
             return
         fi
         echo "solid" > "$WALLPAPER_MODE_FILE"
-        log_error "Composed wallpaper missing, fell back to solid"
+        log_error "Generated wallpaper missing, fell back to solid"
     fi
 
     # Solid: the clear in commit_switch is the final state. `awww clear` is
@@ -480,7 +464,6 @@ fi
 eval "$(jq -r '
     "THEME_NAME=" + (.name | @sh),
     "THEME_ID=" + (.id | @sh),
-    "WALLPAPER_NAME=" + ((.wallpaper // "") | @sh),
     (.colors | to_entries[] | .key + "=" + (.value | @sh)),
     "kitty_theme=" + (.apps.kitty_theme | @sh),
     "codium_theme=" + (.apps.codium_theme | @sh),
@@ -552,8 +535,8 @@ prepare_wallpapers
 # 3. Commit — wallpaper color, kitty, QuickShell, Hyprland at once
 commit_switch
 
-# 4. Image mode: new image fades in over the new desktop color
-fade_in_image
+# 4. Generated mode: the wallpaper fades in over the new desktop color
+fade_in_generated
 
 # 5. GTK + VSCodium (own timing)
 reload_applications
@@ -564,7 +547,7 @@ update_login_screen &
 # Transparency needs no restore: hypr/transparency.lua re-applies the
 # persisted mode on every config load.
 
-# Reap everything (compose, solid PNG, clear, greeter); nothing visible waits on this
+# Reap everything (render, solid PNG, clear, greeter); nothing visible waits on this
 wait
 
 # Solid mode: send the finished PNG so awww's restore cache matches.

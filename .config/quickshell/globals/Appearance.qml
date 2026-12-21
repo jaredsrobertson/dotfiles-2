@@ -7,7 +7,7 @@ import Quickshell.Io
 // (keybinds use them too); this follows the files and runs the scripts.
 //
 //   Appearance.transparency         solid | blur | glass
-//   Appearance.wallpaper            solid | image
+//   Appearance.wallpaper            solid | generated
 //   Appearance.cycleTransparency()  solid -> blur -> glass -> solid
 //   Appearance.toggleWallpaper()
 Singleton {
@@ -25,7 +25,7 @@ Singleton {
     }
 
     function toggleWallpaper() {
-        wallpaper = wallpaper === "image" ? "solid" : "image";
+        wallpaper = wallpaper === "solid" ? "generated" : "solid";
         wallpaperProc.running = true;
     }
 
@@ -54,7 +54,7 @@ Singleton {
     }
     Process {
         id: wallpaperProc
-        command: [Config.scriptsDir + "/wallpaper-toggle.sh"]
+        command: [Config.scriptsDir + "/wallpaper.sh", "toggle"]
         onExited: wallpaperFile.reload()
     }
 }

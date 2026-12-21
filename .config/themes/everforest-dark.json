@@ -3,7 +3,6 @@
   "id": "everforest-dark",
   "order": 7,
   "variant": "dark",
-  "wallpaper": "ani_forest.jpg",
   "colors": {
     "bg":            "#2d353b",
     "desktop":       "#333c42",

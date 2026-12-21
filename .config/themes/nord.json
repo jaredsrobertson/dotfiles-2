@@ -3,7 +3,6 @@
   "id": "nord",
   "order": 5,
   "variant": "dark",
-  "wallpaper": "bw_mtn.jpg",
   "colors": {
     "bg":            "#2e3440",
     "desktop":       "#343a47",

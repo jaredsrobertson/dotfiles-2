@@ -4,7 +4,6 @@
   "order": 3,
   "variant": "dark",
   "_comment": "Accent is configurable. Override via: theme-switch amoled-black --accent '#00ffd5'",
-  "wallpaper": "moon.jpg",
   "colors": {
     "bg":            "#000000",
     "desktop":       "#0a0a0c",

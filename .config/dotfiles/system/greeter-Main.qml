@@ -19,9 +19,7 @@ Rectangle {
 
 
     // =========================================================================
-    // Login Fields — floating, centered in the wallpaper image area
-    // Composed wallpaper image is 50% of monitor, centered on canvas
-    // so screen center = image center
+    // Login Fields — floating, centered on screen
     // =========================================================================
 
     Item {

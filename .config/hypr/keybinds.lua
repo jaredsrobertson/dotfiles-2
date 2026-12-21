@@ -148,7 +148,8 @@ section("Appearance")
 -- =============================================================================
 bind(MOD .. " + T",         exec(BIN .. "theme-switch next"),            "Next theme")
 bind(MOD .. " + SHIFT + T", qs("themes"),                          "Theme picker")
-bind(MOD .. " + W",         exec(S .. "wallpaper-toggle.sh"),            "Toggle wallpaper mode")
+bind(MOD .. " + W",         exec(S .. "wallpaper.sh new"),               "New wallpaper design")
+bind(MOD .. " + SHIFT + W", exec(S .. "wallpaper.sh toggle"),            "Toggle wallpaper (solid / generated)")
 bind(MOD .. " + G",         exec(S .. "transparency-toggle.sh global"),  "Cycle transparency (all)")
 bind(MOD .. " + SHIFT + G", exec(S .. "transparency-toggle.sh window"),  "Cycle transparency (window)")
 
