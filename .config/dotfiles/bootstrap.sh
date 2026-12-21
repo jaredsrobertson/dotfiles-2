@@ -23,6 +23,7 @@ die() { printf 'bootstrap: %s\n' "$*" >&2; exit 1; }
 dotfiles() { git --git-dir="$GIT_DIR" --work-tree="$HOME" "$@"; }
 
 command -v git >/dev/null || die "git is not installed"
+cd "$HOME" || die "cannot enter $HOME"      # git prints paths relative to the current directory
 [[ ! -e "$GIT_DIR" ]] || die "$GIT_DIR exists: this machine is set up. Run: dots update"
 
 echo "Cloning $REPO -> $GIT_DIR"
