@@ -30,14 +30,14 @@ STATE_DIR="$HOME/.local/state/quickshell"
 
 WALLPAPER_SOLID="$STATE_DIR/theme-wallpaper-solid.png"
 WALLPAPER_LINK="$STATE_DIR/theme-wallpaper.png"
-# Generated wallpaper: seed, cache and rendering live there (path + ensure)
+# Generated wallpaper: seed, design cache and coloring live there
 WALLPAPER_SCRIPT="$HOME/.config/scripts/wallpaper.sh"
 
 # Staged-then-committed files (see commit_switch)
 RESOLVED_COLORS="$STATE_DIR/resolved-colors.json"
 HYPR_COLORS="$HOME/.config/hypr/theme/colors.lua"
 
-# Generated-mode fade. Solid mode uses `awww clear` (instant, no PNG needed).
+# Generated-mode cross-fade. Solid mode uses `awww clear` (instant, no PNG needed).
 AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
 
 WALLPAPER_MODE_FILE="$STATE_DIR/wallpaper-mode"
@@ -272,20 +272,32 @@ prepare_wallpapers() {
 
     write_solid_png &
 
-    # Generated wallpaper: same seed, new colors. Rendered (in the
-    # background) only on a cache miss; the screen does not wait for it.
+    # Generated wallpaper: the current design in the new colors. Coloring
+    # is a palette swap (~10 ms), so it runs in the background while the
+    # configs are generated and the commit waits for it (await_wallpaper).
+    # Only a missing design (new seed or screen size) needs a render first:
+    # then nothing waits, and the old wallpaper stays up until it is ready.
     WP_MODE=$(cat "$WALLPAPER_MODE_FILE" 2>/dev/null || echo "solid")
-    GEN_PATH=""
+    GEN_OUT=""
     GEN_PID=""
+    GEN_FAST=false
     if [[ "$WP_MODE" != "solid" ]]; then
-        GEN_PATH=$("$WALLPAPER_SCRIPT" path "$WP_COLOR" "$accent")
-        if [[ -f "$GEN_PATH" ]]; then
-            log "Wallpaper cache hit"
-        else
-            "$WALLPAPER_SCRIPT" ensure "$WP_COLOR" "$accent" >/dev/null &
-            GEN_PID=$!
-            log "Rendering wallpaper (cache miss)"
-        fi
+        GEN_OUT=$(mktemp)
+        [[ -f "$("$WALLPAPER_SCRIPT" design-path)" ]] && GEN_FAST=true
+        "$WALLPAPER_SCRIPT" color "$WP_COLOR" "$accent" > "$GEN_OUT" &
+        GEN_PID=$!
+        log "Coloring wallpaper (design cached: $GEN_FAST)"
+    fi
+}
+
+# Recolored file ready before the commit (fast path only).
+await_wallpaper() {
+    GEN_PATH=""
+    if [[ "$GEN_FAST" == true ]]; then
+        wait "$GEN_PID" 2>/dev/null || true
+        GEN_PID=""
+        GEN_PATH=$(cat "$GEN_OUT")
+        [[ -f "$GEN_PATH" ]] || GEN_PATH=""
     fi
 }
 
@@ -295,7 +307,7 @@ prepare_wallpapers() {
 # Everything is generated/staged before this point. Here only cheap actions
 # run, back to back: wallpaper color, kitty, QuickShell, Hyprland. The
 # result is one visual switch instead of a ripple. The generated wallpaper
-# fades in afterwards over the new desktop color (fade_in_generated).
+# cross-fades (same shapes, new colors) within the same commit.
 # ---------------------------------------------------------------------------
 
 commit_staged_files() {
@@ -305,38 +317,51 @@ commit_staged_files() {
 
 commit_switch() {
     # awww first: client start + daemon render is the slowest path to pixels.
-    # Old wallpaper disappears here; the new one fades in later.
-    awww clear "${WP_COLOR#\#}" &>/dev/null &
-    CLEAR_PID=$!
+    # Generated: cross-fade to the recolored design. Solid: instant clear.
+    # Generated with the design still rendering: nothing yet, the old
+    # wallpaper stays up (finish_wallpaper fades the new one in).
+    if [[ -n "$GEN_PATH" ]]; then
+        awww img "$GEN_PATH" "${AWWW_FADE[@]}" &>/dev/null &
+    elif [[ -z "$GEN_PID" ]]; then
+        awww clear "${WP_COLOR#\#}" &>/dev/null &
+    fi
     pkill -SIGUSR1 -x kitty 2>/dev/null || true
     commit_staged_files
 
     log "Committed switch"
 }
 
-fade_in_generated() {
-    if [[ -n "$GEN_PATH" ]]; then
-        # Blocks only on a cache miss; the screen already shows the new color
-        if [[ -n "$GEN_PID" ]]; then
-            wait "$GEN_PID" 2>/dev/null || true
-        fi
+finish_wallpaper() {
+    if [[ -n "$GEN_PID" ]]; then
+        # Slow path: blocks until the design is rendered and colored
+        wait "$GEN_PID" 2>/dev/null || true
+        GEN_PATH=$(cat "$GEN_OUT")
         if [[ -f "$GEN_PATH" ]]; then
-            # The clear must land first, or the fade starts from the old wallpaper
-            wait "$CLEAR_PID" 2>/dev/null || true
-            awww img "$GEN_PATH" "${AWWW_FADE[@]}" &
-            ln -sf "$GEN_PATH" "$WALLPAPER_LINK"
-            # Also migrates the retired "image" mode
-            echo "generated" > "$WALLPAPER_MODE_FILE"
-            log "Faded in generated wallpaper"
-            return
+            awww img "$GEN_PATH" "${AWWW_FADE[@]}" &>/dev/null &
+        else
+            GEN_PATH=""
         fi
-        echo "solid" > "$WALLPAPER_MODE_FILE"
-        log_error "Generated wallpaper missing, fell back to solid"
+    fi
+    if [[ -n "$GEN_OUT" ]]; then
+        rm -f "$GEN_OUT"
     fi
 
-    # Solid: the clear in commit_switch is the final state. `awww clear` is
-    # not cached by awww, so the solid PNG is sent at the end of the run
-    # (SYNC_SOLID) to keep `awww restore` on next login on this color.
+    if [[ -n "$GEN_PATH" ]]; then
+        ln -sf "$GEN_PATH" "$WALLPAPER_LINK"
+        # Also migrates the retired "image" mode
+        echo "generated" > "$WALLPAPER_MODE_FILE"
+        log "Cross-faded generated wallpaper"
+        return
+    fi
+    if [[ "$WP_MODE" != "solid" ]]; then
+        awww clear "${WP_COLOR#\#}" &>/dev/null || true
+        echo "solid" > "$WALLPAPER_MODE_FILE"
+        log_error "Generated wallpaper failed, fell back to solid"
+    fi
+
+    # Solid: the clear is the final state. `awww clear` is not cached by
+    # awww, so the solid PNG is sent at the end of the run (SYNC_SOLID) to
+    # keep `awww restore` on next login on this color.
     ln -sf "$WALLPAPER_SOLID" "$WALLPAPER_LINK"
     SYNC_SOLID=true
 }
@@ -523,20 +548,22 @@ log "--- Switching to: $THEME_NAME ($THEME_ID) ---"
 # 1. Save state
 echo "$TARGET" > "$STATE_FILE"
 
-# 2. Prepare — nothing visible changes yet
+# 2. Prepare — nothing visible changes yet. Wallpaper first: its coloring
+#    runs in the background while the config files are written.
+SYNC_SOLID=false
+prepare_wallpapers
 generate_theme_index
 generate_resolved_colors
 generate_hyprland_colors
 generate_hyprlock_colors
 generate_kitty_theme
-SYNC_SOLID=false
-prepare_wallpapers
+await_wallpaper
 
-# 3. Commit — wallpaper color, kitty, QuickShell, Hyprland at once
+# 3. Commit — wallpaper, kitty, QuickShell, Hyprland at once
 commit_switch
 
-# 4. Generated mode: the wallpaper fades in over the new desktop color
-fade_in_generated
+# 4. Wallpaper link + mode (and the slow path's fade-in)
+finish_wallpaper
 
 # 5. GTK + VSCodium (own timing)
 reload_applications
@@ -547,7 +574,7 @@ update_login_screen &
 # Transparency needs no restore: hypr/transparency.lua re-applies the
 # persisted mode on every config load.
 
-# Reap everything (render, solid PNG, clear, greeter); nothing visible waits on this
+# Reap everything (wallpaper, solid PNG, greeter); nothing visible waits on this
 wait
 
 # Solid mode: send the finished PNG so awww's restore cache matches.

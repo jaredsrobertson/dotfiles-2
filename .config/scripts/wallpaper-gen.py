@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""wallpaper-gen.py — render a generated wallpaper.
+"""wallpaper-gen.py — render a generated wallpaper design.
 
-    wallpaper-gen.py SEED BG ACCENT WIDTH HEIGHT OUT
+    wallpaper-gen.py SEED WIDTH HEIGHT OUT
 
-1-3 soft metaball blobs filled with ACCENT on BG, contour rings outside the
-blobs only. Every design choice comes from SEED, so the same seed in another
-theme gives the same design in new colors. Called by wallpaper.sh, which owns
-the seed, the cache and the screen size.
+1-3 soft metaball blobs with contour rings outside them. Every pixel is a
+blend bg -> accent, so the design is saved as an 8-bit indexed PNG:
+index = blend amount, palette = grey. wallpaper-color.py swaps in the theme
+palette (no re-render), so a theme switch only recolors. Every design choice
+comes from SEED. Called by wallpaper.sh, which owns seed, cache and size.
 
 The field is computed at half resolution in "distance" form d = 1/sqrt(f)
 (about 1 on a blob's edge, growing outward), upscaled, then shaded at full
@@ -22,11 +23,6 @@ from PIL import Image
 FILL = 0.85          # blob fill strength (accent mixed over bg)
 MAX_RINGS = 10
 WARP_CELLS = 64      # value-noise lattice size
-
-
-def hex_rgb(h: str) -> np.ndarray:
-    h = h.lstrip("#")
-    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
@@ -118,7 +114,7 @@ def distance_field(r: random.Random, p: dict, w: int, h: int) -> np.ndarray:
     return np.asarray(Image.fromarray(d, "F").resize((w, h), Image.BILINEAR))
 
 
-def render(seed: int, bg: str, accent: str, w: int, h: int) -> Image.Image:
+def render(seed: int, w: int, h: int, out: str) -> None:
     r = random.Random(seed)
     p = design(r, w, h)
     d = distance_field(r, p, w, h)
@@ -139,16 +135,16 @@ def render(seed: int, bg: str, accent: str, w: int, h: int) -> Image.Image:
     ring = al[near] * np.clip(1 - np.minimum(dlo, dhi) / grad / half_width, 0, 1)
     alpha = np.maximum(alpha, np.where(d > 1, ring, 0))
 
-    bg_rgb, acc_rgb = hex_rgb(bg), hex_rgb(accent)
-    rgb = bg_rgb + (acc_rgb - bg_rgb) * alpha[..., None]
-    return Image.fromarray(np.rint(rgb).astype(np.uint8), "RGB")
+    img = Image.fromarray(np.rint(alpha * 255).astype(np.uint8), "L").convert("P")
+    img.putpalette([v for i in range(256) for v in (i, i, i)])
+    img.save(out, "PNG", compress_level=1)
 
 
 def main() -> None:
-    if len(sys.argv) != 7:
-        sys.exit("usage: wallpaper-gen.py SEED BG ACCENT WIDTH HEIGHT OUT")
-    seed, bg, accent, w, h, out = sys.argv[1:]
-    render(int(seed), bg, accent, int(w), int(h)).save(out, "PNG", compress_level=1)
+    if len(sys.argv) != 5:
+        sys.exit("usage: wallpaper-gen.py SEED WIDTH HEIGHT OUT")
+    seed, w, h, out = sys.argv[1:]
+    render(int(seed), int(w), int(h), out)
 
 
 if __name__ == "__main__":

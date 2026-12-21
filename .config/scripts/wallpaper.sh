@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
 # wallpaper.sh — generated wallpaper (seeded blob design in theme colors)
 #
-#   wallpaper.sh new                new design (SUPER+W); switches to generated
-#   wallpaper.sh toggle             solid <-> generated (SUPER+SHIFT+W, menu chip)
-#   wallpaper.sh path BG ACCENT     cache path for the current seed and screen
-#   wallpaper.sh ensure BG ACCENT   render it on a cache miss, print the path
+#   wallpaper.sh new            new design (SUPER+W); switches to generated
+#   wallpaper.sh toggle         solid <-> generated (SUPER+SHIFT+W, menu chip)
+#   wallpaper.sh design-path    design file for the current seed + screen
+#   wallpaper.sh color BG ACCENT
+#                               color the design (rendered on a miss), print
+#                               the colored file; does not show it
 #
-# The seed is the design; colors come from the theme. theme-switch keeps the
-# seed and calls `path` + `ensure` with the new colors (prepare step), so a
-# theme change redraws the same design. Renders are cached per
-# seed + colors + screen size; going back to a theme is a cache hit.
+# A design (wallpaper-gen.py, ~0.4 s) depends only on seed + screen size and
+# is cached. Coloring it (wallpaper-color.py) only swaps the PNG palette,
+# ~10 ms, so theme-switch recolors the current design in its prepare step and
+# cross-fades it in with the rest of the switch.
 set -euo pipefail
 
 STATE_DIR="$HOME/.local/state/quickshell"
 MODE_FILE="$STATE_DIR/wallpaper-mode"          # solid | generated
 SEED_FILE="$STATE_DIR/wallpaper-seed"
-CACHE="$STATE_DIR/wallpaper-generated"
-CACHE_KEEP=24
+CACHE="$STATE_DIR/wallpaper-designs"
+CACHE_KEEP=12
 SOLID="$STATE_DIR/theme-wallpaper-solid.png"   # written by theme-switch
 LINK="$STATE_DIR/theme-wallpaper.png"          # hyprlock + awww restore
 COLORS="$STATE_DIR/resolved-colors.json"
-GEN="$HOME/.config/scripts/wallpaper-gen.py"
+SCRIPTS="$HOME/.config/scripts"
 
 # Keep in step with AWWW_FADE in theme-switch
 AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
@@ -40,28 +42,37 @@ seed() {
     cat "$SEED_FILE"
 }
 
-cache_path() {  # BG ACCENT
-    echo "$CACHE/$(seed)-${1#\#}-${2#\#}-$(screen_size).png"
+design_path() {
+    echo "$CACHE/$(seed)-$(screen_size).png"
 }
 
-ensure() {  # BG ACCENT
+ensure_design() {
     local out size tmp
-    out=$(cache_path "$1" "$2")
+    out=$(design_path)
     if [[ ! -f "$out" ]]; then
         mkdir -p "$CACHE"
         size=${out##*-}; size=${size%.png}
         tmp="$out.$$.tmp"
-        python3 "$GEN" "$(seed)" "$1" "$2" "${size%x*}" "${size#*x}" "$tmp"
+        python3 "$SCRIPTS/wallpaper-gen.py" "$(seed)" "${size%x*}" "${size#*x}" "$tmp"
         mv "$tmp" "$out"
-        # Drop the oldest renders (names hold no spaces)
+        # Drop the oldest designs (names hold no spaces)
         # shellcheck disable=SC2012
         ls -1t "$CACHE"/*.png | tail -n +$((CACHE_KEEP + 1)) | xargs -r rm -f
     fi
     echo "$out"
 }
 
-theme_colors() {  # prints: desktop accent
-    jq -r '"\(.desktop // .bg) \(.accent)"' "$COLORS"
+# Two output slots, used in turn: the file on screen (and behind hyprlock's
+# link) is never rewritten while in use.
+color() {  # BG ACCENT
+    local design out tmp
+    design=$(ensure_design)
+    out="$STATE_DIR/theme-wallpaper-generated-a.png"
+    [[ "$(readlink "$LINK" 2>/dev/null)" == "$out" ]] && out="${out%-a.png}-b.png"
+    tmp="$out.$$.tmp"
+    python3 "$SCRIPTS/wallpaper-color.py" "$design" "$1" "$2" "$tmp"
+    mv "$tmp" "$out"
+    echo "$out"
 }
 
 show() {  # PATH MODE
@@ -72,8 +83,8 @@ show() {  # PATH MODE
 
 show_generated() {
     local bg accent
-    read -r bg accent < <(theme_colors)
-    show "$(ensure "$bg" "$accent")" generated
+    read -r bg accent < <(jq -r '"\(.desktop // .bg) \(.accent)"' "$COLORS")
+    show "$(color "$bg" "$accent")" generated
 }
 
 mkdir -p "$STATE_DIR"
@@ -90,10 +101,10 @@ case "${1:-}" in
             show "$SOLID" solid
         fi
         ;;
-    path)   cache_path "$2" "$3" ;;
-    ensure) ensure "$2" "$3" ;;
+    design-path) design_path ;;
+    color)       color "$2" "$3" ;;
     *)
-        echo "usage: wallpaper.sh new | toggle | path BG ACCENT | ensure BG ACCENT" >&2
+        echo "usage: wallpaper.sh new | toggle | design-path | color BG ACCENT" >&2
         exit 2
         ;;
 esac
