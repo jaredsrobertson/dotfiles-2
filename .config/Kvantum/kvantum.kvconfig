@@ -1,0 +1,7 @@
+[General]
+theme=KvDark
+
+[Applications]
+Default=dolphin
+KvAdaptaDark=dolphin
+KvDark=dolphin

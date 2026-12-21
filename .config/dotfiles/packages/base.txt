@@ -71,6 +71,7 @@ ddcutil
 i2c-tools
 inotify-tools
 solaar
+cachy-update            # update check: timer, bar icon, `cachy-update`
 efibootmgr
 
 # --- Look ---
@@ -80,6 +81,7 @@ bibata-cursor-theme     # AUR; cursor named in the theme files
 adw-gtk-theme           # provides the adw-gtk3 / adw-gtk3-dark themes
 qt6ct
 kvantum
+breeze                  # BreezeDark colors for Qt apps (qt6ct.conf, kdeglobals)
 
 # --- Apps ---
 dolphin

@@ -8,6 +8,10 @@
 .config/hypr/theme/
 .config/kitty/current-theme.conf
 
+# Editor state
+.config/micro/backups/
+.config/micro/buffers/
+
 # Per-machine overrides
 .config/hypr/hosts/local.lua
 .config/git/local
