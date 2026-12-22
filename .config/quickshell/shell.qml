@@ -141,6 +141,7 @@ ShellRoot {
     Shortcut { name: "themes";           onPressed: ipc.toggleThemes() }
     Shortcut { name: "music";            onPressed: ipc.toggleMusic() }
     Shortcut { name: "barPosition";      onPressed: ipc.toggleBarPosition() }
+    Shortcut { name: "wallpaperCycle";   onPressed: ipc.cycleWallpaper() }
     Shortcut { name: "wallpaperPause";   onPressed: ipc.pauseWallpaper(!Appearance.wallpaperPaused) }
     Shortcut { name: "mediaToggle";      onPressed: Music.toggle() }
     Shortcut { name: "mediaNext";        onPressed: Music.next() }
@@ -179,11 +180,17 @@ ShellRoot {
         }
         // Hold the animated wallpaper: SUPER+CTRL+W, or a script around heavy work.
         function pauseWallpaper(on: bool): void {
-            if (on === Appearance.wallpaperPaused) return;
-            Appearance.wallpaperPaused = on;
-            if (Appearance.wallpaper !== "animated") return;
+            Appearance.pauseWallpaper(on);
+            notifyWallpaper();
+        }
+        function cycleWallpaper(): void {
+            Appearance.cycleWallpaper();
+            notifyWallpaper();
+        }
+        // The hotkeys' feedback: still, paused and just started look the same
+        function notifyWallpaper(): void {
             Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=low", "-t", "1500",
-                "󰸉 Wallpaper: " + (Appearance.wallpaperHold || "Animated")]);
+                "󰸉 Wallpaper: " + Appearance.wallpaperLabel]);
         }
         function cycleTheme(): void { switchTheme("next") }
         function switchTheme(themeId: string): void { Quickshell.execDetached([Config.binDir + "/theme-switch", themeId]) }

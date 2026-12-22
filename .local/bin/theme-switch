@@ -349,7 +349,8 @@ finish_wallpaper() {
     if [[ -n "$GEN_PATH" ]]; then
         ln -sf "$GEN_PATH" "$WALLPAPER_LINK"
         # The retired "image" mode becomes "generated"
-        [[ "$WP_MODE" == animated ]] || echo "generated" > "$WALLPAPER_MODE_FILE"
+        # Otherwise not written: the mode may have been changed meanwhile.
+        [[ "$WP_MODE" == generated || "$WP_MODE" == animated ]] || echo "generated" > "$WALLPAPER_MODE_FILE"
         log "Cross-faded generated wallpaper"
         return
     fi

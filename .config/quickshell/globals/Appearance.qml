@@ -11,8 +11,10 @@ import Quickshell.Services.UPower
 //   Appearance.wallpaper            solid | generated (still) | animated
 //   Appearance.cycleTransparency()  solid -> blur -> glass -> solid
 //   Appearance.cycleWallpaper()     solid -> generated -> animated -> solid
-//   Appearance.wallpaperPaused      hold the animation (session only)
+//   Appearance.pauseWallpaper(on)   hold the animation; animated mode only,
+//                                   forgotten when the mode changes
 //   Appearance.wallpaperHold        why it is not moving, "" = moving
+//   Appearance.wallpaperLabel       mode, or the hold reason, for the user
 //   Appearance.design               current design, for the animation
 Singleton {
     id: root
@@ -27,6 +29,12 @@ Singleton {
         : UPower.onBattery ? "Paused: on battery"
         : Power.mode === "low" ? "Paused: Low Power"
         : ""
+    readonly property string wallpaperLabel: wallpaper === "animated" ? (wallpaperHold || "Animated")
+        : wallpaper === "generated" ? "Still" : "Solid color"
+
+    // Choosing animated always starts it moving, whichever way it was chosen
+    // (chip, hotkey, wallpaper.sh): a pause never outlives the mode.
+    onWallpaperChanged: wallpaperPaused = false
 
     readonly property var _next: ({ solid: "blur", blur: "glass", glass: "solid" })
     readonly property var _nextWallpaper: ({ solid: "generated", generated: "animated", animated: "solid" })
@@ -38,8 +46,19 @@ Singleton {
     }
 
     function cycleWallpaper() {
-        wallpaper = _nextWallpaper[wallpaper] || "generated";
-        wallpaperProc.command = [Config.scriptsDir + "/wallpaper.sh", wallpaper];
+        wallpaper = _nextWallpaper[wallpaper] || "generated";      // shown at once
+        _applyWallpaper();
+    }
+
+    function pauseWallpaper(on) {
+        if (wallpaper === "animated") wallpaperPaused = on;
+    }
+
+    // One script run at a time. Steps made meanwhile are picked up when it
+    // ends: only the last mode chosen is applied.
+    function _applyWallpaper() {
+        if (wallpaperProc.running) return;
+        wallpaperProc.mode = wallpaper;
         wallpaperProc.running = true;
     }
 
@@ -64,9 +83,25 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { let v = text().trim(); if (v) { designFile.reload(); root.wallpaper = v; } }
+        onLoaded: {
+            if (wallpaperProc.running) return;      // may still hold the mode before the click
+            let v = text().trim();
+            if (!v) return;
+            // Design first, or a new one would start with the old one on screen
+            designFile.reload();
+            designFile.waitForJob();
+            root.wallpaper = v;
+        }
     }
-    Process { id: wallpaperProc; onExited: wallpaperFile.reload() }
+    Process {
+        id: wallpaperProc
+        property string mode
+        command: [Config.scriptsDir + "/wallpaper.sh", mode]
+        onExited: {
+            if (mode !== root.wallpaper) root._applyWallpaper();
+            else wallpaperFile.reload();
+        }
+    }
 
     // Rewritten by wallpaper.sh only when the design changes.
     FileView {

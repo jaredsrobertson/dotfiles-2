@@ -11,8 +11,10 @@ PanelWindow {
     id: root
 
     readonly property var monitor: Hyprland.monitors.values.find(m => screen && m.name === screen.name) || null
+    // From the windows themselves: HyprlandWorkspace.hasFullscreen can stay true
+    // after a quick fullscreen on/off, which would hold the animation for good.
     readonly property bool covered: monitor !== null && monitor.activeWorkspace !== null
-                                    && monitor.activeWorkspace.hasFullscreen
+        && monitor.activeWorkspace.toplevels.values.some(t => t.wayland !== null && t.wayland.fullscreen)
 
     visible: scene.shown
     color: Theme.desktop

@@ -3,8 +3,7 @@
 #
 #   wallpaper.sh new            new design (SUPER+W); from solid: animated
 #   wallpaper.sh solid | generated | animated
-#                               set the mode (menu chip)
-#   wallpaper.sh next           solid -> generated -> animated (SUPER+SHIFT+W)
+#                               set the mode (menu chip, SUPER+SHIFT+W)
 #   wallpaper.sh design-path    design file for the current seed + screen
 #   wallpaper.sh color BG ACCENT
 #                               color the design (rendered on a miss), print
@@ -94,7 +93,9 @@ mode() { cat "$MODE_FILE" 2>/dev/null || echo solid; }
 show() {  # PATH MODE
     awww img "$1" "${AWWW_FADE[@]}"
     ln -sf "$1" "$LINK"
-    echo "$2" > "$MODE_FILE"
+    # Renamed into place: QuickShell must never read it half written
+    echo "$2" > "$MODE_FILE.tmp"
+    mv "$MODE_FILE.tmp" "$MODE_FILE"
 }
 
 show_generated() {  # MODE
@@ -110,27 +111,22 @@ set_mode() {  # MODE
     esac
 }
 
+# Quick key presses: one change after the other
+lock() { exec 9> "${XDG_RUNTIME_DIR:-/tmp}/wallpaper.lock"; flock 9; }
+
 mkdir -p "$STATE_DIR"
 
 case "${1:-}" in
     new)
+        lock
         echo "$SRANDOM" > "$SEED_FILE"
         if [[ "$(mode)" == generated ]]; then set_mode generated; else set_mode animated; fi
         ;;
-    solid|generated|animated) set_mode "$1" ;;
-    next)
-        case "$(mode)" in
-            solid)     set_mode generated; label="Still" ;;
-            generated) set_mode animated;  label="Animated" ;;
-            *)         set_mode solid;     label="Solid color" ;;
-        esac
-        # Still and animated look the same at first
-        notify-send --app-name="Wallpaper" --urgency=low -t 1500 "󰸉 Wallpaper: $label"
-        ;;
+    solid|generated|animated) lock; set_mode "$1" ;;
     design-path) design_path ;;
     color)       color "$2" "$3" ;;
     *)
-        echo "usage: wallpaper.sh new | next | solid | generated | animated | design-path | color BG ACCENT" >&2
+        echo "usage: wallpaper.sh new | solid | generated | animated | design-path | color BG ACCENT" >&2
         exit 2
         ;;
 esac
