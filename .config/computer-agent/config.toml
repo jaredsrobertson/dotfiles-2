@@ -22,7 +22,7 @@ Examples: "where is the lock timeout set" -> search `timeout`; "find my lease" -
 # Read only. The directories these dotfiles own (not all of ~/.config: other
 # programs keep tokens and session data there) and the user's document folders.
 roots = [
-    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes", "~/.config/wallpapers",
+    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes", "~/.config/fastfetch", "~/.config/micro", "~/.config/Kvantum",
     "~/.config/kitty", "~/.config/fish", "~/.config/tmux", "~/.config/yazi", "~/.config/atuin",
     "~/.config/git", "~/.config/pipewire", "~/.config/qt6ct", "~/.config/edgepad",
     "~/.config/systemd/user", "~/.config/dotfiles", "~/.config/computer-agent",
