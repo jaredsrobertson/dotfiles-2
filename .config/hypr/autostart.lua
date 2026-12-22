@@ -33,6 +33,14 @@ if require("hw").isLaptop() then
     units[#units + 1] = "edgepad"       -- touchpad edge controls
 end
 
+-- computer-agent's voice loop, on a machine that opted in (its install.sh
+-- --enable-voice writes this file; --disable-voice removes it).
+local voice = io.open(STATE .. "/computer-agent/voice-autostart")
+if voice then
+    voice:close()
+    units[#units + 1] = "agent-voice"
+end
+
 hl.on("hyprland.start", function()
     -- Login lock (autologin setups): first, before anything else is on screen.
     -- Does nothing unless `dots autologin on` was run on this machine.

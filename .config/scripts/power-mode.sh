@@ -117,8 +117,8 @@ set_mode() {
 
 # Gaming: unload the local AI models so the game gets the whole GPU.
 # llama-swap (computer-agent's model server, 127.0.0.1:9292) drops every
-# loaded model on GET /unload; nothing listening -> nothing to do. The agent
-# itself sees $GAMING_FILE, unloads Whisper and pauses voice until it's gone.
+# loaded model on GET /unload; nothing listening -> nothing to do. The voice
+# agent sees $GAMING_FILE and ignores the wake word until it's gone.
 free_gpu() {
     curl -fsS -m 3 -o /dev/null http://127.0.0.1:9292/unload 2>/dev/null || true
 }

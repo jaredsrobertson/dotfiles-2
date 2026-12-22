@@ -2,7 +2,7 @@
 # computer-agent: this desktop's settings (layer 2 of 3).
 #   defaults   computer-agent's own defaults.toml (every key, with comments)
 #   this file  same on every machine that uses these dotfiles
-#   local.toml next to this file, untracked: model names, peer host, MCP servers
+#   local.toml next to this file, untracked: model name, MCP servers, voice devices
 # Public repo: no secrets, no hostnames.
 # =============================================================================
 
@@ -25,7 +25,7 @@ run_command `systemctl --user is-active X`; "what changed in my dotfiles" -> run
 # The directories these dotfiles own, not all of ~/.config: other programs
 # keep tokens and session data there.
 roots = [
-    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes",
+    "~/.config/hypr", "~/.config/quickshell", "~/.config/scripts", "~/.config/themes", "~/.config/wallpapers",
     "~/.config/kitty", "~/.config/fish", "~/.config/tmux", "~/.config/yazi", "~/.config/atuin",
     "~/.config/git", "~/.config/pipewire", "~/.config/qt6ct", "~/.config/edgepad",
     "~/.config/systemd/user", "~/.config/dotfiles", "~/.config/computer-agent",
@@ -37,12 +37,17 @@ read_roots = ["~/Documents", "~/Downloads", "~/Pictures", "~/Desktop", "/tmp"]
 # Added to computer-agent's own deny list.
 deny = ["~/.config/git/local", "~/.config/computer-agent/local.toml"]
 # Readable, not writable: what runs as root, starts with the session, or is
-# trusted by the command list below.
-deny_write = ["~/.config/dotfiles/system/*", "~/.config/systemd/user/*", "~/.local/bin/dots"]
+# run without a confirm (git reads its config on every `dotfiles` call; the
+# theme tool runs theme-switch through QuickShell).
+deny_write = [
+    "~/.config/dotfiles/system/*", "~/.config/systemd/user/*", "~/.config/git/config",
+    "~/.local/bin/dots", "~/.local/bin/theme-switch",
+]
 
 [commands]
-# Entry = fixed words + what may follow (NAME, NUMBER, PATH, TEXT; `?` optional,
-# `...` any number, [..] optional flag). Anything not provided for is refused.
+# Entry = fixed words + what may follow (NAME, NUMBER, PATH, WPATH = a path the
+# agent may write, TEXT; `?` optional, `...` any number, [..] optional flag).
+# Anything not provided for is refused.
 safe = [
     "uptime", "free -h", "df -h", "nvidia-smi", "sensors", "fastfetch --pipe",
     "hyprctl configerrors", "hyprctl monitors", "hyprctl version",
@@ -60,7 +65,7 @@ confirm = [
     "systemctl --user restart NAME", "systemctl --user start NAME", "systemctl --user stop NAME",
     "dotfiles add PATH PATH...", "dotfiles commit -m TEXT",
     "dotfiles push origin main", "dotfiles pull --ff-only origin main",
-    "dotfiles restore PATH PATH...", "dotfiles stash",
+    "dotfiles restore WPATH WPATH...",
     "theme-switch NAME",
     "hyprctl reload",
     "notify-send TEXT TEXT?",
