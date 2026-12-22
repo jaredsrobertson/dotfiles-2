@@ -1,7 +1,7 @@
 import QtQuick
 import "motion.js" as Motion
 
-// Draws a wallpaper design at one moment. t = 0 is the still wallpaper; the
+// Draws a wallpaper design at one moment. t = 0 is the design as generated; the
 // blobs' positions come from motion.js, the picture from blobs.frag.
 ShaderEffect {
     id: root
@@ -27,11 +27,13 @@ ShaderEffect {
         const p = a ? a.angle : 0, q = b ? b.angle : 0;
         return Qt.vector4d(Math.cos(p), Math.sin(p), Math.cos(q), Math.sin(q));
     }
+    // Phases stay small: float precision in the shader runs out after days
+    function _turn(a) { return a % (2 * Math.PI); }
     function _vec(a, i) { return Qt.vector4d(a[i], a[i + 1], a[i + 2], a[i + 3]); }
 
     property vector2d size: Qt.vector2d(width * pixelRatio, height * pixelRatio)
     property real halfWidth: 1.1 * size.y / 1080
-    property vector4d warp: Qt.vector4d(_d.warp * 0.5 * k, 3 / (_d.warpScale * k), t * 0.05, 1.7 - t * 0.037)
+    property vector4d warp: Qt.vector4d(_d.warp * 0.5 * k, 3 / (_d.warpScale * k), _turn(t * 0.05), _turn(1.7 - t * 0.037))
     property vector4d blob0: _blob(_now[0])
     property vector4d blob1: _blob(_now[1])
     property vector4d blob2: _blob(_now[2])

@@ -8,7 +8,7 @@ import Quickshell.Services.UPower
 // (keybinds use them too); this follows the files and runs the scripts.
 //
 //   Appearance.transparency         solid | blur | glass
-//   Appearance.wallpaper            solid | generated (still) | animated
+//   Appearance.wallpaper            solid | generated (still frame) | animated
 //   Appearance.cycleTransparency()  solid -> blur -> glass -> solid
 //   Appearance.cycleWallpaper()     solid -> generated -> animated -> solid
 //   Appearance.pauseWallpaper(on)   hold the animation; animated mode only,
@@ -20,7 +20,7 @@ Singleton {
     id: root
 
     property string transparency: "solid"
-    property string wallpaper: "solid"
+    property string wallpaper: ""        // "" until the state file is read
 
     property var design: null
     property bool wallpaperPaused: false
@@ -37,7 +37,7 @@ Singleton {
     onWallpaperChanged: wallpaperPaused = false
 
     readonly property var _next: ({ solid: "blur", blur: "glass", glass: "solid" })
-    readonly property var _nextWallpaper: ({ solid: "generated", generated: "animated", animated: "solid" })
+    readonly property var _nextWallpaper: ({ "": "generated", solid: "generated", generated: "animated", animated: "solid" })
 
     function cycleTransparency() {
         transparency = _next[transparency] || "blur";      // shown at once
@@ -46,7 +46,7 @@ Singleton {
     }
 
     function cycleWallpaper() {
-        wallpaper = _nextWallpaper[wallpaper] || "generated";      // shown at once
+        wallpaper = _nextWallpaper[wallpaper];      // shown at once
         _applyWallpaper();
     }
 

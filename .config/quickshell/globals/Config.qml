@@ -120,7 +120,8 @@ QtObject {
 
     // Animated wallpaper
     readonly property int wallpaperFps: 30
-    readonly property int wallpaperFade: 400   // moving -> still; outlasts wallpaper.sh + awww's fade
+    readonly property int wallpaperFade: 400   // outlasts wallpaper.sh + awww's fade
+    readonly property int wallpaperRamp: 1000  // clock easing in / out on resume, pause
     readonly property int wallpaperRecolor: 150 // = AWWW_FADE (theme-switch)
 
     // OSD

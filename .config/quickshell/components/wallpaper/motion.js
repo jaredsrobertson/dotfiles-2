@@ -35,7 +35,7 @@ function lobes(design) {
 // [{x, y, r, stretch, angle}] in design pixels.
 function at(design, parts, t) {
     const w = design.w, h = design.h;
-    const s = Math.min(1, t / EASE), ease = s * s * (3 - 2 * s);
+    const s = Math.min(1, t / EASE), ease = s * (2 - s);    // moves off at once, settles gently
     const seed = design.warpScale;                          // differs per design
     const cx = w * (0.5 + 0.09 * wave(t, 310, seed));       // the group wanders too
     return parts.map((b, i) => {

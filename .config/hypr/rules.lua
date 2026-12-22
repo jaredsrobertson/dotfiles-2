@@ -158,7 +158,7 @@ hl.window_rule({
 -- =============================================================================
 -- Layer rules — QuickShell surfaces animate themselves (components/controls/
 -- ShellPanel.qml); Hyprland's layer animation would play on top of it.
--- Namespaces: qs-bar, qs-menu, qs-overlay, qs-osd, qs-notif.
+-- Namespaces: qs-bar, qs-menu, qs-overlay, qs-osd, qs-notif, qs-wallpaper.
 -- =============================================================================
 
 hl.layer_rule({

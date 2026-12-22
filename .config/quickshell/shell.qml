@@ -74,7 +74,7 @@ ShellRoot {
     // Components
     // =========================================================================
 
-    // Animated wallpaper, one per monitor (mapped only in animated mode)
+    // Blob wallpaper, one per monitor (not mapped while solid)
     Variants {
         model: Quickshell.screens
         Wallpaper {

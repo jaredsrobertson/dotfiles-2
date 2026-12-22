@@ -14,8 +14,9 @@
 # ~10 ms, so theme-switch recolors the current design in its prepare step and
 # cross-fades it in with the rest of the switch.
 #
-# Animated: awww shows the still design, and QuickShell's layer above it
-# (components/wallpaper) moves it. That layer follows MODE_FILE and DESIGN.
+# generated = still, animated = moving. Both are drawn by QuickShell's layer
+# above awww (components/wallpaper), which follows MODE_FILE and DESIGN; awww
+# holds the design's first frame under it, for login and QuickShell restarts.
 set -euo pipefail
 
 STATE_DIR="$HOME/.local/state/quickshell"
@@ -90,12 +91,17 @@ color() {  # BG ACCENT
 
 mode() { cat "$MODE_FILE" 2>/dev/null || echo solid; }
 
-show() {  # PATH MODE
-    awww img "$1" "${AWWW_FADE[@]}"
-    ln -sf "$1" "$LINK"
-    # Renamed into place: QuickShell must never read it half written
-    echo "$2" > "$MODE_FILE.tmp"
+# Renamed into place: QuickShell must never read it half written
+save_mode() {
+    echo "$1" > "$MODE_FILE.tmp"
     mv "$MODE_FILE.tmp" "$MODE_FILE"
+}
+
+# Mode first: QuickShell's layer covers awww before the picture under it changes
+show() {  # PATH MODE
+    save_mode "$2"
+    ln -sf "$1" "$LINK"
+    awww img "$1" "${AWWW_FADE[@]}"
 }
 
 show_generated() {  # MODE
@@ -107,7 +113,14 @@ show_generated() {  # MODE
 set_mode() {  # MODE
     case "$1" in
         solid) [[ -f "$SOLID" ]] && show "$SOLID" solid ;;
-        *)     show_generated "$1" ;;
+        *)
+            # Still <-> animated: the picture is already up
+            if [[ "$(mode)" != solid && -f "$DESIGN" && "$(readlink "$LINK")" == *-generated-?.png ]]; then
+                save_mode "$1"
+            else
+                show_generated "$1"
+            fi
+            ;;
     esac
 }
 
@@ -120,7 +133,7 @@ case "${1:-}" in
     new)
         lock
         echo "$SRANDOM" > "$SEED_FILE"
-        if [[ "$(mode)" == generated ]]; then set_mode generated; else set_mode animated; fi
+        if [[ "$(mode)" == generated ]]; then show_generated generated; else show_generated animated; fi
         ;;
     solid|generated|animated) lock; set_mode "$1" ;;
     design-path) design_path ;;

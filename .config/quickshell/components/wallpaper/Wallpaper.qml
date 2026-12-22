@@ -4,9 +4,10 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import "../../globals"
 
-// Animated wallpaper: a layer between awww's still wallpaper and the windows.
-// Mapped only in animated mode. awww keeps the still picture, so there is
-// always a wallpaper: at login, and while QuickShell restarts.
+// Blob wallpaper, still or moving: a layer between awww and the windows, not
+// mapped while the wallpaper is solid. A still frame costs nothing: no redraws.
+// awww keeps the design's first frame underneath, so there is always a
+// wallpaper: at login, and while QuickShell restarts.
 PanelWindow {
     id: root
 
@@ -30,7 +31,8 @@ PanelWindow {
         anchors.fill: parent
         design: Appearance.design
         mode: Appearance.wallpaper
-        running: Appearance.wallpaperHold === "" && !root.covered
+        running: Appearance.wallpaper === "animated" && Appearance.wallpaperHold === ""
+                 && !root.covered
         pixelRatio: root.devicePixelRatio
     }
 }
