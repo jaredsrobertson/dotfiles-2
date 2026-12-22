@@ -413,7 +413,7 @@ cmd_setup() {
     say "gh auth login                 git credentials for GitHub"
     say "\$HOME/.config/git/local      private git settings (untracked)"
     say "dots autologin on             optional: hyprlock as the login screen"
-    say "dots agent [--enable-voice]   optional: local AI agent (also --enable-webui, --no-voice, --no-webui)"
+    say "dots agent [--enable-voice]   optional: local AI agent (also --no-voice)"
     say "music panel                   spotify-connect.py login, then: spotify-connect.py reader"
 }
 
