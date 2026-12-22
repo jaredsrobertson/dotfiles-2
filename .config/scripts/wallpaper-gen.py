@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """wallpaper-gen.py — render a generated wallpaper design.
 
-    wallpaper-gen.py SEED WIDTH HEIGHT OUT
+    wallpaper-gen.py SEED WIDTH HEIGHT OUT PARAMS
 
 1-3 soft metaball blobs with contour rings outside them. Every pixel is a
 blend bg -> accent, so the design is saved as an 8-bit indexed PNG:
@@ -12,8 +12,14 @@ comes from SEED. Called by wallpaper.sh, which owns seed, cache and size.
 The field is computed at half resolution in "distance" form d = 1/sqrt(f)
 (about 1 on a blob's edge, growing outward), upscaled, then shaded at full
 resolution: edge and rings are anti-aliased by |d - level| / |grad d|.
+
+PARAMS gets the design's numbers as JSON. The animated wallpaper (QuickShell,
+components/wallpaper/blobs.frag) draws from them with the same formulas, so
+its first frame is this picture: change both together.
 """
 
+import json
+import math
 import random
 import sys
 
@@ -22,7 +28,6 @@ from PIL import Image
 
 FILL = 0.85          # blob fill strength (accent mixed over bg)
 MAX_RINGS = 10
-WARP_CELLS = 64      # value-noise lattice size
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
@@ -85,26 +90,15 @@ def design(r: random.Random, w: int, h: int) -> dict:
             "warp_scale": h * (160 + r.random() * 120) / 360}
 
 
-def value_noise(r: random.Random, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    lattice = np.array([r.random() for _ in range(WARP_CELLS * WARP_CELLS)],
-                       np.float32).reshape(WARP_CELLS, WARP_CELLS)
-    xi, yi = np.floor(x).astype(np.int32), np.floor(y).astype(np.int32)
-    fx, fy = x - xi, y - yi
-    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    x0, x1 = xi % WARP_CELLS, (xi + 1) % WARP_CELLS
-    y0, y1 = yi % WARP_CELLS, (yi + 1) % WARP_CELLS
-    a, b = lattice[y0, x0], lattice[y0, x1]
-    c, d = lattice[y1, x0], lattice[y1, x1]
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
-
-
-def distance_field(r: random.Random, p: dict, w: int, h: int) -> np.ndarray:
+def distance_field(p: dict, w: int, h: int) -> np.ndarray:
     """d = 1/sqrt(sum of blob fields) at half resolution, upscaled to w x h."""
     hw, hh = (w + 1) // 2, (h + 1) // 2
-    y, x = np.mgrid[0:hh, 0:hw].astype(np.float32) * 2
-    s = p["warp_scale"]
-    wx = x + p["warp"] * (value_noise(r, x / s, y / s) - 0.5) * 2
-    wy = y + p["warp"] * (value_noise(r, x / s, y / s) - 0.5) * 2
+    y, x = np.mgrid[0:hh, 0:hw].astype(np.float32) * 2 + 1       # pixel centers
+    # Slight bend, so blobs are not perfect ellipses
+    amount, k = p["warp"] * 0.5, 3 / p["warp_scale"]
+    sx, sy = y * k, x * k
+    wx = x + amount * (np.sin(sx) + 0.5 * np.sin(sy * 1.7 + 1.7))
+    wy = y + amount * (np.sin(sy + 1.7) + 0.5 * np.sin(sx * 1.7))
     f = np.zeros_like(x)
     for cx, cy, rad, c, sn, st in p["blobs"]:
         dx, dy = wx - cx, wy - cy
@@ -114,10 +108,17 @@ def distance_field(r: random.Random, p: dict, w: int, h: int) -> np.ndarray:
     return np.asarray(Image.fromarray(d, "F").resize((w, h), Image.BILINEAR))
 
 
-def render(seed: int, w: int, h: int, out: str) -> None:
-    r = random.Random(seed)
-    p = design(r, w, h)
-    d = distance_field(r, p, w, h)
+def params(p: dict, w: int, h: int) -> dict:
+    return {"w": w, "h": h,
+            "blobs": [{"x": float(x), "y": float(y), "r": float(r),
+                       "angle": math.atan2(s, c), "stretch": float(st)}
+                      for x, y, r, c, s, st in p["blobs"]],
+            "levels": p["levels"].tolist(), "alphas": p["alphas"].tolist(),
+            "warp": p["warp"], "warpScale": p["warp_scale"]}
+
+
+def render(p: dict, w: int, h: int, out: str) -> None:
+    d = distance_field(p, w, h)
 
     gy, gx = np.gradient(d)
     grad = np.hypot(gx, gy) + 1e-6
@@ -141,10 +142,14 @@ def render(seed: int, w: int, h: int, out: str) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 5:
-        sys.exit("usage: wallpaper-gen.py SEED WIDTH HEIGHT OUT")
-    seed, w, h, out = sys.argv[1:]
-    render(int(seed), int(w), int(h), out)
+    if len(sys.argv) != 6:
+        sys.exit("usage: wallpaper-gen.py SEED WIDTH HEIGHT OUT PARAMS")
+    seed, w, h = map(int, sys.argv[1:4])
+    out, params_out = sys.argv[4:]
+    p = design(random.Random(seed), w, h)
+    render(p, w, h, out)
+    with open(params_out, "w") as f:
+        json.dump(params(p, w, h), f)
 
 
 if __name__ == "__main__":

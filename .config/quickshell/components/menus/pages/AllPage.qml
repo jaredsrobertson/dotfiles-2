@@ -77,8 +77,8 @@ Column {
             active: Appearance.wallpaper !== "solid"
             icon: active ? "󰸉" : "󰏘"
             label: "Wallpaper"
-            sublabel: active ? "Generated" : "Solid color"
-            onClicked: Appearance.toggleWallpaper()
+            sublabel: ({ generated: "Still", animated: Appearance.wallpaperHold || "Animated" })[Appearance.wallpaper] || "Solid color"
+            onClicked: Appearance.cycleWallpaper()
         }
     }
 

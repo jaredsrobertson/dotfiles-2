@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # wallpaper.sh — generated wallpaper (seeded blob design in theme colors)
 #
-#   wallpaper.sh new            new design (SUPER+W); switches to generated
-#   wallpaper.sh toggle         solid <-> generated (SUPER+SHIFT+W, menu chip)
+#   wallpaper.sh new            new design (SUPER+W); from solid: animated
+#   wallpaper.sh solid | generated | animated
+#                               set the mode (menu chip)
+#   wallpaper.sh next           solid -> generated -> animated (SUPER+SHIFT+W)
 #   wallpaper.sh design-path    design file for the current seed + screen
 #   wallpaper.sh color BG ACCENT
 #                               color the design (rendered on a miss), print
@@ -12,13 +14,17 @@
 # is cached. Coloring it (wallpaper-color.py) only swaps the PNG palette,
 # ~10 ms, so theme-switch recolors the current design in its prepare step and
 # cross-fades it in with the rest of the switch.
+#
+# Animated: awww shows the still design, and QuickShell's layer above it
+# (components/wallpaper) moves it. That layer follows MODE_FILE and DESIGN.
 set -euo pipefail
 
 STATE_DIR="$HOME/.local/state/quickshell"
-MODE_FILE="$STATE_DIR/wallpaper-mode"          # solid | generated
+MODE_FILE="$STATE_DIR/wallpaper-mode"          # solid | generated | animated
 SEED_FILE="$STATE_DIR/wallpaper-seed"
 CACHE="$STATE_DIR/wallpaper-designs"
 CACHE_KEEP=12
+DESIGN="$STATE_DIR/wallpaper-design.json"      # current design's numbers (QuickShell)
 SOLID="$STATE_DIR/theme-wallpaper-solid.png"   # written by theme-switch
 LINK="$STATE_DIR/theme-wallpaper.png"          # hyprlock + awww restore
 COLORS="$STATE_DIR/resolved-colors.json"
@@ -47,17 +53,20 @@ design_path() {
 }
 
 ensure_design() {
-    local out size tmp
+    local out size tmp old
     out=$(design_path)
-    if [[ ! -f "$out" ]]; then
+    if [[ ! -f "$out" || ! -f "${out%.png}.json" ]]; then
         mkdir -p "$CACHE"
         size=${out##*-}; size=${size%.png}
         tmp="$out.$$.tmp"
-        python3 "$SCRIPTS/wallpaper-gen.py" "$(seed)" "${size%x*}" "${size#*x}" "$tmp"
+        python3 "$SCRIPTS/wallpaper-gen.py" "$(seed)" "${size%x*}" "${size#*x}" "$tmp" "$tmp.json"
+        mv "$tmp.json" "${out%.png}.json"
         mv "$tmp" "$out"
         # Drop the oldest designs (names hold no spaces)
         # shellcheck disable=SC2012
-        ls -1t "$CACHE"/*.png | tail -n +$((CACHE_KEEP + 1)) | xargs -r rm -f
+        ls -1t "$CACHE"/*.png | tail -n +$((CACHE_KEEP + 1)) | while read -r old; do
+            rm -f "$old" "${old%.png}.json"
+        done
     fi
     echo "$out"
 }
@@ -72,8 +81,15 @@ color() {  # BG ACCENT
     tmp="$out.$$.tmp"
     python3 "$SCRIPTS/wallpaper-color.py" "$design" "$1" "$2" "$tmp"
     mv "$tmp" "$out"
+    # Only when it changed: QuickShell starts the animation over on a new one
+    if ! cmp -s "${design%.png}.json" "$DESIGN"; then
+        cp "${design%.png}.json" "$DESIGN.tmp"
+        mv "$DESIGN.tmp" "$DESIGN"
+    fi
     echo "$out"
 }
+
+mode() { cat "$MODE_FILE" 2>/dev/null || echo solid; }
 
 show() {  # PATH MODE
     awww img "$1" "${AWWW_FADE[@]}"
@@ -81,10 +97,17 @@ show() {  # PATH MODE
     echo "$2" > "$MODE_FILE"
 }
 
-show_generated() {
+show_generated() {  # MODE
     local bg accent
     read -r bg accent < <(jq -r '"\(.desktop // .bg) \(.accent)"' "$COLORS")
-    show "$(color "$bg" "$accent")" generated
+    show "$(color "$bg" "$accent")" "$1"
+}
+
+set_mode() {  # MODE
+    case "$1" in
+        solid) [[ -f "$SOLID" ]] && show "$SOLID" solid ;;
+        *)     show_generated "$1" ;;
+    esac
 }
 
 mkdir -p "$STATE_DIR"
@@ -92,19 +115,22 @@ mkdir -p "$STATE_DIR"
 case "${1:-}" in
     new)
         echo "$SRANDOM" > "$SEED_FILE"
-        show_generated
+        if [[ "$(mode)" == generated ]]; then set_mode generated; else set_mode animated; fi
         ;;
-    toggle)
-        if [[ "$(cat "$MODE_FILE" 2>/dev/null || echo solid)" == "solid" ]]; then
-            show_generated
-        elif [[ -f "$SOLID" ]]; then
-            show "$SOLID" solid
-        fi
+    solid|generated|animated) set_mode "$1" ;;
+    next)
+        case "$(mode)" in
+            solid)     set_mode generated; label="Still" ;;
+            generated) set_mode animated;  label="Animated" ;;
+            *)         set_mode solid;     label="Solid color" ;;
+        esac
+        # Still and animated look the same at first
+        notify-send --app-name="Wallpaper" --urgency=low -t 1500 "󰸉 Wallpaper: $label"
         ;;
     design-path) design_path ;;
     color)       color "$2" "$3" ;;
     *)
-        echo "usage: wallpaper.sh new | toggle | design-path | color BG ACCENT" >&2
+        echo "usage: wallpaper.sh new | next | solid | generated | animated | design-path | color BG ACCENT" >&2
         exit 2
         ;;
 esac

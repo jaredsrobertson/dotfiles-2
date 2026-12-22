@@ -52,7 +52,7 @@ DNS is one system-wide choice, AdGuard by default: `dots dns <provider>` and the
 | `.config/dotfiles/` | setup material: `bootstrap.sh`, package lists, system package, ignore file |
 | `.local/bin/dots` | setup command |
 | `.config/hypr/` | Hyprland Lua config; `hosts/` per machine, `hosts/local.lua` untracked override |
-| `.config/quickshell/` | bar, control center, launcher, clipboard, keybinds, themes, music panel |
+| `.config/quickshell/` | bar, control center, launcher, clipboard, keybinds, themes, music panel, animated wallpaper |
 | `.config/scripts/` | runtime glue called by keybinds, hypridle and QuickShell |
 | `.local/bin/theme-switch` | theme engine: one JSON per theme → every app |
 

@@ -12,6 +12,7 @@ import "components/clipboard"
 import "components/themes"
 import "components/music"
 import "components/notifications"
+import "components/wallpaper"
 
 ShellRoot {
     property bool barVisible: true
@@ -73,6 +74,15 @@ ShellRoot {
     // Components
     // =========================================================================
 
+    // Animated wallpaper, one per monitor (mapped only in animated mode)
+    Variants {
+        model: Quickshell.screens
+        Wallpaper {
+            required property var modelData
+            screen: modelData
+        }
+    }
+
     // One bar per monitor (desktop, external display on the laptop)
     Variants {
         model: Quickshell.screens
@@ -131,6 +141,7 @@ ShellRoot {
     Shortcut { name: "themes";           onPressed: ipc.toggleThemes() }
     Shortcut { name: "music";            onPressed: ipc.toggleMusic() }
     Shortcut { name: "barPosition";      onPressed: ipc.toggleBarPosition() }
+    Shortcut { name: "wallpaperPause";   onPressed: ipc.pauseWallpaper(!Appearance.wallpaperPaused) }
     Shortcut { name: "mediaToggle";      onPressed: Music.toggle() }
     Shortcut { name: "mediaNext";        onPressed: Music.next() }
     Shortcut { name: "mediaPrev";        onPressed: Music.prev() }
@@ -165,6 +176,14 @@ ShellRoot {
             Config.toggleBarPosition();
             barPositionFile.setText(Config.barPosition + "\n");
             barRepositionTimer.start();
+        }
+        // Hold the animated wallpaper: SUPER+CTRL+W, or a script around heavy work.
+        function pauseWallpaper(on: bool): void {
+            if (on === Appearance.wallpaperPaused) return;
+            Appearance.wallpaperPaused = on;
+            if (Appearance.wallpaper !== "animated") return;
+            Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=low", "-t", "1500",
+                "󰸉 Wallpaper: " + (Appearance.wallpaperHold || "Animated")]);
         }
         function cycleTheme(): void { switchTheme("next") }
         function switchTheme(themeId: string): void { Quickshell.execDetached([Config.binDir + "/theme-switch", themeId]) }

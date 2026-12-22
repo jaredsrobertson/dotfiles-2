@@ -18,6 +18,7 @@ Singleton {
 
     // Core palette
     property color bg:          "#1a1b26"
+    property color desktop:     "#1f2030"     // wallpaper background
     property color fg:          "#a9b1d6"
     property color cursor:      "#c0caf5"
     property color selectionBg: "#283457"
@@ -58,7 +59,7 @@ Singleton {
 
     // JSON key -> property
     readonly property var _keys: ({
-        "themeName": "themeName", "themeId": "themeId", "bg": "bg", "fg": "fg",
+        "themeName": "themeName", "themeId": "themeId", "bg": "bg", "desktop": "desktop", "fg": "fg",
         "cursor": "cursor", "selection_bg": "selectionBg", "selection_fg": "selectionFg",
         "accent": "accent", "accent_alt": "accentAlt",
         "surface0": "surface0", "surface1": "surface1", "surface2": "surface2",

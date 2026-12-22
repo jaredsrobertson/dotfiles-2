@@ -118,6 +118,11 @@ QtObject {
     readonly property var curveStd: [0.16, 1, 0.3, 1, 1, 1]
     readonly property var curveExit: [0.3, 0, 0.8, 0.15, 1, 1]
 
+    // Animated wallpaper
+    readonly property int wallpaperFps: 30
+    readonly property int wallpaperFade: 400   // moving -> still; outlasts wallpaper.sh + awww's fade
+    readonly property int wallpaperRecolor: 150 // = AWWW_FADE (theme-switch)
+
     // OSD
     readonly property int osdTimeout: 2000
     readonly property int toastMs: 3500        // toast messages
