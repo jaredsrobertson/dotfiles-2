@@ -69,12 +69,9 @@ ShellOverlay {
     // Activate
     // =========================================================================
 
-    // Apps leave the shell's unit: their own unit under uwsm, else a scope.
-    // Anything started as a plain child would die with a shell restart.
     function launch(item) {
-        let scope = apps.uwsm ? ["uwsm", "app", "--"]
-                              : ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"];
-        Quickshell.execDetached(item.app ? scope.concat(item.argv) : item.argv);
+        if (item.app) Config.launchApp(item.argv);
+        else Quickshell.execDetached(item.argv);
     }
 
     function activate(index) {

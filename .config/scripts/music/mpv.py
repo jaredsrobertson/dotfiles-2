@@ -135,10 +135,6 @@ class Mpv:
             return True
         return os.path.exists(SOCKET) and self.get("pid") is not None
 
-    def ready(self):
-        """Audio is actually running (stream resolved, duration known)."""
-        return bool(self.get("duration"))
-
     def playlist(self):
         return self.get("playlist") or []
 

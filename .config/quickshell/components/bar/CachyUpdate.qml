@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.SystemTray
 import "../../globals"
 
@@ -20,13 +19,11 @@ BarButton {
 
     visible: item !== null
     iconSource: item ? item.icon : ""
-    onClicked: runProc.running = true
+    onClicked: Config.launchApp(updateCommand)
     onRightClicked: ShellBus.call("openTrayItem", item ? item.id : "")
 
     // Floating terminal — title 'cachy-update' matches a rules.lua float rule.
-    Process {
-        id: runProc
-        command: ["kitty", "--title", "cachy-update", "-e", "bash", "-c",
-                  "cachy-update; echo; read -n1 -r -p 'Done — press any key…'"]
-    }
+    // In its own unit: a shell restart must not end a running upgrade.
+    readonly property var updateCommand: ["kitty", "--title", "cachy-update", "-e", "bash", "-c",
+        "cachy-update; echo; read -n1 -r -p 'Done — press any key…'"]
 }

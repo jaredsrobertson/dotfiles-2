@@ -14,7 +14,7 @@
 --                from it (60 Hz vs highest refresh).
 --   animScale()  animation speed factor; < 1 = faster. Used by appearance.lua.
 --   apply()      Low Power: blur + shadows off (after transparency.lua).
---                Gaming: tearing for fullscreen windows, VRR fullscreen-only.
+--                Gaming: tearing for fullscreen windows.
 --                Called last from hyprland.lua.
 -- =============================================================================
 
@@ -60,10 +60,9 @@ function M.apply()
     if M.gaming() then
         -- pcall: a rejected key must not take the rest of the config down.
         -- Tearing needs the panel's GPU to support it: works in Discrete,
-        -- likely not in Hybrid (panel on Intel). VRR may work in both.
+        -- likely not in Hybrid (panel on Intel).
         pcall(hl.config, {
             general = { allow_tearing = true },
-            misc    = { vrr = 2 },
         })
         pcall(hl.window_rule, {
             name      = "gaming-tearing",

@@ -188,7 +188,7 @@ ShellRoot {
         }
         // The hotkeys' feedback: still and just started look the same
         function notifyWallpaper(): void {
-            Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=low", "-t", "1500",
+            Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--transient", "--urgency=low", "-t", "1500",
                 "󰸉 Wallpaper: " + Appearance.wallpaperLabel]);
         }
         function cycleTheme(): void { switchTheme("next") }
@@ -260,7 +260,7 @@ ShellRoot {
         function agentState(state: string): void { ShellBus.agentState = state }
 
         function refreshBrightness(): void   { monitors.refreshBrightness() }
-        function refreshPowerProfile(): void { monitors.refreshPowerProfile(); Power.refresh() }
+        function refreshPowerProfile(): void { Power.refresh() }
         function refreshPcInfo(): void       { monitors.refreshPcInfo() }
         function refreshAll(): void          { monitors.refreshAll() }
     }

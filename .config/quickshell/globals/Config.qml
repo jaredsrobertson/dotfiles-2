@@ -158,6 +158,15 @@ QtObject {
     readonly property string stateDir: homeDir + "/.local/state/quickshell"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
 
+    // Start an app outside the shell's unit: its own unit under uwsm
+    // (hypr/session.lua exports DOTFILES_UWSM), else a scope. A plain child
+    // is killed when the quickshell unit restarts or crashes.
+    readonly property bool uwsm: (Quickshell.env("DOTFILES_UWSM") || "") !== ""
+    function launchApp(argv) {
+        Quickshell.execDetached((uwsm ? ["uwsm", "app", "--"]
+            : ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]).concat(argv));
+    }
+
     function toggleBarPosition() {
         barPosition = (barPosition === "top") ? "bottom" : "top"
     }

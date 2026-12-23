@@ -55,7 +55,7 @@ notify_mode() {
         glass) icon="󰌵"; label="Glass" ;;
         auto)  icon="󰑓"; label="Follows global" ;;
     esac
-    notify-send --app-name="Transparency" --urgency=low -t 1500 "$icon $scope: $label"
+    notify-send --app-name="Transparency" --transient --urgency=low -t 1500 "$icon $scope: $label"
 }
 
 apply_global() {

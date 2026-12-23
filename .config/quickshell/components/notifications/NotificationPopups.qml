@@ -8,7 +8,7 @@ import "../controls"
 
 // Notification popups, top-right under the bar (Notifs = data + server).
 // Up to Notifs.maxPopups cards, newest on top, "+N more" under them.
-// Normal: Notifs.timeoutMs (paused while hovered). Critical: stays until
+// Normal: the sender's timeout, else Notifs.timeoutMs (paused while hovered). Critical: stays until
 // clicked or closed. Click body = default action (if any) + dismiss;
 // buttons = the app's other actions; × = dismiss.
 //
@@ -111,7 +111,8 @@ PanelWindow {
             border.color: critical ? Theme.red : Theme.borderColor
 
             Timer {
-                interval: Notifs.timeoutMs
+                // The sender's own time (notify-send -t, ms) when it gives one
+                interval: card.n && card.n.expireTimeout > 0 ? card.n.expireTimeout : Notifs.timeoutMs
                 running: !!card.n && !card.critical && !hover.containsMouse
                 onTriggered: if (card.n) card.n.expire()
             }

@@ -54,9 +54,6 @@ QtObject {
     readonly property real battEnergyFull: battery ? battery.energyCapacity : 0           // Wh
     readonly property real battEnergyDesign: battHealthPercent > 0 ? battEnergyFull * 100 / battHealthPercent : 0
 
-    // --- Power Profile ---
-    property string powerProfile: "balanced"
-
     // --- PC info (sysinfo.sh) ---
     property int cpuUsage: 0
     property int cpuTemp: 0

@@ -78,6 +78,8 @@ Item {
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
+                        // Decode at thumbnail size: 20 screenshots at full size held ~330 MB
+                        sourceSize: Qt.size(2 * Math.ceil(grid.cell), 2 * Math.ceil(grid.cell))
                         source: "file://" + card.modelData.path + "?t=" + root.cacheKey
                     }
 

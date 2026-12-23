@@ -124,7 +124,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 36 - (root.inPage ? 52 : 0)
                 Text {
-                    text: root.inPage ? (root.pageInfo.name || "") : root.selectedName; color: Theme.fg
+                    text: root.inPage ? (root.pageInfo.name || "") : root.selectedName; textFormat: Text.PlainText; color: Theme.fg
                     font.family: Theme.fontFamily; font.pixelSize: root.inPage ? Config.textHeader : Config.textBody; font.weight: Font.DemiBold
                     width: parent.width; elide: Text.ElideRight
                 }
@@ -274,7 +274,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter; spacing: 2
                     Text {
                         width: parent.width; elide: Text.ElideRight
-                        text: plDel.name
+                        text: plDel.name; textFormat: Text.PlainText
                         color: plMa.containsMouse || plDel.selected ? Theme.accent : Theme.fg
                         font.family: Theme.fontFamily; font.pixelSize: Config.textBody
                     }

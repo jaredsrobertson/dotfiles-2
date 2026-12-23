@@ -108,6 +108,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
                         text: local ? "This computer" : name
+                        textFormat: Text.PlainText
                         color: current ? Theme.green : Theme.fg
                         font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
                         font.weight: current ? Font.DemiBold : Font.Normal

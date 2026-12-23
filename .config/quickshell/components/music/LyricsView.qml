@@ -76,7 +76,7 @@ Item {
             width: ListView.view.width
             property bool current: index === root.currentLine
             property bool past: index < root.currentLine
-            text: root.lines[index][1] || "♪"
+            text: root.lines[index][1] || "♪"; textFormat: Text.PlainText
             wrapMode: Text.WordWrap
             color: current ? Theme.accent : Theme.fgAlpha(past ? Config.alphaMuted : Config.alphaSecondary)
             font.family: Theme.fontFamily
@@ -102,7 +102,7 @@ Item {
         Text {
             id: plainText
             width: parent.width; topPadding: 12
-            text: root.plain; wrapMode: Text.WordWrap; lineHeight: 1.35
+            text: root.plain; textFormat: Text.PlainText; wrapMode: Text.WordWrap; lineHeight: 1.35
             color: Theme.fgAlpha(Config.alphaBarIcon)
             font.family: Theme.fontFamily; font.pixelSize: Config.textBody
         }

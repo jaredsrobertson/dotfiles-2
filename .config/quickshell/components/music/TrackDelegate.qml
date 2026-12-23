@@ -74,7 +74,7 @@ Item {
 
         Text {
             width: parent.width; elide: Text.ElideRight
-            text: root.trackName
+            text: root.trackName; textFormat: Text.PlainText
             color: root.isCurrent ? Theme.accent : Theme.fg
             font.family: Theme.fontFamily; font.pixelSize: Config.textBody
             font.weight: root.isCurrent ? Font.DemiBold : Font.Normal
@@ -90,7 +90,7 @@ Item {
             }
             Text {
                 width: parent.width - (root.youtube ? 25 : 0); elide: Text.ElideRight
-                text: root.trackArtist
+                text: root.trackArtist; textFormat: Text.PlainText
                 color: Theme.fgAlpha(Config.alphaMeta)
                 font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
             }

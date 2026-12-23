@@ -167,16 +167,7 @@ LOCKEOF
     log "Generated hyprlock-colors.conf"
 }
 
-# Rebuilt only when a theme file is newer than the index.
 generate_theme_index() {
-    local f
-    if [[ -f "$THEME_INDEX" ]]; then
-        for f in "$THEME_DIR"/*.json; do
-            [[ "$f" -nt "$THEME_INDEX" ]] && break
-            f=""
-        done
-        [[ -n "$f" ]] || return 0
-    fi
     jq -cs 'sort_by(.order // 999, .id) | map({id, name, variant, colors})' "$THEME_DIR"/*.json \
         > "$THEME_INDEX.tmp" && mv "$THEME_INDEX.tmp" "$THEME_INDEX"
     log "Generated themes-index.json"
@@ -266,8 +257,9 @@ prepare_wallpapers() {
 
     # Ensure awww is running
     if ! pgrep -x awww-daemon &>/dev/null; then
-        awww-daemon &>/dev/null &
-        sleep 0.3
+        # Its unit, not a child: the final `wait` would never return, and a child
+        # would keep the lock. Start returns once the daemon answers.
+        systemctl --user start awww-daemon &>/dev/null || log_error "awww-daemon did not start"
     fi
 
     write_solid_png &
@@ -420,6 +412,13 @@ update_login_screen() {
 # ---------------------------------------------------------------------------
 # Determine target theme
 # ---------------------------------------------------------------------------
+
+# One switch at a time: two runs share the staged .tmp files, and "next" reads
+# the state the previous run writes. A quick second key press waits its turn.
+case "${1:-}" in
+    ""|--status) ;;
+    *) exec 9> "${XDG_RUNTIME_DIR:-/tmp}/theme-switch.lock"; flock 9 ;;
+esac
 
 ACCENT_OVERRIDE=""
 TARGET=""

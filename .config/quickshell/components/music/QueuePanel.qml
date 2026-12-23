@@ -128,6 +128,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: list.dragFrom >= 0 && list.dragFrom < root.model.count ? root.model.get(list.dragFrom).name : ""
+            textFormat: Text.PlainText
             color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: Config.textBody
         }
     }

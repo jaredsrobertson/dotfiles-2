@@ -8,6 +8,7 @@ Text {
     color: Theme.fg
     font.family: Theme.fontFamily
     font.pixelSize: size
+    textFormat: Text.PlainText         // names, clipboard and SSIDs are data, never markup
     font.weight: bold ? Font.DemiBold : Font.Normal
     elide: Text.ElideRight
 }

@@ -201,6 +201,7 @@ Item {
                                      : info.width - (likeBtn.visible ? 32 : 0)
                     elide: Text.ElideRight; maximumLineCount: 1
                     text: root.idle ? "Nothing playing" : Music.title
+                    textFormat: Text.PlainText
                     color: root.idle ? Theme.fgAlpha(Config.alphaSecondary) : Theme.fg
                     font.family: Theme.fontFamily; font.pixelSize: root.wide ? 20 : 17; font.weight: Font.DemiBold
                 }

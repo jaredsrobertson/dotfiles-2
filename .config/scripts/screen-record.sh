@@ -57,7 +57,7 @@ start() {
     # Bad options or no encoder: it exits at once.
     sleep 0.5
     if kill -0 "$pid" 2>/dev/null; then
-        notify-send --app-name="Recording" -t 2000 "󰑊 Recording $what" "Press bind again to stop"
+        notify-send --app-name="Recording" --transient -t 2000 "󰑊 Recording $what" "Press bind again to stop"
     else
         rm -f "$PIDFILE"
         notify-send --app-name="Recording" -u critical "Recording failed" "gpu-screen-recorder exited at once"

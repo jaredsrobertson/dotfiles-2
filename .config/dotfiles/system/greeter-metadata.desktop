@@ -4,6 +4,7 @@ Description=Minimal themed login screen for CachyOS + Hyprland. Colors generated
 Author=Jared
 Version=1.0
 Type=sddm-theme
+QtVersion=6
 Screenshot=
 MainScript=Main.qml
 ConfigFile=theme.conf

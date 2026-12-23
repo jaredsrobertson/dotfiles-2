@@ -106,7 +106,7 @@ ListView {
                 anchors.verticalCenter: parent.verticalCenter; spacing: 2
                 Text {
                     width: parent.width; elide: Text.ElideRight
-                    text: res.model.name
+                    text: res.model.name; textFormat: Text.PlainText
                     color: rMa.containsMouse || res.selected ? Theme.accent : Theme.fg
                     font.family: Theme.fontFamily; font.pixelSize: Config.textBody
                 }
@@ -128,7 +128,7 @@ ListView {
                     Text {
                         width: parent.width - (tagText.parent.visible ? tagText.parent.width + 6 : 0)
                         elide: Text.ElideRight
-                        text: res.model.subtitle || ""
+                        text: res.model.subtitle || ""; textFormat: Text.PlainText
                         color: Theme.fgAlpha(Config.alphaMeta)
                         font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
                     }

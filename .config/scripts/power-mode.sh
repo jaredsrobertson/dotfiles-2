@@ -5,7 +5,7 @@
 #   power-mode.sh low|balanced|max   switch mode (ends Gaming if it was on)
 #   power-mode.sh gaming-on          Max Power + Gaming extras + DND, unloads
 #                                    local AI models, pauses the voice agent
-#   power-mode.sh gaming-off         back to the mode before Gaming, DND off
+#   power-mode.sh gaming-off         back to the mode and DND from before Gaming
 #   power-mode.sh unplugged          Gaming off; Max Power -> Balanced
 #   power-mode.sh restore            login: re-apply the saved mode (no reload)
 #   power-mode.sh mux hybrid|discrete   set the GPU MUX and reboot (Legion)
@@ -34,6 +34,8 @@ MODE_FILE="$STATE_DIR/power-mode"
 RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 GAMING_FILE="$RUN_DIR/gaming-mode"
 PREV_FILE="$RUN_DIR/gaming-prev-mode"
+DND_FILE="$RUN_DIR/notifications-dnd"
+PREV_DND_FILE="$RUN_DIR/gaming-prev-dnd"
 
 # The root steps are firmware profile, nvidia-powerd, scx and the GPU MUX:
 # laptop hardware. No system battery, or helper not installed -> skip quietly
@@ -91,7 +93,13 @@ notify_shell() {
 }
 
 # Do-not-disturb flag read by QuickShell (globals/Notifs.qml)
-dnd() { printf '%s\n' "$1" > "${XDG_RUNTIME_DIR:-/tmp}/notifications-dnd"; }
+dnd() { printf '%s\n' "$1" > "$DND_FILE"; }
+
+# After Gaming: do-not-disturb as it was before (it may have been on already).
+restore_dnd() {
+    dnd "$(head -n1 "$PREV_DND_FILE" 2>/dev/null || echo 0)"
+    rm -f "$PREV_DND_FILE"
+}
 
 set_mode() {
     local new="$1" old reload=false
@@ -100,7 +108,7 @@ set_mode() {
     # Picking a mode by hand ends Gaming.
     if [[ -e "$GAMING_FILE" ]]; then
         rm -f "$GAMING_FILE" "$PREV_FILE"
-        dnd 0
+        restore_dnd
         reload=true
     fi
 
@@ -126,6 +134,7 @@ free_gpu() {
 gaming_on() {
     [[ -e "$GAMING_FILE" ]] && return
     current_mode > "$PREV_FILE"
+    { head -n1 "$DND_FILE" 2>/dev/null || echo 0; } > "$PREV_DND_FILE"
     touch "$GAMING_FILE"
     free_gpu
     dnd 1
@@ -141,7 +150,7 @@ gaming_off() {
     prev="$(head -n1 "$PREV_FILE" 2>/dev/null)"
     case "$prev" in low|balanced|max) ;; *) prev=balanced ;; esac
     rm -f "$GAMING_FILE" "$PREV_FILE"
-    dnd 0
+    restore_dnd
     write_mode "$prev"
     apply_system "$prev"
     reload_hypr

@@ -4,7 +4,7 @@ import Quickshell.Io
 import "globals"
 import "globals/util.js" as Util
 
-// Polling for what has no service to subscribe to: brightness, power profile,
+// Polling for what has no service to subscribe to: brightness,
 // PC info + net speed (sysinfo.sh), CPU temperature, battery warnings and the
 // calendar date. Writes to SystemState. Audio = Sound, network = Net,
 // Bluetooth = Bt, notifications = Notifs, battery = UPower (SystemState).
@@ -24,9 +24,8 @@ Item {
     }
 
     function refreshBrightness()   { brightness.running = true }
-    function refreshPowerProfile() { powerProfile.running = true }
     function refreshPcInfo()       { pcInfo.running = true }
-    function refreshAll() { refreshBrightness(); refreshPowerProfile(); refreshPcInfo(); }
+    function refreshAll() { refreshBrightness(); refreshPcInfo(); }
 
     // key=value lines -> SystemState properties. `map`: key -> [property, type]
     function assign(text, map) {
@@ -66,13 +65,6 @@ Item {
         running: SystemState.hasBacklight
         command: [Config.scriptsDir + "/brightness.sh", "watch"]
         stdout: SplitParser { onRead: line => brightness.running = true }
-    }
-
-    // --- Power profile ---
-    Process {
-        id: powerProfile
-        command: ["powerprofilesctl", "get"]
-        stdout: SplitParser { onRead: line => SystemState.powerProfile = line.trim() }
     }
 
     // --- PC info + net counters (3 s while the menu is open) ---

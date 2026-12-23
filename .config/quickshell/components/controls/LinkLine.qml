@@ -29,6 +29,7 @@ Item {
                 required property var modelData
                 readonly property bool isLink: !!modelData.href
                 text: modelData.text
+                textFormat: Text.PlainText
                 width: isLink ? Math.max(24, Math.min(implicitWidth, Math.ceil(implicitWidth * root._scale)))
                               : implicitWidth
                 elide: Text.ElideRight

@@ -19,8 +19,6 @@ Item {
     readonly property int limit: 50
     readonly property int historySize: 200
 
-    readonly property bool uwsm: (Quickshell.env("DOTFILES_UWSM") || "") !== ""
-
     property var _apps: []             // launcher items, sorted by name
     property var _launched: []         // labels, oldest first (the history file)
     property string _query: ""
@@ -57,7 +55,7 @@ Item {
     function _argv(entry) {
         let exec = (entry.execString || "").replace(/ %[fFuUdDnNickvm]/g, "");
         if (entry.runInTerminal) return ["kitty", "-e", "bash", "-c", exec];
-        if (uwsm && entry.id) return [entry.id.endsWith(".desktop") ? entry.id : entry.id + ".desktop"];
+        if (Config.uwsm && entry.id) return [entry.id.endsWith(".desktop") ? entry.id : entry.id + ".desktop"];
         return ["bash", "-c", exec];
     }
 
