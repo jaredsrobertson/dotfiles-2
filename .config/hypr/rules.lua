@@ -112,7 +112,7 @@ hl.window_rule({
 -- Not "silent": the window opens on the shown scratchpad and takes focus.
 --
 -- One table drives both the rules and the launcher hook:
---     name = { class, cmd, size }
+--     name = { class, cmd, size, exclusive }
 -- =============================================================================
 
 local app = require("session").app
@@ -120,7 +120,7 @@ local app = require("session").app
 local SCRATCHPADS = {
     dropdown = { class = "dropdown",             cmd = "kitty --class dropdown",                  size = frac(0.935, 0.58) },
     tmux     = { class = "tmux",                 cmd = "kitty --class tmux tmux new -As scratch", size = FULL },
-    ai       = { class = "com.anthropic.Claude", cmd = "claude-desktop",                          size = FULL },
+    ai       = { class = "com.anthropic.Claude", cmd = "claude-desktop",                          size = FULL, exclusive = true },
 }
 
 for name, pad in pairs(SCRATCHPADS) do
@@ -145,6 +145,22 @@ hl.on("workspace.created", function(ws)
         if w.class == pad.class then return end
     end
     hl.exec_cmd(app(pad.cmd))
+end)
+
+-- exclusive = true: only the pad's own app may open there. Hyprland opens new
+-- windows on the shown special workspace; any other window is moved to the
+-- normal workspace underneath, which also hides the scratchpad and focuses it.
+-- Portal dialogs (file picker) and the screen-share picker stay with the app.
+hl.on("window.open", function(w)
+    local ws = w and w.workspace
+    local pad = ws and SCRATCHPADS[ws.name:match("^special:(.+)$") or ""]
+    if not (pad and pad.exclusive) or w.class == pad.class then return end
+    if w.class:find("^xdg%-desktop%-portal") or w.class == "hyprland-share-picker" then return end
+
+    local target = w.monitor and w.monitor.active_workspace
+    if target then
+        hl.dispatch(hl.dsp.window.move({ workspace = target, window = w }))
+    end
 end)
 
 -- Official Spotify client: audio engine for the music panel, kept out of sight.
