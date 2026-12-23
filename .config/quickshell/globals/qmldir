@@ -12,3 +12,4 @@ singleton Notifs 1.0 Notifs.qml
 singleton Net 1.0 Net.qml
 singleton Bt 1.0 Bt.qml
 singleton Appearance 1.0 Appearance.qml
+singleton Agent 1.0 Agent.qml

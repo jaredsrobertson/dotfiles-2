@@ -45,7 +45,8 @@ hl.on("hyprland.start", function()
     --      theme-switch paints the wallpaper, so awww must be up first
     --   4. start the other units
     --   5. computer-agent's voice loop, on a machine that opted in (its
-    --      install.sh --enable-voice writes the marker file). Last, once the
+    --      install.sh --enable-voice writes the marker file) and did not
+    --      switch it off in the bar ("off" in that file). Last, once the
     --      speakers and microphone have ports: it opens every sound card
     --      directly as it starts, and a card that is busy while WirePlumber
     --      sets it up can stay silent for the whole session
@@ -57,7 +58,8 @@ hl.on("hyprland.start", function()
             || ~/.local/bin/theme-switch "$(cat "$1/dotfiles/theme" 2>/dev/null || echo tokyo-night)"
         state=$1; shift
         systemctl --user start --no-block "$@"
-        [ -f "$state/computer-agent/voice-autostart" ] || exit 0
+        voice=$state/computer-agent/voice-autostart
+        [ -f "$voice" ] && ! grep -qx off "$voice" || exit 0
         for _ in $(seq 40); do
             pw-link -i | grep -q "^alsa_output" && pw-link -o | grep -q "^alsa_input" && break
             sleep 0.25

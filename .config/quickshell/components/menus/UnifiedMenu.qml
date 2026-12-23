@@ -6,7 +6,7 @@ import "../../globals"
 import "../controls"
 
 // Control-center menu: one right-aligned panel under the bar whose pages
-// (tray, volume, pcinfo, wifi, battery, calendar, all) morph into each other.
+// (tray, volume, pcinfo, wifi, agent, battery, calendar, all) morph into each other.
 //
 // Window: a fixed column on the right edge; input mask = the panel, so the
 // rest of the screen (and the bar) stays live. Click-outside dismissal is a
@@ -30,15 +30,15 @@ PanelWindow {
     // Set by shell IPC (openTrayItem): consumed when the tray page is ready.
     property string pendingItemId: ""
 
-    // Battery page is dropped on machines with no battery (desktop).
-    readonly property var pageOrder: SystemState.hasBattery
-        ? ["tray", "volume", "pcinfo", "wifi", "battery", "calendar", "all"]
-        : ["tray", "volume", "pcinfo", "wifi", "calendar", "all"]
+    // Pages a machine has no use for are dropped (no battery, no voice agent).
+    readonly property var pageOrder: ["tray", "volume", "pcinfo", "wifi", "agent", "battery", "calendar", "all"]
+        .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available))
     readonly property int currentIndex: pageOrder.indexOf(currentPage)
 
     readonly property var pageSources: ({
         "tray": "pages/TrayPage.qml", "volume": "pages/VolumePage.qml",
         "pcinfo": "pages/PcInfoPage.qml", "wifi": "pages/WifiPage.qml",
+        "agent": "pages/AgentPage.qml",
         "battery": "pages/BatteryPage.qml", "calendar": "pages/CalendarPage.qml",
         "all": "pages/AllPage.qml"
     })
@@ -81,7 +81,7 @@ PanelWindow {
 
     onShownChanged: {
         if (shown) {
-            if (currentPage === "battery" && !SystemState.hasBattery) currentPage = "all";
+            if (currentIndex < 0) currentPage = "all";
             ShellBus.call("refreshAll", "");
             keys.forceActiveFocus();
             settleTimer.restart();

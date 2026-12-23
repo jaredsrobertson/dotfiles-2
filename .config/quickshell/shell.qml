@@ -235,7 +235,7 @@ ShellRoot {
         function musicVolume(v: int): void      { Music.setVolume(Math.max(0, Math.min(100, v))) }
 
         // Local agent (computer-agent) status for the bar indicator.
-        function agentState(state: string): void { ShellBus.agentState = state }
+        function agentState(state: string): void { Agent.state = state }
 
         function refreshBrightness(): void   { monitors.refreshBrightness() }
         function refreshPowerProfile(): void { Power.refresh() }

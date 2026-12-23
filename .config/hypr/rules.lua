@@ -94,10 +94,10 @@ hl.window_rule({
     center = true,
 })
 
--- Small fixed-size dialog; fits every monitor.
+-- Small fixed-size terminals the bar opens; they fit every monitor.
 hl.window_rule({
-    name   = "cachy-update-term",
-    match  = { title = "^(cachy-update)$" },
+    name   = "bar-terminals",
+    match  = { title = "^(cachy-update|agent-activity)$" },
     float  = true,
     size   = { 1000, 600 },
     center = true,

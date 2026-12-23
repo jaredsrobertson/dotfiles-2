@@ -15,10 +15,6 @@ QtObject {
     property bool menuOpen: false
     property string menuPage: ""
 
-    // Local agent (computer-agent, optional): idle | listening | recording |
-    // thinking | speaking. Set over IPC (agentState); drives the bar indicator.
-    property string agentState: "idle"
-
     // Bar windows (one per screen). The menu's focus grab includes them.
     property var bars: []
     function registerBar(w) { if (bars.indexOf(w) < 0) bars = bars.concat([w]) }
