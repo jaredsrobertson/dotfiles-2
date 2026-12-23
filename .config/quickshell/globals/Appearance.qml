@@ -11,7 +11,6 @@ import Quickshell.Services.UPower
 //   Appearance.wallpaper            solid | generated (still frame) | animated
 //   Appearance.cycleTransparency()  solid -> blur -> glass -> solid
 //   Appearance.cycleWallpaper()     solid -> generated -> animated -> solid
-//   Appearance.toggleWallpaper()    animated <-> still (from solid: animated)
 //   Appearance.wallpaperHold        why it is not moving, "" = moving
 //   Appearance.wallpaperLabel       mode, or the hold reason, for the user
 //   Appearance.design               current design, for the animation
@@ -39,7 +38,6 @@ Singleton {
     }
 
     function cycleWallpaper() { _setWallpaper(_nextWallpaper[wallpaper]) }
-    function toggleWallpaper() { _setWallpaper(wallpaper === "animated" ? "generated" : "animated") }
 
     function _setWallpaper(mode) {
         wallpaper = mode;                                  // shown at once

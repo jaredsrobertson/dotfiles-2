@@ -77,8 +77,9 @@ section("Windows")
 -- =============================================================================
 bind(MOD .. " + C", hl.dsp.window.close(),                      "Close window")
 bind(MOD .. " + F", hl.dsp.window.fullscreen(),                 "Fullscreen")
+bind(MOD .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized" }), "Maximize (bar stays)")
 bind(MOD .. " + V", hl.dsp.window.float({ action = "toggle" }), "Toggle floating")
-bind(MOD .. " + P", hl.dsp.window.pseudo(),                     "Pseudotile")
+bind(MOD .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" }), "Pin floating window (all workspaces)")
 bind(MOD .. " + J", hl.dsp.layout("togglesplit"),               "Toggle split")
 bind("ALT + Tab",   hl.dsp.focus({ last = true }),               "Last window")
 
@@ -91,18 +92,12 @@ for i, dir in ipairs(DIRECTIONS) do
         i == 1 and "Swap window" or nil, nil, "Super + Shift + Arrows")
 end
 
--- Resize submap. hl.define_submap's optional auto-reset would exit after the
--- first resize step (binds repeat), so Escape/Return exit explicitly.
-bind(MOD .. " + R", hl.dsp.submap("resize"), "Resize mode (Arrows, Esc exits)")
-
-hl.define_submap("resize", function()
-    hl.bind("left",  hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), { repeating = true })
-    hl.bind("right", hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), { repeating = true })
-    hl.bind("up",    hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), { repeating = true })
-    hl.bind("down",  hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), { repeating = true })
-    hl.bind("escape", hl.dsp.submap("reset"))
-    hl.bind("Return", hl.dsp.submap("reset"))
-end)
+local RESIZE = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
+for i, dir in ipairs(DIRECTIONS) do
+    local d = RESIZE[dir]
+    bind(MOD .. " + CTRL + " .. dir, hl.dsp.window.resize({ x = d[1], y = d[2], relative = true }),
+        i == 1 and "Resize window" or nil, { repeating = true }, "Super + Ctrl + Arrows")
+end
 
 -- One overlay row for both mouse binds
 bind(MOD .. " + mouse:272", hl.dsp.window.drag(),   "Drag / resize window", { mouse = true }, "Super + LMB / RMB")
@@ -150,7 +145,6 @@ bind(MOD .. " + T",         exec(BIN .. "theme-switch next"),            "Next t
 bind(MOD .. " + SHIFT + T", qs("themes"),                          "Theme picker")
 bind(MOD .. " + W",         exec(S .. "wallpaper.sh new"),               "New wallpaper design")
 bind(MOD .. " + SHIFT + W", qs("wallpaperCycle"),                        "Wallpaper: solid / still / animated")
-bind(MOD .. " + CTRL + W",  qs("wallpaperToggle"),                       "Wallpaper: animated / still")
 bind(MOD .. " + G",         exec(S .. "transparency-toggle.sh global"),  "Cycle transparency (all)")
 bind(MOD .. " + SHIFT + G", exec(S .. "transparency-toggle.sh window"),  "Cycle transparency (window)")
 
@@ -168,11 +162,6 @@ bind(MOD .. " + SHIFT + C", exec("hyprpicker -a"),                "Pick color")
 section("Session")
 -- =============================================================================
 bind(MOD .. " + backspace", exec("loginctl lock-session"), "Lock")
--- Under uwsm the session must be stopped through uwsm (a bare compositor exit
--- leaves the session units behind); otherwise fall back to the dispatcher.
-bind(MOD .. " + SHIFT + Q",
-    exec([[sh -c 'uwsm check is-active >/dev/null 2>&1 && exec uwsm stop; hyprctl dispatch "hl.dsp.exit()"']]),
-    "Exit Hyprland")
 
 -- =============================================================================
 -- Media keys — bound, not listed in the overlay (labelled on the keyboard)

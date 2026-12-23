@@ -51,6 +51,11 @@ for _, output in ipairs({ "eDP-1", "eDP-2" }) do
     })
 end
 
+-- No automatic HDR: Hyprland switches the output to HDR when a fullscreen window
+-- offers it (some Electron apps do), and the panel runs in 8-bit, so it warns
+-- "wide color gamut is enabled but the display is not in 10-bit mode".
+hl.config({ render = { cm_auto_hdr = 0 } })
+
 -- Wildcard fallback for any external display (dock/HDMI/DP)
 hl.monitor({
     output   = "",

@@ -128,7 +128,6 @@ ShellRoot {
     Shortcut { name: "music";            onPressed: ipc.toggleMusic() }
     Shortcut { name: "barPosition";      onPressed: ipc.toggleBarPosition() }
     Shortcut { name: "wallpaperCycle";   onPressed: ipc.cycleWallpaper() }
-    Shortcut { name: "wallpaperToggle";  onPressed: ipc.toggleWallpaper() }
     Shortcut { name: "mediaToggle";      onPressed: Music.toggle() }
     Shortcut { name: "mediaNext";        onPressed: Music.next() }
     Shortcut { name: "mediaPrev";        onPressed: Music.prev() }
@@ -164,16 +163,9 @@ ShellRoot {
             barPositionFile.setText(Config.barPosition + "\n");
             barRepositionTimer.start();
         }
-        function toggleWallpaper(): void {
-            Appearance.toggleWallpaper();
-            notifyWallpaper();
-        }
         function cycleWallpaper(): void {
             Appearance.cycleWallpaper();
-            notifyWallpaper();
-        }
-        // The hotkeys' feedback: still and just started look the same
-        function notifyWallpaper(): void {
+            // still and just started look the same
             osd.showText("󰸉", "Wallpaper: " + Appearance.wallpaperLabel);
         }
         // Hotkey feedback from scripts, in the volume / brightness OSD
