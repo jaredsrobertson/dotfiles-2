@@ -11,7 +11,8 @@ import "../controls"
 // Brightness: brightness.sh up/down (the brightness keys) write the new value
 // to $XDG_RUNTIME_DIR/quickshell-osd-brightness; idle dim/restore and the menu
 // slider do not, so only key presses show it.
-// Hidden while the menu is open (its own sliders show the value).
+// Text: showText(icon, text), hotkey feedback without a level.
+// Hidden while the menu is open (its own controls show the value).
 PanelWindow {
     id: root
 
@@ -20,6 +21,7 @@ PanelWindow {
     property bool shown: false
     property string icon: ""
     property real value: 0
+    property string text: ""           // set = text instead of the level
     property color barColor: Theme.accent
 
     anchors.top: !Config.barTop
@@ -38,10 +40,11 @@ PanelWindow {
 
     function show(icon, value, color) {
         if (suppressed) return;
-        root.icon = icon; root.value = value; root.barColor = color;
+        root.icon = icon; root.value = value; root.barColor = color; root.text = "";
         root.shown = true;
         hideTimer.restart();
     }
+    function showText(icon, text) { show(icon, 0, Theme.accent); root.text = text; }
 
     Timer { id: hideTimer; interval: Config.osdTimeout; onTriggered: root.shown = false }
 
@@ -95,6 +98,7 @@ PanelWindow {
             anchors.left: glyph.right; anchors.leftMargin: Config.gapItem
             anchors.right: pct.left; anchors.rightMargin: Config.gapBlock
             anchors.verticalCenter: parent.verticalCenter
+            visible: root.text === ""
             interactive: false
             value: root.value
             fillColor: root.barColor
@@ -102,11 +106,20 @@ PanelWindow {
 
         Label {
             id: pct
+            visible: root.text === ""
             anchors.right: parent.right; anchors.rightMargin: Config.gapBlock + Config.gapTight
             anchors.verticalCenter: parent.verticalCenter
             width: implicitWidth
             text: Math.round(root.value) + "%"
             color: Theme.fgAlpha(Config.alphaSecondary)
+        }
+
+        Label {
+            visible: root.text !== ""
+            anchors.left: glyph.right; anchors.leftMargin: Config.gapItem
+            anchors.right: parent.right; anchors.rightMargin: Config.gapBlock + Config.gapTight
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.text
         }
     }
 }

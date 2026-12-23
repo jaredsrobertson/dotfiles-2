@@ -9,7 +9,7 @@ Row {
     property string detail: ""
     property int glyphSize: Config.iconMd
 
-    readonly property bool low: SystemState.battPercent <= 20
+    readonly property bool low: SystemState.isBattLow
 
     spacing: Config.gapItem
 

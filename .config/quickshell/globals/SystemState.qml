@@ -34,7 +34,7 @@ QtObject {
     readonly property int battPercent: !battDevice ? 0
         : (battState === UPowerDeviceState.FullyCharged ? 100 : Math.round(battDevice.percentage * 100))
     readonly property bool isCharging: battState === UPowerDeviceState.Charging || battState === UPowerDeviceState.FullyCharged
-    readonly property bool isBattLow: battPercent <= 30
+    readonly property bool isBattLow: battPercent <= Power.batteryLow
 
     readonly property string battTimeRemaining: {
         if (!battDevice) return "";

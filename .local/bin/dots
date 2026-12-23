@@ -197,13 +197,11 @@ cmd_dns() {
 # autologin: hyprlock as the login screen (per machine)
 # -----------------------------------------------------------------------------
 sddm_session() {
-    local s c
-    s="$(sudo sed -n 's|^Session=.*/\(.*\)\.desktop$|\1|p' /var/lib/sddm/state.conf 2>/dev/null | head -n1)"
-    if [[ -z "$s" ]]; then
-        for c in hyprland-uwsm hyprland; do
-            [[ -f "/usr/share/wayland-sessions/$c.desktop" ]] && { s="$c"; break; }
-        done
-    fi
+    local s="" c
+    # The uwsm session first: the dotfiles expect it, whatever was used last.
+    for c in hyprland-uwsm hyprland; do
+        [[ -f "/usr/share/wayland-sessions/$c.desktop" ]] && { s="$c"; break; }
+    done
     [[ -n "$s" ]] || die "no Hyprland session file in /usr/share/wayland-sessions"
     echo "$s"
 }
@@ -480,6 +478,14 @@ cmd_doctor() {
     if systemctl --user is-system-running >/dev/null 2>&1 || [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
         v="$(systemctl --user list-units --failed --plain --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
         if [[ -n "${v// /}" ]]; then bad "failed user units: $v"; else say "no failed user units"; fi
+    fi
+
+    section "Login"
+    if [[ -e "$STATE_DIR/lock-on-login" ]]; then
+        if [[ -n "$(sed -n 's/^User=//p' /etc/sddm.conf 2>/dev/null)" ]]; then say "autologin on, hyprlock is the login screen"
+        else bad "hyprlock is set as login screen, but SDDM does not log in by itself (dots autologin on)"; fi
+    else
+        say "SDDM greeter is the login screen"
     fi
 
     section "DNS"

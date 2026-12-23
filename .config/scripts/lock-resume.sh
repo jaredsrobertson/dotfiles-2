@@ -16,5 +16,5 @@ trap '"$DPMS" on' EXIT          # whatever happens, never leave the panel off
 "$DPMS" off
 pkill -x hyprlock
 for _ in {1..20}; do pgrep -x hyprlock >/dev/null || break; sleep 0.05; done
-setsid -f systemd-cat -t hyprlock hyprlock
+setsid -f systemd-cat -t hyprlock hyprlock --immediate-render    # already locked, panel dark
 sleep "$SETTLE"

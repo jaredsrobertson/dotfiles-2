@@ -32,6 +32,7 @@ ShellOverlay {
     function close() { ShellBus.call("closeClipboard", "") }
 
     onShownChanged: {
+        clearLabel.armed = false;
         if (!shown) return;
         search.setText("");
         query = "";
@@ -127,18 +128,20 @@ ShellOverlay {
     }
 
     PanelFooter {
-        text: "↵ paste  ·  right-click delete  ·  Esc close"
+        text: "↵ copy  ·  right-click delete  ·  Esc close"
         anchors.bottom: undefined
         anchors.verticalCenter: search.verticalCenter
     }
 
     Label {
+        id: clearLabel
         anchors.right: parent.right; anchors.rightMargin: Config.overlayPadding
         anchors.verticalCenter: search.verticalCenter
         visible: root.texts.length > 0 || root.images.length > 0
-        text: "Clear all"
+        property bool armed: false       // first click asks, second within 4 s clears
+        text: armed ? "Click again to clear all" : "Clear all"
         size: Config.textSmall
-        color: clearMa.containsMouse ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
+        color: armed || clearMa.containsMouse ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
         Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
         MouseArea {
@@ -146,8 +149,12 @@ ShellOverlay {
             anchors.fill: parent; anchors.margins: -Config.gapTight
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.clearAll()
+            onClicked: {
+                clearLabel.armed = !clearLabel.armed;
+                if (clearLabel.armed) disarm.restart(); else root.clearAll();
+            }
         }
+        Timer { id: disarm; interval: 4000; onTriggered: clearLabel.armed = false }
     }
 
     // =========================================================================

@@ -32,7 +32,19 @@ ShellOverlay {
         ShellBus.call("switchTheme", id);
     }
 
-    onShownChanged: if (shown) keys.forceActiveFocus()
+    // Keyboard cursor; starts on the active theme
+    property int cursor: 0
+    onShownChanged: {
+        if (!shown) return;
+        cursor = Math.max(0, themes.findIndex(t => t.id === activeId));
+        keys.forceActiveFocus();
+    }
+    function move(delta) {
+        cursor = Math.max(0, Math.min(themes.length - 1, cursor + delta));
+        let row = Math.floor(cursor / grid.columns) * (Config.themeCardHeight + grid.spacing);
+        flick.contentY = Math.max(Math.min(flick.contentY, row),
+                                  row + Config.themeCardHeight - flick.height);
+    }
 
     FileView {
         path: Config.stateDir + "/themes-index.json"
@@ -47,6 +59,12 @@ ShellOverlay {
         id: keys
         focus: true
         Keys.onEscapePressed: ShellBus.call("closeThemes", "")
+        Keys.onLeftPressed: root.move(-1)
+        Keys.onRightPressed: root.move(1)
+        Keys.onUpPressed: root.move(-grid.columns)
+        Keys.onDownPressed: root.move(grid.columns)
+        Keys.onReturnPressed: if (root.themes[root.cursor]) root.apply(root.themes[root.cursor].id)
+        Keys.onEnterPressed: if (root.themes[root.cursor]) root.apply(root.themes[root.cursor].id)
     }
 
     Flickable {
@@ -73,6 +91,7 @@ ShellOverlay {
                 Rectangle {
                     id: card
                     required property var modelData
+                    required property int index
                     readonly property var c: modelData.colors
                     readonly property bool isActive: modelData.id === root.activeId
 
@@ -80,7 +99,7 @@ ShellOverlay {
                     height: Config.themeCardHeight
                     radius: Config.radiusCard
                     color: c.bg
-                    border.color: isActive ? c.accent : (cardMa.containsMouse ? Theme.borderColor : "transparent")
+                    border.color: isActive ? c.accent : (index === root.cursor ? Theme.fgAlpha(Config.alphaMuted) : "transparent")
                     border.width: isActive ? 2 : 1
                     Behavior on border.color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
@@ -187,6 +206,7 @@ ShellOverlay {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        onEntered: root.cursor = card.index
                         onClicked: root.apply(card.modelData.id)
                     }
                 }
@@ -194,7 +214,7 @@ ShellOverlay {
         }
     }
 
-    PanelFooter { id: footer; text: "click apply  ·  Super+T cycle  ·  Esc close" }
+    PanelFooter { id: footer; text: "arrows select  ·  ↵ apply  ·  Super+T cycle  ·  Esc close" }
 
     ScrollFade { target: flick }
 }

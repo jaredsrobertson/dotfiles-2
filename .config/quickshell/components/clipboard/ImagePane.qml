@@ -2,7 +2,7 @@ import QtQuick
 import "../../globals"
 import "../controls"
 
-// Image entries of the clipboard overlay: thumbnail grid. Click = paste,
+// Image entries of the clipboard overlay: thumbnail grid. Click = copy,
 // right-click or × = delete.
 Item {
     id: root

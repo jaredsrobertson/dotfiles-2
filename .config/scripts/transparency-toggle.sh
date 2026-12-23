@@ -55,7 +55,7 @@ notify_mode() {
         glass) icon="󰌵"; label="Glass" ;;
         auto)  icon="󰑓"; label="Follows global" ;;
     esac
-    notify-send --app-name="Transparency" --transient --urgency=low -t 1500 "$icon $scope: $label"
+    quickshell ipc call shell osdText "$icon" "Transparency, $scope: $label" >/dev/null 2>&1
 }
 
 apply_global() {
@@ -106,7 +106,7 @@ case "$SCOPE" in
             rm -f "$WINDOW_STATES"
         fi
         apply_global "$NEXT"
-        notify_mode "$NEXT" "Global"
+        notify_mode "$NEXT" "all windows"
         ;;
     window)
         ACTIVE=$(hyprctl activewindow -j)

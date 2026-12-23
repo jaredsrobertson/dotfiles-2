@@ -15,59 +15,33 @@ import "components/notifications"
 import "components/wallpaper"
 
 ShellRoot {
+    id: root
     property bool barVisible: true
-    property bool menuVisible: false
-    property string menuPage: "all"
-    property bool launcherVisible: false
-    property string launcherQuery: ""
-    property bool keybindsVisible: false
-    property bool clipboardVisible: false
-    property bool themesVisible: false
-    property bool musicVisible: false
-    property bool musicDetached: false       // music panel lives in a real window
-    property bool _initialized: false
+    property bool musicUsed: false           // the panel is built on first use, then kept
 
-    // Preserve UI state across hot-reloads
+    // What is open. Survives hot reloads.
     PersistentProperties {
-        id: persist
+        id: ui
         reloadableId: "shellState"
-        property bool pMenuVisible: false
-        property string pMenuPage: "all"
-        property bool pLauncherVisible: false
-        property string pLauncherQuery: ""
-        property bool pKeybindsVisible: false
-        property bool pClipboardVisible: false
-        property bool pThemesVisible: false
-        property bool pMusicVisible: false
-        property bool pMusicDetached: false
+        property bool menuVisible: false
+        property string menuPage: "all"
+        property bool launcherVisible: false
+        property bool keybindsVisible: false
+        property bool clipboardVisible: false
+        property bool themesVisible: false
+        property bool musicVisible: false
+        property bool musicDetached: false   // music panel lives in a real window
+        onMusicVisibleChanged: if (musicVisible) root.musicUsed = true
     }
 
-    onMenuVisibleChanged:      { if (_initialized) persist.pMenuVisible = menuVisible; ShellBus.menuOpen = menuVisible; monitors.menuActive = menuVisible; monitors.gpuActive = menuVisible && menuPage === "pcinfo" }
-    onMenuPageChanged:         { if (_initialized) persist.pMenuPage = menuPage; ShellBus.menuPage = menuPage; monitors.gpuActive = menuVisible && menuPage === "pcinfo" }
-    onLauncherVisibleChanged:  { if (_initialized) persist.pLauncherVisible = launcherVisible }
-    onLauncherQueryChanged:    { if (_initialized) persist.pLauncherQuery = launcherQuery }
-    onKeybindsVisibleChanged:  { if (_initialized) persist.pKeybindsVisible = keybindsVisible }
-    onClipboardVisibleChanged: { if (_initialized) persist.pClipboardVisible = clipboardVisible }
-    onThemesVisibleChanged:    { if (_initialized) persist.pThemesVisible = themesVisible }
-    onMusicVisibleChanged:     { if (_initialized) persist.pMusicVisible = musicVisible }
-    onMusicDetachedChanged:    { if (_initialized) persist.pMusicDetached = musicDetached }
+    // The bar marks the open page
+    Binding { target: ShellBus; property: "menuOpen"; value: ui.menuVisible }
+    Binding { target: ShellBus; property: "menuPage"; value: ui.menuPage }
 
     Component.onCompleted: {
-        menuPage = persist.pMenuPage;
-        menu.currentPage = menuPage;
-        ShellBus.menuPage = menuPage;
-        menuVisible = persist.pMenuVisible;
-        launcherVisible = persist.pLauncherVisible;
-        launcherQuery = persist.pLauncherQuery;
-        if (launcherVisible && launcherQuery) launcher.prefill(launcherQuery);
-        keybindsVisible = persist.pKeybindsVisible;
-        clipboardVisible = persist.pClipboardVisible;
-        themesVisible = persist.pThemesVisible;
-        musicVisible = persist.pMusicVisible;
-        musicDetached = persist.pMusicDetached;
+        menu.currentPage = ui.menuPage;
         monitors.start();
         Music.refresh();                 // first use starts the music daemon
-        _initialized = true;
     }
 
     // =========================================================================
@@ -89,27 +63,39 @@ ShellRoot {
         Bar {
             required property var modelData
             screen: modelData
-            visible: barVisible
+            visible: root.barVisible
         }
     }
-    UnifiedMenu { id: menu; shown: menuVisible }
-    LauncherMenu { id: launcher; shown: launcherVisible }
-    KeybindsOverlay { shown: keybindsVisible }
-    ClipboardOverlay { shown: clipboardVisible }
-    ThemeOverlay { shown: themesVisible }
-    MusicMenu { shown: musicVisible && !musicDetached }
+    UnifiedMenu { id: menu; shown: ui.menuVisible }
+    LauncherMenu { id: launcher; shown: ui.launcherVisible }
+    KeybindsOverlay { shown: ui.keybindsVisible }
+    ClipboardOverlay { shown: ui.clipboardVisible }
+    ThemeOverlay { shown: ui.themesVisible }
     LazyLoader {
-        active: musicDetached
+        active: root.musicUsed
+        MusicMenu {
+            // One turn later, or the first opening would skip its animation
+            property bool ready: false
+            Component.onCompleted: Qt.callLater(() => ready = true)
+            shown: ready && ui.musicVisible && !ui.musicDetached
+        }
+    }
+    LazyLoader {
+        active: ui.musicDetached
         MusicWindow {}
     }
-    Osd { suppressed: menuVisible }
+    Osd { id: osd; suppressed: ui.menuVisible }
     NotificationPopups {}
 
     // =========================================================================
     // System monitors (polling; see SystemMonitors.qml)
     // =========================================================================
 
-    SystemMonitors { id: monitors }
+    SystemMonitors {
+        id: monitors
+        menuActive: ui.menuVisible
+        gpuActive: ui.menuVisible && ui.menuPage === "pcinfo"
+    }
 
     // =========================================================================
     // Persistent State — bar position
@@ -171,9 +157,9 @@ ShellRoot {
         id: ipc
         target: "shell"
 
-        function toggleBar(): void { barVisible = !barVisible }
+        function toggleBar(): void { root.barVisible = !root.barVisible }
         function toggleBarPosition(): void {
-            barVisible = false;
+            root.barVisible = false;
             Config.toggleBarPosition();
             barPositionFile.setText(Config.barPosition + "\n");
             barRepositionTimer.start();
@@ -188,59 +174,59 @@ ShellRoot {
         }
         // The hotkeys' feedback: still and just started look the same
         function notifyWallpaper(): void {
-            Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--transient", "--urgency=low", "-t", "1500",
-                "󰸉 Wallpaper: " + Appearance.wallpaperLabel]);
+            osd.showText("󰸉", "Wallpaper: " + Appearance.wallpaperLabel);
         }
+        // Hotkey feedback from scripts, in the volume / brightness OSD
+        function osdText(icon: string, text: string): void { osd.showText(icon, text) }
         function cycleTheme(): void { switchTheme("next") }
         function switchTheme(themeId: string): void { Quickshell.execDetached([Config.binDir + "/theme-switch", themeId]) }
 
         // Same page while open = close; other page = morph in place.
         function openMenu(page: string): void {
-            if (menuVisible && menu.currentPage === page) { menuVisible = false; return; }
-            menuPage = page;
-            if (menuVisible) { menu.setPage(page); return; }
+            if (ui.menuVisible && menu.currentPage === page) { ui.menuVisible = false; return; }
+            ui.menuPage = page;
+            if (ui.menuVisible) { menu.setPage(page); return; }
             menu.currentPage = page;
             if (page === "tray") menu.resetTrayPage();
-            menuVisible = true;
+            ui.menuVisible = true;
         }
-        function closeMenu(): void { menuVisible = false; }
+        function closeMenu(): void { ui.menuVisible = false; }
         function toggleMenu(): void {
-            if (menuVisible) menuVisible = false;
-            else { menu.currentPage = "all"; menuPage = "all"; menuVisible = true; }
+            if (ui.menuVisible) ui.menuVisible = false;
+            else { menu.currentPage = "all"; ui.menuPage = "all"; ui.menuVisible = true; }
         }
 
         // Open the menu's tray page straight to one SNI item's menu (used by
         // the bar-pinned update icon).
         function openTrayItem(itemId: string): void {
-            menuPage = "tray";
-            if (!menuVisible) { menu.currentPage = "tray"; menuVisible = true; }
+            ui.menuPage = "tray";
+            if (!ui.menuVisible) { menu.currentPage = "tray"; ui.menuVisible = true; }
             menu.openTrayItemMenu(itemId);
         }
 
-        function toggleLauncher(): void { if (launcherVisible) launcherVisible = false; else { launcherQuery = ""; launcherVisible = true; } }
+        function toggleLauncher(): void { ui.launcherVisible = !ui.launcherVisible; }
         function openLauncherCommands(): void {
-            launcherQuery = ":";
-            if (launcherVisible) launcher.prefill(":");
-            else { launcher.openWith = ":"; launcherVisible = true; }
+            if (ui.launcherVisible) launcher.prefill(":");
+            else { launcher.openWith = ":"; ui.launcherVisible = true; }
         }
-        function closeLauncher(): void { launcherVisible = false; }
+        function closeLauncher(): void { ui.launcherVisible = false; }
 
-        function toggleKeybinds(): void  { keybindsVisible = !keybindsVisible; }
-        function closeKeybinds(): void   { keybindsVisible = false; }
-        function toggleClipboard(): void { clipboardVisible = !clipboardVisible; }
-        function closeClipboard(): void  { clipboardVisible = false; }
-        function toggleThemes(): void    { themesVisible = !themesVisible; }
-        function closeThemes(): void     { themesVisible = false; }
+        function toggleKeybinds(): void  { ui.keybindsVisible = !ui.keybindsVisible; }
+        function closeKeybinds(): void   { ui.keybindsVisible = false; }
+        function toggleClipboard(): void { ui.clipboardVisible = !ui.clipboardVisible; }
+        function closeClipboard(): void  { ui.clipboardVisible = false; }
+        function toggleThemes(): void    { ui.themesVisible = !ui.themesVisible; }
+        function closeThemes(): void     { ui.themesVisible = false; }
         function toggleMusic(): void {
             // Detached: the window stays where it is; SUPER+M brings focus to it.
-            if (musicDetached)
+            if (ui.musicDetached)
                 Hyprland.dispatch("hl.dsp.focus({ window = \"title:^(Music - Quickshell)$\" })");
-            else musicVisible = !musicVisible;
+            else ui.musicVisible = !ui.musicVisible;
         }
-        function closeMusic(): void      { musicVisible = false; }
-        function detachMusic(): void     { musicVisible = false; musicDetached = true; }
-        function attachMusic(): void     { musicDetached = false; musicVisible = true; }
-        function musicWindowClosed(): void { musicDetached = false; }
+        function closeMusic(): void      { ui.musicVisible = false; }
+        function detachMusic(): void     { ui.musicVisible = false; ui.musicDetached = true; }
+        function attachMusic(): void     { ui.musicDetached = false; ui.musicVisible = true; }
+        function musicWindowClosed(): void { ui.musicDetached = false; }
 
         function mediaToggle(): void  { Music.toggle() }
         function mediaNext(): void    { Music.next() }
@@ -248,9 +234,9 @@ ShellRoot {
 
         // Agent / scripts: open (never toggles closed), play by name, volume.
         function openMusic(): void {
-            if (musicDetached)
+            if (ui.musicDetached)
                 Hyprland.dispatch("hl.dsp.focus({ window = \"title:^(Music - Quickshell)$\" })");
-            else musicVisible = true;
+            else ui.musicVisible = true;
         }
         function musicPlay(query: string): void { Music.playQuery(query) }
         function musicStatus(): string          { return Music.queryStatus }
@@ -265,5 +251,5 @@ ShellRoot {
         function refreshAll(): void          { monitors.refreshAll() }
     }
 
-    Timer { id: barRepositionTimer; interval: 50; repeat: false; onTriggered: barVisible = true }
+    Timer { id: barRepositionTimer; interval: 50; repeat: false; onTriggered: root.barVisible = true }
 }

@@ -3,7 +3,7 @@ import "../../globals"
 import "../controls"
 
 // Text entries of the clipboard overlay: up to three lines each, keyboard
-// cursor = selectedIndex. Click = paste, right-click or × = delete.
+// cursor = selectedIndex. Click = copy, right-click or × = delete.
 Item {
     id: root
 

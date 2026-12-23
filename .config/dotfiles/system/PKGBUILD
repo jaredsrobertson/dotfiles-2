@@ -4,7 +4,7 @@
 # anyway; the number is for `pacman -Q`).
 pkgname=dotfiles-system
 pkgver=1
-pkgrel=4
+pkgrel=5
 pkgdesc="Root helpers, sudoers rule, SDDM greeter and system config for the dotfiles"
 arch=(any)
 url="https://github.com/jaredsrobertson/dotfiles-2"

@@ -6,7 +6,6 @@
 #   theme-switch next         # Cycle to next theme
 #   theme-switch prev         # Cycle to previous theme
 #   theme-switch <theme-id>   # Set specific theme (e.g. "tokyo-night")
-#   theme-switch <theme-id> --accent '#ff00ff'   # Override accent (AMOLED)
 #   theme-switch --seed       # Generate the current theme's config files only
 #                             # (Hyprland, QuickShell, kitty, hyprlock): no
 #                             # wallpaper, no sudo, no IPC. Run by `dots apply`
@@ -98,7 +97,7 @@ get_index() {
 # ---------------------------------------------------------------------------
 
 generate_resolved_colors() {
-    # Resolved palette (post-accent-override). QuickShell watches the live
+    # Resolved palette. QuickShell watches the live
     # file (FileView) and applies it in one step, so this is STAGED here and
     # renamed into place by commit_switch, together with everything else.
     cat > "$RESOLVED_COLORS.tmp" << RESOLVEDEOF
@@ -417,7 +416,6 @@ case "${1:-}" in
     *) exec 9> "${XDG_RUNTIME_DIR:-/tmp}/theme-switch.lock"; flock 9 ;;
 esac
 
-ACCENT_OVERRIDE=""
 TARGET=""
 SEED=false
 GREETER=false
@@ -462,11 +460,7 @@ case "${1:-}" in
         ;;
     *)
         TARGET="$1"
-        if [[ "${2:-}" == "--accent" && -n "${3:-}" ]]; then
-            ACCENT_OVERRIDE="$3"
-        elif [[ "${2:-}" == "--seed" ]]; then
-            SEED=true
-        fi
+        [[ "${2:-}" == "--seed" ]] && SEED=true
         ;;
 esac
 
@@ -492,10 +486,6 @@ eval "$(jq -r '
     "icon_theme=" + (.apps.icon_theme | @sh),
     "cursor_theme=" + (.apps.cursor_theme | @sh)
 ' "$THEME_FILE")"
-
-if [[ -n "$ACCENT_OVERRIDE" ]]; then
-    accent="$ACCENT_OVERRIDE"
-fi
 
 # Ensure the state and generated-file directories exist
 mkdir -p "$STATE_DIR" "${STATE_FILE%/*}" "$HOME/.config/hypr/theme"

@@ -141,6 +141,13 @@ Column {
             }
         }
 
+        ActionButton {
+            visible: Notifs.history.length > 0
+            width: parent.width; height: Config.controlSm
+            text: "Clear"
+            onClicked: Notifs.clearHistory()
+        }
+
         Label {
             visible: Notifs.history.length === 0
             text: "No recent notifications"

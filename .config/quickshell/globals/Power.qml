@@ -21,6 +21,10 @@ Singleton {
     id: root
 
     property string mode: "balanced"     // low | balanced | max
+    // Battery percent for the warning and the critical alert, and for red in the
+    // bar and menu: earlier in the modes that drain faster.
+    readonly property int batteryLow: ({ max: 35, balanced: 25 })[mode] || 20
+    readonly property int batteryCritical: ({ max: 20, balanced: 15 })[mode] || 10
     property bool gaming: false
     property bool stayAwake: false       // session only, not persisted
     property string mux: ""              // hybrid | discrete

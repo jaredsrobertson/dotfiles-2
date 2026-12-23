@@ -47,6 +47,7 @@ Rectangle {
 
                 TextInput {
                     id: usernameField
+                    text: userModel.lastUser
                     anchors.fill: parent
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
@@ -130,12 +131,14 @@ Rectangle {
     // Login Logic
     // =========================================================================
 
+    // The uwsm session when there is one (what the dotfiles expect), else the
+    // last one used. Role: SDDM's SessionModel::FileRole.
     property int sessionIndex: {
         for (var i = 0; i < sessionModel.rowCount(); i++) {
-            var name = sessionModel.data(sessionModel.index(i, 0), Qt.DisplayRole);
-            if (name && name.toLowerCase().indexOf("hyprland") >= 0) return i;
+            var file = String(sessionModel.data(sessionModel.index(i, 0), Qt.UserRole + 2) || "");
+            if (file.indexOf("uwsm") >= 0) return i;
         }
-        return 0;
+        return Math.max(0, sessionModel.lastIndex);
     }
 
     function attemptLogin() {
@@ -177,7 +180,7 @@ Rectangle {
     Timer {
         id: focusTimer
         interval: 200
-        onTriggered: usernameField.forceActiveFocus()
+        onTriggered: (usernameField.text ? passwordField : usernameField).forceActiveFocus()
     }
 
     MouseArea {

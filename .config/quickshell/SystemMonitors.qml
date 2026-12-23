@@ -118,14 +118,12 @@ Item {
     Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true; onTriggered: cpuTemp.running = true }
 
     // --- Every minute: battery warnings, calendar date ---
-    // Warn earlier in the modes that drain faster. One notification per
-    // threshold until the level recovers or the charger is plugged in.
-    readonly property var battThresholds: ({ max: [35, 20], balanced: [25, 15] })[Power.mode] || [20, 10]
+    // Thresholds: Power.qml. One notification per threshold until the level recovers or the charger is plugged in.
     property int _notified: -1
 
     function batteryCheck() {
         if (!SystemState.hasBattery) return;
-        let level = SystemState.battPercent, warn = battThresholds[0], crit = battThresholds[1];
+        let level = SystemState.battPercent, warn = Power.batteryLow, crit = Power.batteryCritical;
         if (SystemState.isCharging || level > warn) { _notified = -1; return; }
         if (level <= 0) return;
         let critical = level <= crit, mark = critical ? crit : warn;
