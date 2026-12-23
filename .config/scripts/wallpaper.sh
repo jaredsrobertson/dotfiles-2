@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# wallpaper.sh — generated wallpaper (seeded blob design in theme colors)
+# wallpaper.sh — generated wallpaper (seeded design in theme colors)
 #
 #   wallpaper.sh new            new design (SUPER+W); from solid: animated
 #   wallpaper.sh solid | generated | animated
@@ -9,7 +9,7 @@
 #                               color the design (rendered on a miss), print
 #                               the colored file; does not show it
 #
-# A design (wallpaper-gen.py, ~0.4 s) depends only on seed + screen size and
+# A design (wallpaper-gen.py, under 1 s) depends only on seed + screen size and
 # is cached. Coloring it (wallpaper-color.py) only swaps the PNG palette,
 # ~10 ms, so theme-switch recolors the current design in its prepare step and
 # cross-fades it in with the rest of the switch.

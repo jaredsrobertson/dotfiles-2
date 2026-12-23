@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import "../../globals"
 
-// Blob wallpaper, still or moving: a layer between awww and the windows, not
+// Generated wallpaper, still or moving: a layer between awww and the windows, not
 // mapped while the wallpaper is solid. A still frame costs nothing: no redraws.
 // awww keeps the design's first frame underneath, so there is always a
 // wallpaper: at login, and while QuickShell restarts.
@@ -42,7 +42,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    BlobScene {
+    WallpaperScene {
         id: scene
         anchors.fill: parent
         design: Appearance.design

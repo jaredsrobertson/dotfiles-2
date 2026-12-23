@@ -48,7 +48,7 @@ ShellRoot {
     // Components
     // =========================================================================
 
-    // Blob wallpaper, one per monitor (not mapped while solid)
+    // Generated wallpaper, one per monitor (not mapped while solid)
     Variants {
         model: Quickshell.screens
         Wallpaper {

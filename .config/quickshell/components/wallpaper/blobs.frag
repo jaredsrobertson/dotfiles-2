@@ -1,5 +1,5 @@
 #version 440
-// Animated wallpaper, one frame. Same formulas as scripts/wallpaper-gen.py (keep
+// Animated wallpaper, one frame. Same formulas as scripts/wallpaper/blobs.py (keep
 // them in step): d = 1/sqrt(sum of blob fields), blob inside d = 1, rings at
 // fixed levels of d. Units: physical pixels.
 //

@@ -1,14 +1,14 @@
 import QtQuick
 import "../../globals"
 
-// The wallpaper's blobs, still or moving, and every change between pictures.
+// The wallpaper's design, still or moving, and every change between pictures.
 //
 // Still and animated are the same picture with the clock stopped or running,
 // so switching between them reloads nothing. The frame is remembered while the
 // wallpaper is solid. A new design starts at t = 0, the picture awww has.
 //
-//   solid -> blobs     fade in from the flat color
-//   blobs -> solid     fade out, then `shown` goes false
+//   solid -> design    fade in from the flat color
+//   design -> solid    fade out, then `shown` goes false
 //   new design         cross-fade
 //   QuickShell start   no fade: awww already shows this picture
 Item {
@@ -88,7 +88,7 @@ Item {
 
     Rectangle { anchors.fill: parent; color: Theme.desktop }
 
-    BlobView {
+    DesignView {
         anchors.fill: parent
         visible: root._next !== null
         design: root._next
@@ -97,7 +97,7 @@ Item {
         accent: Theme.accent
     }
 
-    BlobView {
+    DesignView {
         id: front
         anchors.fill: parent
         design: root._front
