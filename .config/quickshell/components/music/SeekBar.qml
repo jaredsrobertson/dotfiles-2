@@ -7,7 +7,7 @@ import "../controls"
 // total time; a sweep while a track loads.
 Item {
     id: root
-    height: 34
+    height: Config.sliderHeight + Config.iconMd + 2
 
     // Preview while the knob is held: one seek on release, not per pixel.
     property bool _dragging: false
@@ -18,12 +18,12 @@ Item {
 
     Item {
         id: track
-        anchors.top: parent.top; width: parent.width; height: 16
+        anchors.top: parent.top; width: parent.width; height: Config.sliderHeight
 
         Rectangle {
             id: groove
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width; height: seekMa.containsMouse || root._dragging ? 6 : 4; radius: height / 2
+            width: parent.width; height: seekMa.containsMouse || root._dragging ? Config.trackHeight + 2 : Config.trackHeight; radius: height / 2
             color: Theme.trackColor
             Behavior on height { Anim { duration: Config.animFast } }
 
@@ -48,14 +48,14 @@ Item {
             visible: Music.duration > 0 && !Music.loading
             x: (parent.width - width) * root.fraction
             anchors.verticalCenter: parent.verticalCenter
-            width: seekMa.containsMouse || root._dragging ? 14 : 10; height: width; radius: width / 2
+            width: seekMa.containsMouse || root._dragging ? Config.iconSm : Config.gapItem + 2; height: width; radius: width / 2
             color: root._dragging ? Theme.accent : Theme.fg
             Behavior on width { Anim { duration: Config.animFast } }
         }
 
         MouseArea {
             id: seekMa
-            anchors.fill: parent; anchors.topMargin: -4; anchors.bottomMargin: -4
+            anchors.fill: parent; anchors.topMargin: -Config.gapTight; anchors.bottomMargin: -Config.gapTight
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             enabled: Music.duration > 0 && !Music.loading
             preventStealing: true
@@ -67,16 +67,16 @@ Item {
         }
     }
 
-    Text {
+    Label {
         anchors.left: parent.left; anchors.bottom: parent.bottom
         text: Util.clock(root.shownSec)
         color: root._dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+        size: Config.textMeta
     }
-    Text {
+    Label {
         anchors.right: parent.right; anchors.bottom: parent.bottom
         text: Music.duration > 0 ? Util.clock(Music.duration) : "–:––"
         color: Theme.fgAlpha(Config.alphaMeta)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+        size: Config.textMeta
     }
 }

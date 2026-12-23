@@ -18,7 +18,7 @@ Rectangle {
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
     Row {
-        anchors.centerIn: parent; spacing: 6
+        anchors.centerIn: parent; spacing: Config.gapItem
         Glyph { text: root.icon; size: root.iconSize; color: root.iconColor; anchors.verticalCenter: parent.verticalCenter }
         Label {
             text: root.label; bold: root.selected

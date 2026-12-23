@@ -15,16 +15,16 @@ Rectangle {
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top; anchors.topMargin: 10; spacing: 8
-        Text {
+        anchors.top: parent.top; anchors.topMargin: Config.gapItem; spacing: Config.gapItem
+        Glyph {
             anchors.horizontalCenter: parent.horizontalCenter
             text: rl.icon; color: rlMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
+            size: Config.iconMd
         }
-        Text {
+        Glyph {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "󰅂"; color: Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
+            size: Config.textSmall
         }
     }
     MouseArea { id: rlMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rl.expand() }

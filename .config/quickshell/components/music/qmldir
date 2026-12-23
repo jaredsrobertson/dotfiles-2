@@ -21,3 +21,5 @@ CollapseButton 1.0 CollapseButton.qml
 SeekBar 1.0 SeekBar.qml
 Transport 1.0 Transport.qml
 VolumeRow 1.0 VolumeRow.qml
+Cover 1.0 Cover.qml
+RowBackground 1.0 RowBackground.qml

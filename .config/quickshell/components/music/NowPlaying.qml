@@ -20,15 +20,13 @@ Item {
     signal toggleDetach()
 
     readonly property bool wide: width > 460
-    readonly property bool ring: MusicView.visStyle === "ring"
-    // Strip visualizer under the cover; the ring style draws around the cover instead
-    readonly property real visHeight: ring ? 0 : (wide ? 84 : 28)
+    readonly property real visHeight: wide ? 84 : 28
     readonly property bool visRunning: active && Music.playback === "playing" && !Music.loading
     readonly property real ctrlWidth: wide ? Math.min(width, 560) : width
     // Everything but the cover, top to bottom (header, gaps, rows, device button).
     readonly property real fixedHeight: header.height + Config.gapBlock
         + Config.gapItem + visHeight + Config.gapBlock + info.height + Config.gapBlock
-        + seek.height + 8 + transport.height + Config.gapBlock + volRow.height
+        + seek.height + Config.gapItem + transport.height + Config.gapBlock + volRow.height
         + Config.gapBlock + deviceBtn.height
     readonly property real artSize: Math.max(96, Math.min(wide ? width * 0.62 : width,
                                                           height - fixedHeight))
@@ -39,56 +37,39 @@ Item {
 
     // Player block (cover -> volume) sits centered between header and device button.
     readonly property real blockHeight: art.height + Config.gapItem + visHeight + Config.gapBlock
-        + info.height + Config.gapBlock + seek.height + 8 + transport.height
+        + info.height + Config.gapBlock + seek.height + Config.gapItem + transport.height
         + Config.gapBlock + volRow.height
-
-    component HeaderBtn: Rectangle {
-        id: hb
-        property string icon: ""
-        property string tip: ""
-        property string tipAlign: "start"
-        property bool lit: false
-        signal clicked()
-        width: 32; height: 28; radius: height / 2
-        color: hbMa.containsMouse || lit ? Theme.hoverBg : "transparent"
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-        Text {
-            anchors.centerIn: parent; text: hb.icon
-            color: hb.lit || hbMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-        }
-        MouseArea { id: hbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hb.clicked() }
-        Tooltip { text: hb.tip; shown: hbMa.containsMouse; side: "below"; align: hb.tipAlign }
-    }
 
     // --- Header: focus, window, collapse ---
     Item {
         id: header
         anchors.top: parent.top
-        width: parent.width; height: 28
+        width: parent.width; height: Config.buttonRound
         Row {
-            spacing: 4
-            HeaderBtn {
-                icon: MusicView.focusMode ? "󰊔" : "󰊓"
+            spacing: Config.gapTight
+            IconButton {
+                glyph: MusicView.focusMode ? "󰊔" : "󰊓"
+                tipAlign: "start"
                 tip: MusicView.focusMode ? "Exit focus  (Ctrl F)" : "Focus  (Ctrl F)"
                 lit: MusicView.focusMode
                 onClicked: root.toggleFocus()
             }
-            HeaderBtn {
-                icon: root.detached ? "󰘕" : "󰏌"
+            IconButton {
+                glyph: root.detached ? "󰘕" : "󰏌"
+                tipAlign: "start"
                 tip: root.detached ? "Back to overlay" : "Open as window"
                 onClicked: root.toggleDetach()
             }
         }
-        HeaderBtn {
+        IconButton {
             anchors.right: parent.right
             visible: root.canCollapse && !MusicView.focusMode
-            icon: "󰅁"; tip: "Collapse"; tipAlign: "end"
+            glyph: "󰅁"; tip: "Collapse"; tipAlign: "end"
             onClicked: root.collapse()
         }
     }
 
-    // --- Cover (round inside the spectrum ring when the ring style is on) ---
+    // --- Cover ---
     Item {
         id: art
         anchors.top: header.bottom
@@ -97,23 +78,12 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.artSize; height: width
 
-        Visualizer {
-            anchors.fill: parent
-            visible: root.ring
-            style: "ring"
-            ringInner: cover.width / 2
-            running: root.ring && root.visRunning
-            onClicked: MusicView.cycleVis()
-        }
-
-        // ClippingRectangle: clips the image to the rounded corners / circle
+        // ClippingRectangle: clips the image to the rounded corners
         ClippingRectangle {
             id: cover
-            anchors.centerIn: parent
-            width: root.ring ? parent.width * 0.66 : parent.width; height: width
-            radius: root.ring ? width / 2 : Config.radiusCard
+            anchors.fill: parent
+            radius: Config.radiusCard
             color: Theme.cardBg
-            Behavior on width { Anim {} }
 
             Image {
                 id: albumArt; anchors.fill: parent
@@ -125,13 +95,13 @@ Item {
             }
 
             Column {
-                anchors.centerIn: parent; spacing: 4
+                anchors.centerIn: parent; spacing: Config.gapTight
                 visible: albumArt.status !== Image.Ready && !Music.loading
-                Text {
+                Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Music.source === "yt" ? "󰗃" : "󰎈"
                     color: Theme.fgAlpha(Config.alphaMuted)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.displayLg
+                    size: Config.displayLg
                 }
             }
 
@@ -140,10 +110,10 @@ Item {
                 anchors.fill: parent; radius: cover.radius
                 visible: Music.loading
                 color: Theme.bgAlpha(0.6)
-                Text {
+                Label {
                     anchors.centerIn: parent
                     text: "Loading…"; color: Theme.accent
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textHeader; font.weight: Font.DemiBold
+                    size: Config.textHeader; bold: true
                     SequentialAnimation on opacity {
                         running: Music.loading; loops: Animation.Infinite
                         NumberAnimation { from: 1.0; to: 0.35; duration: Config.animPulse; easing.type: Easing.InOutQuad }
@@ -154,31 +124,29 @@ Item {
 
             // Source badge
             Rectangle {
-                anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 10
-                visible: Music.source !== "" && !Music.loading && !root.ring
-                width: srcText.implicitWidth + 14; height: 20; radius: height / 2
+                anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: Config.gapItem
+                visible: Music.source !== "" && !Music.loading
+                width: srcText.implicitWidth + 2 * Config.gapItem; height: Config.controlSm - Config.gapTight; radius: height / 2
                 color: Theme.bgAlpha(0.75)
-                Text {
+                Label {
                     id: srcText; anchors.centerIn: parent
                     text: Music.source === "yt" ? "󰗃 YouTube" : "󰓇 Spotify"
                     color: Music.source === "yt" ? Theme.red : Theme.green
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textBadge; font.weight: Font.DemiBold
+                    size: Config.textBadge; bold: true
                 }
             }
         }
     }
 
-    // --- Visualizer strip (click to change style) ---
+    // --- Visualizer ---
     Visualizer {
         id: vis
-        anchors.top: art.bottom; anchors.topMargin: root.ring ? 0 : Config.gapItem
+        anchors.top: art.bottom; anchors.topMargin: Config.gapItem
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.wide ? parent.width : root.artSize
         height: root.visHeight
-        visible: !root.ring
         spacing: root.wide ? 3 : 2
-        running: !root.ring && root.visRunning
-        onClicked: MusicView.cycleVis()
+        running: root.visRunning
     }
 
     // --- Track info + like ---
@@ -186,7 +154,7 @@ Item {
         id: info
         anchors.top: vis.bottom; anchors.topMargin: Config.gapBlock
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.ctrlWidth; spacing: 3
+        width: root.ctrlWidth; spacing: 2
 
         // Title + heart: heart right after the title (centered row when wide)
         Item {
@@ -194,19 +162,18 @@ Item {
             Row {
                 id: titleRow
                 x: root.wide ? (parent.width - width) / 2 : 0
-                spacing: 8
-                Text {
+                spacing: Config.gapItem
+                Label {
                     id: titleText
                     width: root.wide ? Math.min(implicitWidth, info.width - 32)
                                      : info.width - (likeBtn.visible ? 32 : 0)
-                    elide: Text.ElideRight; maximumLineCount: 1
+                    maximumLineCount: 1
                     text: root.idle ? "Nothing playing" : Music.title
-                    textFormat: Text.PlainText
                     color: root.idle ? Theme.fgAlpha(Config.alphaSecondary) : Theme.fg
-                    font.family: Theme.fontFamily; font.pixelSize: root.wide ? 20 : 17; font.weight: Font.DemiBold
+                    size: root.wide ? Config.iconLg : Config.textHeader; bold: true
                 }
                 // Like / unlike (Spotify tracks)
-                Text {
+                Glyph {
                     id: likeBtn
                     anchors.verticalCenter: titleText.verticalCenter
                     visible: !root.idle && Music.source === "spotify"
@@ -214,11 +181,11 @@ Item {
                     text: Music.liked === true ? "󰋑" : "󰋕"
                     color: Music.liked === true ? Theme.accent
                          : likeMa.containsMouse ? Theme.fg : Theme.fgAlpha(Config.alphaSecondary)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.iconLg
+                    size: Config.iconLg
                     scale: likeMa.pressed ? 0.85 : 1
                     Behavior on scale { Anim { duration: Config.animFast } }
                     MouseArea {
-                        id: likeMa; anchors.fill: parent; anchors.margins: -6
+                        id: likeMa; anchors.fill: parent; anchors.margins: -Config.gapTight
                         hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: Music.toggleLike()
                     }
@@ -267,7 +234,7 @@ Item {
 
     Transport {
         id: transport
-        anchors.top: seek.bottom; anchors.topMargin: 8
+        anchors.top: seek.bottom; anchors.topMargin: Config.gapItem
         anchors.horizontalCenter: parent.horizontalCenter
     }
 
@@ -283,32 +250,32 @@ Item {
         id: deviceBtn
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.ctrlWidth; height: 36; radius: height / 2
+        width: root.ctrlWidth; height: Config.inputHeight; radius: height / 2
         color: devMa.containsMouse || devicePicker.visible ? Theme.hoverBg : Theme.cardBg
         border.color: Music.deviceRemote ? Theme.green : "transparent"; border.width: 1
         Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
         Row {
-            anchors.left: parent.left; anchors.leftMargin: 14
-            anchors.right: parent.right; anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter; spacing: 8
-            Text {
+            anchors.left: parent.left; anchors.leftMargin: Config.gapBlock
+            anchors.right: parent.right; anchors.rightMargin: Config.gapBlock
+            anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapItem
+            Glyph {
                 text: Music.deviceRemote ? "󰓃" : "󰌢"
                 color: Music.deviceRemote ? Theme.green : Theme.fgAlpha(Config.alphaSecondary)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                size: Config.iconSm
                 anchors.verticalCenter: parent.verticalCenter
             }
-            Text {
-                width: parent.width - 50; elide: Text.ElideRight
+            Label {
+                width: parent.width - 50
                 text: (Music.deviceRemote ? "Playing on " : "") + Music.deviceName
                 color: Music.deviceRemote ? Theme.green : Theme.fg
-                font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
+                size: Config.textSmall
                 anchors.verticalCenter: parent.verticalCenter
             }
-            Text {
+            Glyph {
                 text: devicePicker.visible ? "󰅃" : "󰅀"
                 color: Theme.fgAlpha(Config.alphaMeta)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                size: Config.iconSm
                 anchors.verticalCenter: parent.verticalCenter
             }
         }

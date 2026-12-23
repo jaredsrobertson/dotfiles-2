@@ -62,7 +62,7 @@ Item {
         anchors.fill: parent
         visible: root.state_ === "synced"
         model: root.lines.length
-        clip: true; spacing: 4
+        clip: true; spacing: Config.gapTight
         boundsBehavior: Flickable.StopAtBounds
         highlightRangeMode: ListView.ApplyRange
         preferredHighlightBegin: height * 0.35
@@ -71,18 +71,17 @@ Item {
         header: Item { width: 1; height: syncedList.height * 0.3 }
         footer: Item { width: 1; height: syncedList.height * 0.5 }
 
-        delegate: Text {
+        delegate: Label {
             required property int index
             width: ListView.view.width
             property bool current: index === root.currentLine
             property bool past: index < root.currentLine
-            text: root.lines[index][1] || "♪"; textFormat: Text.PlainText
+            text: root.lines[index][1] || "♪"
             wrapMode: Text.WordWrap
             color: current ? Theme.accent : Theme.fgAlpha(past ? Config.alphaMuted : Config.alphaSecondary)
-            font.family: Theme.fontFamily
-            font.pixelSize: current ? 18 : 16
-            font.weight: current ? Font.DemiBold : Font.Normal
-            topPadding: 4; bottomPadding: 4
+            size: current ? Config.textHeader + 2 : Config.textHeader
+            bold: current
+            topPadding: Config.gapTight; bottomPadding: Config.gapTight
             Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim { duration: Config.animNormal } }
             MouseArea {
                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -97,27 +96,27 @@ Item {
         SmoothScroll { flickable: plainFlick }
         anchors.fill: parent
         visible: root.state_ === "plain"
-        contentHeight: plainText.implicitHeight + 40
+        contentHeight: plainText.implicitHeight + 2 * Config.overlayPadding
         clip: true; boundsBehavior: Flickable.StopAtBounds
-        Text {
+        Label {
             id: plainText
-            width: parent.width; topPadding: 12
-            text: root.plain; textFormat: Text.PlainText; wrapMode: Text.WordWrap; lineHeight: 1.35
+            width: parent.width; topPadding: Config.gapBlock
+            text: root.plain; wrapMode: Text.WordWrap; lineHeight: 1.35
             color: Theme.fgAlpha(Config.alphaBarIcon)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+            size: Config.textBody
         }
     }
 
     // --- Messages ---
     Column {
-        anchors.centerIn: parent; spacing: 6
+        anchors.centerIn: parent; spacing: Config.gapItem
         visible: root.state_ !== "synced" && root.state_ !== "plain"
-        Text {
+        Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.state_ === "instrumental" ? "󰝚" : "󰍬"
-            color: Theme.fgAlpha(Config.alphaMuted); font.family: Theme.fontFamily; font.pixelSize: Config.displaySm
+            color: Theme.fgAlpha(Config.alphaMuted); size: Config.displaySm
         }
-        Text {
+        Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
                 if (!Music.uri) return "Nothing playing";
@@ -130,21 +129,21 @@ Item {
                 return "";
             }
             color: Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+            size: Config.textBody
         }
-        Text {
+        Label {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.state_ === "error"
             text: "Retry"; color: retryMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textSmall; font.underline: true
-            MouseArea { id: retryMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.load() }
+            size: Config.textSmall; font.underline: true
+            MouseArea { id: retryMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.load() }
         }
     }
 
-    Text {
+    Label {
         anchors.bottom: parent.bottom; anchors.right: parent.right
         visible: root.state_ === "synced" || root.state_ === "plain"
         text: "lrclib.net"; color: Theme.fgAlpha(Config.alphaMuted)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textBadge
+        size: Config.textBadge
     }
 }

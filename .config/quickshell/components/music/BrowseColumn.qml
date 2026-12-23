@@ -21,7 +21,7 @@ Item {
     CollapseButton {
         id: collapseBtn
         anchors.right: parent.right; anchors.top: parent.top
-        icon: "󰅁"
+        glyph: "󰅁"
         onClicked: root.collapse()
     }
 
@@ -104,18 +104,9 @@ Item {
             onQueueTrack: function(uri) { root.browse.queueTrack(uri) }
         }
 
-        // More below: fade the bottom edge of the shown list
-        Rectangle {
-            anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
-            height: Config.controlSm; z: 10
-            visible: {
-                let lv = root.list.activeListView();
-                return lv && lv.visible && lv.contentHeight > lv.height && !lv.atYEnd;
-            }
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 1.0; color: Theme.panelBg }
-            }
+        ScrollFade {
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+            target: root.list.activeListView()
         }
     }
 }

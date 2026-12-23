@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Widgets
 import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
@@ -83,50 +82,59 @@ Item {
         }
     }
 
+    // A track of the open playlist, whole or filtered
+    Component {
+        id: playlistTrack
+        TrackDelegate {
+            required property int index
+            required property var model
+            width: ListView.view.width
+            trackName: model.name; trackArtist: model.artist
+            trackUri: model.uri; image: model.image
+            meta: model.duration > 0 ? Util.clock(model.duration) : ""
+            selected: root.selectionVisible && ListView.isCurrentItem
+            onPlayTrack: { ListView.view.currentIndex = index; root.playInPlaylist(model.uri, model.position) }
+            onQueueTrack: root.queueTrack(model.uri)
+        }
+    }
+
     // --- Header: status, or playlist title + actions ---
     Item {
         id: header
         anchors.top: parent.top
         width: parent.width
-        height: root.hasHeader ? (root.inPage ? 52 : 40) : (statusLine.text !== "" ? 26 : 0)
+        height: root.hasHeader ? (root.inPage ? Config.chipHeight : Config.notifIcon) : (statusLine.text !== "" ? Config.controlSm : 0)
         visible: height > 0
 
         Row {
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            anchors.right: chips.left; anchors.rightMargin: 8
-            spacing: 8
+            anchors.right: chips.left; anchors.rightMargin: Config.gapItem
+            spacing: Config.gapItem
             visible: root.hasHeader
 
-            Rectangle {
-                width: 28; height: 28; radius: height / 2
+            IconButton {
+                id: backBtn
                 anchors.verticalCenter: parent.verticalCenter
-                color: backMa.containsMouse ? Theme.hoverBg : "transparent"
-                Text { anchors.centerIn: parent; text: "󰅁"; color: Theme.fgAlpha(Config.alphaSecondary); font.family: Theme.fontFamily; font.pixelSize: Config.iconMd }
-                // Signal, not assignment: writing playlistView here would break
-                // the binding MusicMenu owns.
-                MouseArea { id: backMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.backToList() }
-                Tooltip { text: "Back  (Esc)"; shown: backMa.containsMouse; side: "below"; align: "start" }
+                glyph: "󰅁"; size: Config.iconMd
+                tip: "Back  (Esc)"; tipAlign: "start"
+                onClicked: root.backToList()
             }
             // Page image: round for artists
-            ClippingRectangle {
+            Cover {
+                id: pageCover
                 visible: root.inPage
-                width: 44; height: 44
+                size: Config.transportButton
                 anchors.verticalCenter: parent.verticalCenter
-                radius: root.playlistView === "artist" ? 22 : Config.radiusCard
-                color: Theme.cardBg
-                Image {
-                    anchors.fill: parent; source: root.pageInfo.image || ""
-                    sourceSize.width: 88; sourceSize.height: 88
-                    fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true
-                }
+                round: root.playlistView === "artist"
+                source: root.pageInfo.image || ""
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 36 - (root.inPage ? 52 : 0)
-                Text {
-                    text: root.inPage ? (root.pageInfo.name || "") : root.selectedName; textFormat: Text.PlainText; color: Theme.fg
-                    font.family: Theme.fontFamily; font.pixelSize: root.inPage ? Config.textHeader : Config.textBody; font.weight: Font.DemiBold
-                    width: parent.width; elide: Text.ElideRight
+                width: parent.width - backBtn.width - Config.gapItem - (root.inPage ? pageCover.width + Config.gapItem : 0)
+                Label {
+                    text: root.inPage ? (root.pageInfo.name || "") : root.selectedName
+                    size: root.inPage ? Config.textHeader : Config.textBody; bold: true
+                    width: parent.width
                 }
                 LinkLine {
                     id: pageSub
@@ -153,7 +161,7 @@ Item {
         }
 
         // Status only: loading, searching, nothing found, errors (no counts)
-        Text {
+        Label {
             id: statusLine
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
             visible: !root.hasHeader
@@ -165,14 +173,14 @@ Item {
                 return "";
             }
             color: root.error ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-            width: root.width; elide: Text.ElideRight
+            size: Config.textMeta
+            width: root.width
         }
 
         Row {
             id: chips
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            spacing: Config.gapItem
             visible: root.hasHeader
 
             Repeater {
@@ -184,13 +192,13 @@ Item {
                 Rectangle {
                     required property var modelData
                     visible: modelData.act !== "now" || (Music.uri !== "" && root.playlistView !== "artist")
-                    width: chipRow.implicitWidth + 16; height: 26; radius: height / 2
+                    width: chipRow.implicitWidth + 2 * Config.gapItem; height: Config.buttonRound; radius: height / 2
                     color: modelData.act === "play" ? (chipMa.containsMouse ? Theme.accent : Theme.accentAlpha(0.85))
                          : (chipMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
                     Row {
-                        id: chipRow; anchors.centerIn: parent; spacing: 4
-                        Text { text: modelData.icon; color: modelData.act === "play" ? Theme.bg : Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Config.iconSm; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: modelData.label; color: modelData.act === "play" ? Theme.bg : Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Config.textMeta; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        id: chipRow; anchors.centerIn: parent; spacing: Config.gapTight
+                        Glyph { text: modelData.icon; color: modelData.act === "play" ? Theme.bg : Theme.fg; size: Config.iconSm; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: modelData.label; color: modelData.act === "play" ? Theme.bg : Theme.fg; size: Config.textMeta; bold: true; anchors.verticalCenter: parent.verticalCenter }
                     }
                     MouseArea {
                         id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -228,61 +236,38 @@ Item {
                 required property string owner
                 required property int total
                 required property string image
-                width: ListView.view.width; height: 52
+                width: ListView.view.width; height: Config.chipHeight
                 property bool liked: uri === "spotify:liked"
                 property bool selected: root.selectionVisible && ListView.isCurrentItem
 
-                Rectangle {
-                    anchors.fill: parent; radius: Config.radiusControl
-                    color: plDel.selected ? Theme.hoverBg
-                         : plMa.containsMouse ? Theme.hoverBg : "transparent"
-                    border.color: plDel.selected ? Theme.accentAlpha(0.5) : "transparent"; border.width: 1
-                    Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-                }
+                RowBackground { selected: plDel.selected; hovered: plMa.containsMouse }
 
-                Rectangle {
+                Cover {
                     id: plCover
-                    anchors.left: parent.left; anchors.leftMargin: 6
+                    anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 40; height: 40; radius: Config.radiusCard; clip: true
-                    gradient: plDel.liked ? likedGrad : null
-                    color: Theme.cardBg
-                    Gradient {
-                        id: likedGrad
-                        GradientStop { position: 0.0; color: Theme.accent }
-                        GradientStop { position: 1.0; color: Theme.accentAlpha(0.35) }
-                    }
-                    Image {
-                        id: plImg; anchors.fill: parent
-                        source: plDel.image
-                        sourceSize.width: 80; sourceSize.height: 80
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true; cache: true; smooth: true
-                        visible: status === Image.Ready
-                    }
-                    Text {
-                        anchors.centerIn: parent; visible: !plImg.visible
-                        text: plDel.liked ? "󰋑" : "󰲸"
-                        color: plDel.liked ? Theme.bg : Theme.fgAlpha(Config.alphaSecondary)
-                        font.family: Theme.fontFamily; font.pixelSize: Config.iconLg
-                    }
+                    size: Config.transportButton
+                    source: plDel.image
+                    color: plDel.liked ? Theme.accent : Theme.cardBg
+                    glyph: plDel.liked ? "󰋑" : "󰲸"
+                    glyphColor: plDel.liked ? Theme.bg : Theme.fgAlpha(Config.alphaSecondary)
                 }
 
                 Column {
-                    anchors.left: plCover.right; anchors.leftMargin: 12
-                    anchors.right: parent.right; anchors.rightMargin: 10
+                    anchors.left: plCover.right; anchors.leftMargin: Config.gapBlock
+                    anchors.right: parent.right; anchors.rightMargin: Config.gapItem
                     anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Text {
-                        width: parent.width; elide: Text.ElideRight
-                        text: plDel.name; textFormat: Text.PlainText
+                    Label {
+                        width: parent.width
+                        text: plDel.name
                         color: plMa.containsMouse || plDel.selected ? Theme.accent : Theme.fg
-                        font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                        size: Config.textBody
                     }
-                    Text {
-                        width: parent.width; elide: Text.ElideRight
+                    Label {
+                        width: parent.width
                         text: (plDel.owner ? "by " + plDel.owner + "  ·  " : "") + plDel.total + " tracks"
                         color: Theme.fgAlpha(Config.alphaMeta)
-                        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+                        size: Config.textMeta
                     }
                 }
 
@@ -310,25 +295,15 @@ Item {
                     root.loadMore();
             }
 
-            delegate: TrackDelegate {
-                required property int index
-                required property var model
-                width: ListView.view.width
-                trackName: model.name; trackArtist: model.artist
-                trackUri: model.uri; image: model.image
-                meta: model.duration > 0 ? Util.clock(model.duration) : ""
-                selected: root.selectionVisible && ListView.isCurrentItem
-                onPlayTrack: { ListView.view.currentIndex = index; root.playInPlaylist(model.uri, model.position) }
-                onQueueTrack: root.queueTrack(model.uri)
-            }
+            delegate: playlistTrack
 
             footer: Item {
                 width: ListView.view ? ListView.view.width : 0
-                height: root.loadingTracks && root.trackModel.count > 0 ? 32 : 0
-                Text {
+                height: root.loadingTracks && root.trackModel.count > 0 ? Config.rowHeight : 0
+                Label {
                     anchors.centerIn: parent; visible: parent.height > 0
                     text: "Loading more…"; color: Theme.fgAlpha(Config.alphaMuted)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+                    size: Config.textMeta
                 }
             }
         }
@@ -343,17 +318,7 @@ Item {
             spacing: 1; clip: true; reuseItems: true; interactive: false
             boundsBehavior: Flickable.StopAtBounds
 
-            delegate: TrackDelegate {
-                required property int index
-                required property var model
-                width: ListView.view.width
-                trackName: model.name; trackArtist: model.artist
-                trackUri: model.uri; image: model.image
-                meta: model.duration > 0 ? Util.clock(model.duration) : ""
-                selected: root.selectionVisible && ListView.isCurrentItem
-                onPlayTrack: { ListView.view.currentIndex = index; root.playInPlaylist(model.uri, model.position) }
-                onQueueTrack: root.queueTrack(model.uri)
-            }
+            delegate: playlistTrack
         }
 
         // --- Search: one ranked list ---

@@ -22,6 +22,8 @@ Item {
     onActiveChanged: { if (active) browseColumn.focusSearch(); else keys.selecting = false; }
     Component.onCompleted: if (active) browseColumn.focusSearch()
 
+    Binding { target: Music; property: "clockWanted"; value: true; when: root.active }
+
     MusicBrowse {
         id: browse
         active: root.active

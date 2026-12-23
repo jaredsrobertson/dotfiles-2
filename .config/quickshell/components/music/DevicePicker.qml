@@ -7,7 +7,7 @@ import "../controls"
 Rectangle {
     id: root
     visible: false
-    height: Math.min(list.contentHeight, 280) + header.height + 16
+    height: Math.min(list.contentHeight, 7 * Config.notifIcon) + header.height + 2 * Config.gapItem
     radius: Config.radiusPanel
     color: Theme.panelBg
     border.color: Theme.borderColor; border.width: 1
@@ -63,19 +63,19 @@ Rectangle {
     Item {
         id: header
         anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: 8; height: 26
-        Text {
-            anchors.left: parent.left; anchors.leftMargin: 6; anchors.verticalCenter: parent.verticalCenter
+        anchors.margins: Config.gapItem; height: Config.controlSm
+        Label {
+            anchors.left: parent.left; anchors.leftMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
             text: root.error ? root.error : (root.loading ? "Looking for devices…" : "Play Spotify on")
             color: root.error ? Theme.red : Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
-            width: parent.width - 30; elide: Text.ElideRight
+            size: Config.textMeta
+            width: parent.width - Config.rowHeight
         }
-        Text {
-            anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+        Glyph {
+            anchors.right: parent.right; anchors.rightMargin: Config.gapTight; anchors.verticalCenter: parent.verticalCenter
             text: "󰑐"; color: refMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
-            MouseArea { id: refMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.refresh() }
+            size: Config.textSmall
+            MouseArea { id: refMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.refresh() }
         }
     }
 
@@ -83,7 +83,7 @@ Rectangle {
         id: list
         SmoothScroll { flickable: list }
         anchors.top: header.bottom; anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: parent.bottom; anchors.margins: 8; anchors.topMargin: 2
+        anchors.bottom: parent.bottom; anchors.margins: Config.gapItem; anchors.topMargin: 2
         model: devModel; clip: true; spacing: 2
         boundsBehavior: Flickable.StopAtBounds
 
@@ -93,38 +93,37 @@ Rectangle {
             required property string type
             required property bool current
             required property bool local
-            width: ListView.view.width; height: 38; radius: Config.radiusControl
+            width: ListView.view.width; height: Config.notifIcon; radius: Config.radiusControl
             color: dMa.containsMouse ? Theme.hoverBg : "transparent"
 
             Row {
-                anchors.left: parent.left; anchors.leftMargin: 8
-                anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                Text {
+                anchors.left: parent.left; anchors.leftMargin: Config.gapItem
+                anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapItem
+                Glyph {
                     text: root.icon(type); anchors.verticalCenter: parent.verticalCenter
                     color: current ? Theme.green : Theme.fgAlpha(Config.alphaSecondary)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
+                    size: Config.iconMd
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    Text {
+                    Label {
                         text: local ? "This computer" : name
-                        textFormat: Text.PlainText
                         color: current ? Theme.green : Theme.fg
-                        font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
-                        font.weight: current ? Font.DemiBold : Font.Normal
+                        size: Config.textSmall
+                        bold: current
                     }
-                    Text {
+                    Label {
                         visible: local || current
                         text: local ? name : "Playing here"
                         color: Theme.fgAlpha(Config.alphaMeta)
-                        font.family: Theme.fontFamily; font.pixelSize: Config.textBadge
+                        size: Config.textBadge
                     }
                 }
             }
-            Text {
-                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+            Label {
+                anchors.right: parent.right; anchors.rightMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
                 text: root.busyId === devId ? "…" : (current ? "󰄬" : "")
-                color: Theme.green; font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                color: Theme.green; size: Config.textBody
             }
             MouseArea {
                 id: dMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

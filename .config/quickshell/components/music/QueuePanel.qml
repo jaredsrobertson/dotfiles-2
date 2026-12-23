@@ -15,7 +15,8 @@ Item {
     signal playPosition(int position, string uri)
     signal moveEntry(int from, int to)    // 1-based final positions
 
-    readonly property int rowHeight: 46
+    readonly property int rowHeight: Config.trackRow
+    readonly property int grip: Config.iconMd
 
     function scrollToCurrent() {
         for (let i = 0; i < model.count; i++)
@@ -46,7 +47,7 @@ Item {
 
             TrackDelegate {
                 anchors.fill: parent
-                anchors.leftMargin: root.reorderable ? 18 : 0
+                anchors.leftMargin: root.reorderable ? root.grip : 0
                 trackName: qDel.model.name; trackArtist: qDel.model.artist
                 trackUri: qDel.model.uri; image: qDel.model.image || ""
                 isCurrent: !!qDel.model.is_current
@@ -60,11 +61,11 @@ Item {
             Item {
                 visible: root.reorderable
                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                width: 18
-                Text {
+                width: root.grip
+                Glyph {
                     anchors.centerIn: parent; text: "󰇙"
                     color: gripMa.containsMouse || qDel.dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMuted)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                    size: Config.iconSm
                 }
                 MouseArea {
                     id: gripMa
@@ -91,18 +92,18 @@ Item {
         }
 
         Column {
-            anchors.centerIn: parent; spacing: 6
+            anchors.centerIn: parent; spacing: Config.gapItem
             visible: list.count === 0
-            Text {
+            Glyph {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "󰲸"; color: Theme.fgAlpha(Config.alphaMuted)
-                font.family: Theme.fontFamily; font.pixelSize: Config.displaySm
+                size: Config.displaySm
             }
-            Text {
+            Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.loading ? "Loading…" : "Queue empty"
                 color: Theme.fgAlpha(Config.alphaMuted)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                size: Config.textBody
             }
         }
     }
@@ -110,7 +111,7 @@ Item {
     // Drop line
     Rectangle {
         visible: list.dragFrom >= 0 && list.dragTo !== list.dragFrom
-        x: 18; width: list.width - 18; height: 2; radius: height / 2; z: 20
+        x: root.grip; width: list.width - root.grip; height: 2; radius: height / 2; z: 20
         color: Theme.accent
         y: list.y - list.contentY
            + (list.dragTo > list.dragFrom ? list.dragTo + 1 : list.dragTo) * root.rowHeight - 1
@@ -118,18 +119,16 @@ Item {
     // Ghost of the dragged row
     Rectangle {
         visible: list.dragFrom >= 0
-        x: 18; width: list.width - 18; height: root.rowHeight; radius: Config.radiusControl; z: 21
+        x: root.grip; width: list.width - root.grip; height: root.rowHeight; radius: Config.radiusControl; z: 21
         y: Math.max(0, Math.min(list.height - height, list.y - list.contentY + list.dragY - height / 2))
         color: Theme.panelBg
         border.color: Theme.accent; border.width: 1
-        Text {
-            anchors.left: parent.left; anchors.leftMargin: 12
-            anchors.right: parent.right; anchors.rightMargin: 12
+        Label {
+            anchors.left: parent.left; anchors.leftMargin: Config.gapBlock
+            anchors.right: parent.right; anchors.rightMargin: Config.gapBlock
             anchors.verticalCenter: parent.verticalCenter
-            elide: Text.ElideRight
             text: list.dragFrom >= 0 && list.dragFrom < root.model.count ? root.model.get(list.dragFrom).name : ""
-            textFormat: Text.PlainText
-            color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+            color: Theme.accent; size: Config.textBody
         }
     }
 

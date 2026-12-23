@@ -18,8 +18,6 @@ onward stream, set by the panel itself. Only a remote device's volume goes
 through here (Web API).
 """
 
-import json
-import os
 import random
 import subprocess
 import sys
@@ -34,7 +32,6 @@ from .spotify.auth import SpotifyError
 REMOTE_POLL_PLAYING = 3        # seconds
 REMOTE_POLL_PAUSED = 15
 TRANSFER_GRACE = 8             # seconds Spotify's API may still report the old device
-PREFS_FILE = os.path.expanduser("~/.local/state/music/prefs.json")
 LOADING_TIMEOUT = 20
 TRACK_CACHE = 500              # tracks whose like state / links are remembered
 
@@ -443,22 +440,6 @@ class Player:
         self.touch()
 
     # ── commands: browse ─────────────────────────────────────────────────
-
-    def prefs(self):
-        try:
-            with open(PREFS_FILE) as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return {}
-
-    def set_pref(self, key, value):
-        p = self.prefs()
-        p[key] = value
-        os.makedirs(os.path.dirname(PREFS_FILE), exist_ok=True)
-        with open(PREFS_FILE + ".tmp", "w") as f:
-            json.dump(p, f)
-        os.replace(PREFS_FILE + ".tmp", PREFS_FILE)
-        return p
 
     def recent(self, source=None, limit=200):
         return self.history.items(source or None, int(limit))

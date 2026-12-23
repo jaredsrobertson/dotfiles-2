@@ -46,7 +46,6 @@ CONTROL = {
     "play_context": player.play_context, "queue_add": player.queue_add,
     "queue_play": player.queue_play, "queue_move": player.queue_move,
     "transfer": player.transfer, "like": player.like, "play_uris": player.play_uris,
-    "set_pref": player.set_pref,
 }
 BROWSE = {
     "status": player.refresh, "queue": player.queue, "devices": player.devices,
@@ -55,7 +54,6 @@ BROWSE = {
     "search": library.search, "yt_search": youtube.search,
     "playlist_filter": library.playlist_filter,
     "artist_page": library.artist_page, "album_page": library.album_page,
-    "prefs": player.prefs,
 }
 
 control_lane = ThreadPoolExecutor(max_workers=1)

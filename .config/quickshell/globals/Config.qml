@@ -46,6 +46,10 @@ QtObject {
     readonly property int musicNowWidth: 288      //   now-playing column
     readonly property int musicSideWidth: 320     //   queue / lyrics column
     readonly property int musicColumnMin: 160     //   browse column, narrowest
+    readonly property int trackRow: 48            //   track, album, artist rows
+    readonly property int trackCover: 36
+    readonly property int transportButton: 40     //   previous / next ...
+    readonly property int playButton: 56          //   ... and play / pause
     readonly property int dotSize: 8              // workspace dots
     readonly property int dotActiveSize: 12
 
@@ -97,6 +101,7 @@ QtObject {
     readonly property int chipHeight: 52       // toggle chips
     readonly property int trackHeight: 4       // slider / meter tracks
     readonly property int sliderHeight: 16     // slider hit area
+    readonly property int buttonRound: 28      // IconButton
     readonly property int switchWidth: 36
     readonly property int switchHeight: 20
     readonly property int footerFilterWidth: 260

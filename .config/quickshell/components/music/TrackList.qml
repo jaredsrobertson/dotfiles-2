@@ -37,14 +37,14 @@ Item {
         return new Date(ts * 1000).toLocaleDateString(Qt.locale(), "MMM d");
     }
 
-    Text {
+    Label {
         id: status
         anchors.top: parent.top
-        height: text !== "" ? 26 : 0; visible: text !== ""; verticalAlignment: Text.AlignVCenter
-        width: parent.width; elide: Text.ElideRight
+        height: text !== "" ? Config.controlSm : 0; visible: text !== ""; verticalAlignment: Text.AlignVCenter
+        width: parent.width
         text: root.statusText
         color: root.statusIsError ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+        size: Config.textMeta
     }
 
     ListView {
@@ -69,11 +69,11 @@ Item {
             onQueueTrack: root.queueTrack(model.uri)
         }
 
-        Text {
+        Label {
             anchors.centerIn: parent; visible: list.count === 0 && root.emptyText !== ""
-            width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            width: parent.width - 2 * Config.overlayPadding; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
             text: root.emptyText; color: Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+            size: Config.textBody
         }
     }
 }

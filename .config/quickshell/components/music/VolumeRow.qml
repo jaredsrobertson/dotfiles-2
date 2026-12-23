@@ -6,15 +6,15 @@ import "../controls"
 // slider, level.
 Row {
     id: root
-    spacing: 10
+    spacing: Config.gapItem
 
-    Text {
+    Glyph {
         anchors.verticalCenter: parent.verticalCenter
         text: Music.volume === 0 ? "󰝟" : Music.volume < 50 ? "󰖀" : "󰕾"
         color: Theme.fgAlpha(Config.alphaSecondary)
-        font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
+        size: Config.iconMd
         MouseArea {
-            anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+            anchors.fill: parent; anchors.margins: -Config.gapTight; cursorShape: Qt.PointingHandCursor
             property int _before: 80
             onClicked: {
                 if (Music.volume > 0) { _before = Music.volume; Music.setVolume(0); }
@@ -23,17 +23,17 @@ Row {
         }
     }
     Slider {
-        width: parent.width - 70
+        width: parent.width - Config.iconMd - Config.rowHeight - 2 * root.spacing
         anchors.verticalCenter: parent.verticalCenter
         value: Music.volume
         commitMs: 60
         onMoved: function(v) { Music.volume = v }
         onCommitted: function(v) { Music.setVolume(v) }
     }
-    Text {
+    Label {
         anchors.verticalCenter: parent.verticalCenter
-        width: 30; horizontalAlignment: Text.AlignRight
+        width: Config.rowHeight; horizontalAlignment: Text.AlignRight
         text: Music.volume; color: Theme.fgAlpha(Config.alphaMeta)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+        size: Config.textMeta
     }
 }

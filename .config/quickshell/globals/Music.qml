@@ -29,8 +29,8 @@ Singleton {
     property string uri: ""
     property string source: ""                  // "spotify" | "yt" | ""
     property int duration: 0                    // seconds
-    property int position: 0                    // seconds
-    property real positionMs: 0                 // ticking clock, for seek bar + lyrics
+    property real positionMs: 0                 // clock for seek bar + lyrics; ticks while clockWanted
+    property bool clockWanted: false            // set by the music panel while it is shown
     property bool shuffled: false
     property bool repeating: false
     property bool single: false
@@ -136,7 +136,7 @@ Singleton {
         volume = v;
         _volumeHoldUntil = Date.now() + 1000;
         if (deviceRemote) { MusicDaemon.request("set_volume", { v: v }); return; }
-        if (output && output.audio) output.audio.volume = v / 100;
+        if (output && output.audio) { output.audio.muted = false; output.audio.volume = v / 100; }
         saved.level = v;
         save.restart();
     }
@@ -158,6 +158,7 @@ Singleton {
         if (outputVolume < 0) { _restored = false; return; }            // output gone
         if (!_restored) {
             _restored = true;
+            output.audio.muted = false;         // nothing here shows or clears a mute on it
             if (saved.level >= 0 && saved.level !== outputVolume) { output.audio.volume = saved.level / 100; return; }
         }
         if (!deviceRemote && !_holding()) volume = outputVolume;        // changed elsewhere (mixer)
@@ -173,7 +174,6 @@ Singleton {
 
     function _setPosition(ms) {
         _posBase = ms; _posAt = Date.now(); positionMs = ms;
-        position = Math.floor(ms / 1000);
     }
 
     function _apply(d) {
@@ -213,13 +213,12 @@ Singleton {
 
     // Position clock between pushes (status only arrives on changes).
     Timer {
-        interval: 250; repeat: true
-        running: root.playback === "playing" && !root.loading
+        interval: 250; repeat: true; triggeredOnStart: true
+        running: root.clockWanted && root.playback === "playing" && !root.loading
         onTriggered: {
             let ms = root._posBase + (Date.now() - root._posAt);
             if (root.duration > 0) ms = Math.min(ms, root.duration * 1000);
             root.positionMs = ms;
-            root.position = Math.floor(ms / 1000);
         }
     }
 }

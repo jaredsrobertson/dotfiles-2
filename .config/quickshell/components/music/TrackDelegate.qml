@@ -6,7 +6,7 @@ import "../controls"
 //   TrackDelegate { trackName: model.name; trackUri: model.uri; image: model.image ... }
 Item {
     id: root
-    height: 46
+    height: Config.trackRow
 
     property string trackName: ""
     property string trackArtist: ""
@@ -17,93 +17,71 @@ Item {
     property bool selected: false         // keyboard selection
     property bool canQueue: true
     property bool isCurrent: trackUri !== "" && trackUri === Music.uri
-    property bool isHovered: mainMa.containsMouse || addMa.containsMouse
+    property bool isHovered: mainMa.containsMouse || addBtn.hovered
 
     signal playTrack()
     signal queueTrack()
 
-    Rectangle {
-        anchors.fill: parent; radius: Config.radiusControl
-        color: root.isCurrent ? Theme.activeBg
-             : root.selected ? Theme.hoverBg
-             : root.isHovered ? Theme.hoverBg : "transparent"
-        border.color: root.selected ? Theme.accentAlpha(0.5) : "transparent"
-        border.width: 1
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-    }
+    RowBackground { current: root.isCurrent; selected: root.selected; hovered: root.isHovered }
 
     // --- Cover ---
-    Rectangle {
+    Cover {
         id: cover
-        anchors.left: parent.left; anchors.leftMargin: 6
+        anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
         anchors.verticalCenter: parent.verticalCenter
-        width: 34; height: 34; radius: Config.radiusCard; clip: true
-        color: Theme.cardBg
+        source: root.image
+        glyph: root.youtube ? "󰗃" : "󰎈"
+        glyphColor: root.youtube ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
 
-        Image {
-            id: coverImg
-            anchors.fill: parent
-            source: root.image
-            sourceSize.width: 68; sourceSize.height: 68
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true; cache: true; smooth: true
-            visible: status === Image.Ready
-        }
-        Text {
-            anchors.centerIn: parent; visible: !coverImg.visible
-            text: root.youtube ? "󰗃" : "󰎈"
-            color: root.youtube ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-        }
         // Playing marker over the cover
         Rectangle {
             anchors.fill: parent; visible: root.isCurrent
             color: Theme.bgAlpha(0.55)
-            Text {
+            Label {
                 anchors.centerIn: parent
                 text: Music.playback === "playing" ? "󰐊" : "󰏤"
-                color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: Config.iconMd
+                color: Theme.accent; size: Config.iconMd
             }
         }
     }
 
     Column {
-        anchors.left: cover.right; anchors.leftMargin: 10
-        anchors.right: addBtn.visible ? addBtn.left : metaText.left; anchors.rightMargin: 6
+        anchors.left: cover.right; anchors.leftMargin: Config.gapItem
+        anchors.right: addBtn.visible ? addBtn.left : metaText.left; anchors.rightMargin: Config.gapItem
         anchors.verticalCenter: parent.verticalCenter; spacing: 2
 
-        Text {
-            width: parent.width; elide: Text.ElideRight
-            text: root.trackName; textFormat: Text.PlainText
+        Label {
+            width: parent.width
+            text: root.trackName
             color: root.isCurrent ? Theme.accent : Theme.fg
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-            font.weight: root.isCurrent ? Font.DemiBold : Font.Normal
+            size: Config.textBody
+            bold: root.isCurrent
         }
         Row {
-            width: parent.width; spacing: 5
+            width: parent.width; spacing: Config.gapTight
             visible: root.trackArtist !== "" || root.youtube
             Rectangle {
                 visible: root.youtube
-                width: 20; height: 13; radius: Config.radiusSmall; color: Theme.red; opacity: 0.85
+                width: Config.iconLg; height: Config.iconSm; radius: Config.radiusSmall; color: Theme.red; opacity: 0.85
                 anchors.verticalCenter: parent.verticalCenter
-                Text { anchors.centerIn: parent; text: "YT"; color: "#ffffff"; font.family: Theme.fontFamily; font.pixelSize: Config.textBadge; font.weight: Font.Bold }
+                Label { anchors.centerIn: parent; text: "YT"; color: Theme.bg; size: Config.textBadge; bold: true }
             }
-            Text {
-                width: parent.width - (root.youtube ? 25 : 0); elide: Text.ElideRight
-                text: root.trackArtist; textFormat: Text.PlainText
+            Label {
+                width: parent.width - (root.youtube ? Config.iconLg + Config.gapTight : 0)
+                text: root.trackArtist
                 color: Theme.fgAlpha(Config.alphaMeta)
-                font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
+                size: Config.textSmall
             }
         }
     }
 
-    Text {
+    Label {
         id: metaText
-        anchors.right: parent.right; anchors.rightMargin: 8
+        anchors.right: parent.right; anchors.rightMargin: Config.gapItem
         anchors.verticalCenter: parent.verticalCenter
         text: root.meta
         color: Theme.fgAlpha(Config.alphaMeta)
-        font.family: Theme.fontFamily; font.pixelSize: Config.textMeta
+        size: Config.textMeta
     }
 
     MouseArea {
@@ -113,26 +91,13 @@ Item {
     }
 
     // Add to queue (hover or keyboard selection)
-    Item {
+    IconButton {
         id: addBtn
-        anchors.right: metaText.left; anchors.rightMargin: 4
+        anchors.right: metaText.left; anchors.rightMargin: Config.gapTight
         anchors.verticalCenter: parent.verticalCenter
-        width: 28; height: 28; z: 10
+        z: 10
         visible: root.canQueue && (root.isHovered || root.selected)
-
-        Rectangle {
-            anchors.fill: parent; radius: width / 2
-            color: addMa.containsMouse ? Theme.activeBg : "transparent"
-        }
-        Text {
-            anchors.centerIn: parent; text: "󰐕"
-            color: addMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-        }
-        MouseArea {
-            id: addMa; anchors.fill: parent; hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.queueTrack()
-        }
+        glyph: "󰐕"
+        onClicked: root.queueTrack()
     }
 }

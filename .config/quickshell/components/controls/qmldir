@@ -26,3 +26,4 @@ PanelFooter 1.0 PanelFooter.qml
 Toast 1.0 Toast.qml
 Tooltip 1.0 Tooltip.qml
 LinkLine 1.0 LinkLine.qml
+IconButton 1.0 IconButton.qml

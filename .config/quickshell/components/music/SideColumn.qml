@@ -20,7 +20,7 @@ Item {
     CollapseButton {
         id: collapseBtn
         anchors.right: parent.right; anchors.top: parent.top
-        icon: "󰅂"
+        glyph: "󰅂"
         onClicked: root.collapse()
     }
 
@@ -45,7 +45,6 @@ Item {
         id: reorderHint
         anchors.top: tabRow.bottom; anchors.topMargin: Config.gapBlock
         visible: root.tab === "queue" && root.browse.queueModel.count > 0 && root.browse.queueReorder
-        height: visible ? implicitHeight : 0
         text: "Drag 󰇙 to reorder"
         size: Config.textMeta
         color: Theme.fgAlpha(Config.alphaMuted)
@@ -53,7 +52,8 @@ Item {
 
     QueuePanel {
         id: queue
-        anchors.top: reorderHint.bottom; anchors.topMargin: Config.gapItem
+        anchors.top: reorderHint.visible ? reorderHint.bottom : tabRow.bottom
+        anchors.topMargin: reorderHint.visible ? Config.gapItem : Config.gapBlock
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         visible: root.tab === "queue"
         model: root.browse.queueModel

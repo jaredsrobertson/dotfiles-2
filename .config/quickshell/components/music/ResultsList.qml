@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Widgets
 import "../../globals/util.js" as Util
 import "../../globals"
 import "../controls"
@@ -37,13 +36,13 @@ ListView {
     section.property: sectioned ? "section" : ""
     section.delegate: Item {
         required property string section
-        width: ListView.view.width; height: 32
-        Text {
-            anchors.left: parent.left; anchors.leftMargin: 6
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 5
+        width: ListView.view.width; height: Config.rowHeight
+        Label {
+            anchors.left: parent.left; anchors.leftMargin: Config.gapItem
+            anchors.bottom: parent.bottom; anchors.bottomMargin: Config.gapTight
             text: parent.section
             color: Theme.fgAlpha(Config.alphaMeta)
-            font.family: Theme.fontFamily; font.pixelSize: Config.textMeta; font.weight: Font.DemiBold
+            size: Config.textMeta; bold: true
         }
     }
 
@@ -52,7 +51,7 @@ ListView {
         required property int index
         required property var model
         width: ListView.view.width
-        height: 46
+        height: Config.trackRow
         property bool selected: root.selectionVisible && ListView.isCurrentItem
         property bool isTrack: model.kind === "track"
 
@@ -71,66 +70,45 @@ ListView {
         Item {
             anchors.fill: parent
             visible: !res.isTrack
-            Rectangle {
-                anchors.fill: parent; radius: Config.radiusControl
-                color: res.selected ? Theme.hoverBg
-                     : (rMa.containsMouse || playMa.containsMouse) ? Theme.hoverBg : "transparent"
-                border.color: res.selected ? Theme.accentAlpha(0.5) : "transparent"; border.width: 1
-                Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-            }
-            ClippingRectangle {
+            RowBackground { selected: res.selected; hovered: rMa.containsMouse || playBtn.hovered }
+            Cover {
                 id: rCover
-                anchors.left: parent.left; anchors.leftMargin: 6
+                anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
                 anchors.verticalCenter: parent.verticalCenter
-                width: 34; height: 34
-                radius: res.model.kind === "artist" ? 17 : Config.radiusCard
-                color: Theme.cardBg
-                Image {
-                    id: rImg; anchors.fill: parent
-                    source: res.model.image || ""
-                    sourceSize.width: 68; sourceSize.height: 68
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true; cache: true; smooth: true
-                    visible: status === Image.Ready
-                }
-                Text {
-                    anchors.centerIn: parent; visible: !rImg.visible
-                    text: res.model.kind === "artist" ? "󰠃" : res.model.kind === "album" ? "󰀥" : "󰲸"
-                    color: Theme.fgAlpha(Config.alphaMuted)
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                }
+                source: res.model.image || ""
+                round: res.model.kind === "artist"
+                glyph: res.model.kind === "artist" ? "󰠃" : res.model.kind === "album" ? "󰀥" : "󰲸"
             }
             Column {
-                anchors.left: rCover.right; anchors.leftMargin: 10
-                anchors.right: playBtn.left; anchors.rightMargin: 6
+                anchors.left: rCover.right; anchors.leftMargin: Config.gapItem
+                anchors.right: playBtn.left; anchors.rightMargin: Config.gapItem
                 anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                Text {
-                    width: parent.width; elide: Text.ElideRight
-                    text: res.model.name; textFormat: Text.PlainText
+                Label {
+                    width: parent.width
+                    text: res.model.name
                     color: rMa.containsMouse || res.selected ? Theme.accent : Theme.fg
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textBody
+                    size: Config.textBody
                 }
                 Row {
-                    width: parent.width; spacing: 6
+                    width: parent.width; spacing: Config.gapItem
                     Rectangle {
                         visible: root.showTags && (res.model.tag || "") !== ""
-                        width: tagText.implicitWidth + 10; height: 15; radius: Config.radiusSmall
+                        width: tagText.implicitWidth + 2 * Config.gapTight; height: Config.iconMd; radius: Config.radiusSmall
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.cardBg
                         border.color: Theme.borderColor; border.width: 1
-                        Text {
+                        Label {
                             id: tagText; anchors.centerIn: parent
                             text: res.model.tag || ""
                             color: Theme.fgAlpha(Config.alphaSecondary)
-                            font.family: Theme.fontFamily; font.pixelSize: Config.textBadge
+                            size: Config.textBadge
                         }
                     }
-                    Text {
-                        width: parent.width - (tagText.parent.visible ? tagText.parent.width + 6 : 0)
-                        elide: Text.ElideRight
-                        text: res.model.subtitle || ""; textFormat: Text.PlainText
+                    Label {
+                        width: parent.width - (tagText.parent.visible ? tagText.parent.width + Config.gapItem : 0)
+                        text: res.model.subtitle || ""
                         color: Theme.fgAlpha(Config.alphaMeta)
-                        font.family: Theme.fontFamily; font.pixelSize: Config.textSmall
+                        size: Config.textSmall
                     }
                 }
             }
@@ -140,24 +118,15 @@ ListView {
                 onClicked: { res.ListView.view.currentIndex = res.index; root.openRow(res.index) }
             }
             // Play directly
-            Rectangle {
+            IconButton {
                 id: playBtn
-                anchors.right: parent.right; anchors.rightMargin: 8
+                anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28; height: 28; radius: height / 2; z: 2
-                visible: rMa.containsMouse || playMa.containsMouse || res.selected
-                color: playMa.containsMouse ? Theme.accent : Theme.activeBg
-                Text {
-                    anchors.centerIn: parent; text: "󰐊"
-                    color: playMa.containsMouse ? Theme.bg : Theme.accent
-                    font.family: Theme.fontFamily; font.pixelSize: Config.textBody
-                }
-                MouseArea {
-                    id: playMa; anchors.fill: parent; hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.playRow(res.index)
-                }
-                Tooltip { text: "Play"; shown: playMa.containsMouse; side: "left" }
+                z: 2
+                visible: rMa.containsMouse || hovered || res.selected
+                glyph: "󰐊"; glyphColor: Theme.accent
+                tip: "Play"; tipSide: "left"
+                onClicked: root.playRow(res.index)
             }
         }
     }
