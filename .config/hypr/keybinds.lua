@@ -46,7 +46,9 @@ local function run(cmd) return exec(app(cmd)) end
 local function qs(name) return hl.dsp.global("shell:" .. name) end
 
 -- Hyprland refuses to pin a tiled, maximized or fullscreen window, without a
--- word on screen: restore and float it first, and say what happened.
+-- word on screen: restore and float it first, and say what happened. Unpinning
+-- puts a window that was tiled back into the tiles of the current workspace.
+local tiledBeforePin = {}               -- window address -> true
 local function togglePin()
     local w = hl.get_active_window()
     if not w then return end
@@ -56,9 +58,14 @@ local function togglePin()
             hl.dispatch(hl.dsp.window.fullscreen({
                 mode = w.fullscreen == 1 and "maximized" or "fullscreen", action = "unset", window = w }))
         end
+        tiledBeforePin[w.address] = not w.floating or nil
         hl.dispatch(hl.dsp.window.float({ action = "enable", window = w }))
     end
     hl.dispatch(hl.dsp.window.pin({ action = pin and "enable" or "disable", window = w }))
+    if not pin and tiledBeforePin[w.address] then
+        tiledBeforePin[w.address] = nil
+        hl.dispatch(hl.dsp.window.float({ action = "disable", window = w }))
+    end
     hl.dispatch(exec("quickshell ipc call shell osdText 󰐃 " .. (pin and "Pinned" or "Unpinned")))
 end
 
