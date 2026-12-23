@@ -87,3 +87,11 @@ hl.config({
 
 -- Three-finger horizontal swipe: previous / next workspace
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+-- Lid closed: panel off at once. hypridle does it too, but a session that is
+-- locked already suspends without waiting for hypridle, and would wake up with
+-- the old lock screen showing (scripts/lock-resume.sh). Not with an external
+-- display: then the lid does not suspend.
+hl.bind("switch:on:Lid Switch", function()
+    if #hl.get_monitors() == 1 then hl.dispatch(hl.dsp.dpms({ action = "off" })) end
+end, { locked = true })

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Replaces the lock screen after a suspend, unseen. Run by hypridle:
 #
-#   lock-resume.sh sleep    before_sleep_cmd: once locked, turn the panel off
+#   lock-resume.sh sleep    before_sleep_cmd, before locking: turn the panel off
 #   lock-resume.sh wake     after_sleep_cmd: new locker, then the panel on
 #
 # On NVIDIA, a hyprlock that was running across suspend still takes input but
@@ -34,8 +34,8 @@ start_locker() {
 
 case "${1:-}" in
     sleep)
-        for _ in {1..60}; do locked && break; sleep 0.05; done
-        locked || exit 0
+        # Before the lock, not after: the suspend starts as soon as the session is
+        # locked, and the panel would wake up with the old lock screen on it.
         wake_on_input false
         "$DPMS" off
         # In case `wake` never runs: 15 s awake (sleep does not count the
