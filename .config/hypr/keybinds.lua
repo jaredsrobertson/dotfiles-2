@@ -45,6 +45,23 @@ local function run(cmd) return exec(app(cmd)) end
 -- appid "shell"). In-process — no `quickshell ipc` client per key press.
 local function qs(name) return hl.dsp.global("shell:" .. name) end
 
+-- Hyprland refuses to pin a tiled, maximized or fullscreen window, without a
+-- word on screen: restore and float it first, and say what happened.
+local function togglePin()
+    local w = hl.get_active_window()
+    if not w then return end
+    local pin = not w.pinned
+    if pin then
+        if w.fullscreen > 0 then        -- 1 maximized, 2 fullscreen
+            hl.dispatch(hl.dsp.window.fullscreen({
+                mode = w.fullscreen == 1 and "maximized" or "fullscreen", action = "unset", window = w }))
+        end
+        hl.dispatch(hl.dsp.window.float({ action = "enable", window = w }))
+    end
+    hl.dispatch(hl.dsp.window.pin({ action = pin and "enable" or "disable", window = w }))
+    hl.dispatch(exec("quickshell ipc call shell osdText 󰐃 " .. (pin and "Pinned" or "Unpinned")))
+end
+
 local DIRECTIONS = { "left", "right", "up", "down" }
 
 -- =============================================================================
@@ -79,7 +96,7 @@ bind(MOD .. " + C", hl.dsp.window.close(),                      "Close window")
 bind(MOD .. " + F", hl.dsp.window.fullscreen(),                 "Fullscreen")
 bind(MOD .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized" }), "Maximize (bar stays)")
 bind(MOD .. " + V", hl.dsp.window.float({ action = "toggle" }), "Toggle floating")
-bind(MOD .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" }), "Pin floating window (all workspaces)")
+bind(MOD .. " + SHIFT + P", togglePin,                          "Pin window on all workspaces")
 bind(MOD .. " + J", hl.dsp.layout("togglesplit"),               "Toggle split")
 bind("ALT + Tab",   hl.dsp.focus({ last = true }),               "Last window")
 
