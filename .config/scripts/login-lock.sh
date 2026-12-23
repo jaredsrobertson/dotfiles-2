@@ -42,7 +42,7 @@ lockdead_delay() {
 }
 lockdead_delay 5000
 DPMS="$HOME/.config/scripts/dpms.sh"
-trap 'lockdead_delay 1000; "$DPMS" on' EXIT
+trap 'lockdead_delay 1000' EXIT
 
 for _ in 1 2; do
     start=$SECONDS

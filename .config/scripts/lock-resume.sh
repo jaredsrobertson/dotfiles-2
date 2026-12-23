@@ -1,20 +1,60 @@
 #!/usr/bin/env bash
-# hypridle after_sleep_cmd: replace the locker, with the panel dark meanwhile.
+# Replaces the lock screen after a suspend, unseen. Run by hypridle:
+#
+#   lock-resume.sh sleep    before_sleep_cmd: once locked, turn the panel off
+#   lock-resume.sh wake     after_sleep_cmd: new locker, then the panel on
 #
 # On NVIDIA, a hyprlock that was running across suspend still takes input but
-# never repaints (hyprlock #1030) — it looks frozen. A fresh instance renders
-# fine. Between the old locker dying and the new one drawing, Hyprland shows
-# its red "lockscreen died" screen; it cannot be configured away, so the panel
-# is kept off for that moment. If the session is not locked, this only turns
-# the display on.
+# never repaints (hyprlock #1030): it looks frozen. A fresh one renders fine.
+# Until that one draws, Hyprland shows its "lockscreen died" picture, which
+# cannot be configured away. So the panel is dark from before the suspend until
+# the new lock screen is ready, and a key or the touchpad does not light it
+# meanwhile (misc.*_enables_dpms, appearance.lua).
 DPMS="$HOME/.config/scripts/dpms.sh"
-SETTLE=0.6      # seconds for the new hyprlock to draw its first frame
+LOG="${XDG_RUNTIME_DIR:-/tmp}/hyprlock.log"
 
-pgrep -x hyprlock >/dev/null || { "$DPMS" on; exit 0; }
+locked() { [[ "$(hyprctl locked 2>/dev/null)" == true* ]]; }
 
-trap '"$DPMS" on' EXIT          # whatever happens, never leave the panel off
-"$DPMS" off
-pkill -x hyprlock
-for _ in {1..20}; do pgrep -x hyprlock >/dev/null || break; sleep 0.05; done
-setsid -f systemd-cat -t hyprlock hyprlock --immediate-render    # already locked, panel dark
-sleep "$SETTLE"
+wake_on_input() {
+    hyprctl eval "hl.config({ misc = { mouse_move_enables_dpms = $1, key_press_enables_dpms = $1 } })" >/dev/null 2>&1
+}
+
+# Start hyprlock; true once it holds the lock. It loads first and locks then,
+# so its first frame follows at once.
+start_locker() {
+    : > "$LOG"
+    setsid -f stdbuf -oL hyprlock >"$LOG" 2>&1
+    local i
+    for i in {1..80}; do
+        sleep 0.05
+        grep -q "onLockLocked" "$LOG" && { sleep 0.3; return 0; }
+        (( i < 20 )) || pgrep -x hyprlock >/dev/null || return 1
+    done
+}
+
+case "${1:-}" in
+    sleep)
+        for _ in {1..60}; do locked && break; sleep 0.05; done
+        locked || exit 0
+        wake_on_input false
+        "$DPMS" off
+        # In case `wake` never runs: 15 s awake (sleep does not count the
+        # suspend), then a key lights the panel again.
+        setsid -f "$0" input >/dev/null 2>&1
+        ;;
+    input)
+        sleep 15
+        wake_on_input true
+        ;;
+    wake)
+        trap 'wake_on_input true; "$DPMS" on' EXIT      # never leave the panel off
+        locked || exit 0
+        wake_on_input false
+        "$DPMS" off
+        pkill -x hyprlock
+        for _ in {1..20}; do pgrep -x hyprlock >/dev/null || break; sleep 0.05; done
+        start_locker || start_locker || logger -t lock-resume "hyprlock did not start"
+        ;;
+    *)  echo "usage: lock-resume.sh sleep|wake" >&2; exit 2 ;;
+esac
+exit 0

@@ -102,7 +102,8 @@ case "${1:-}" in
     off|lockoff) is "${2:-}" && { loginctl lock-session; sleep 1; screen_off; } ;;
     on)      [[ -e "$OFF_MARK" ]] && { rm -f "$OFF_MARK"; "$S/dpms.sh" on; charge_limit 0; } ;;
     suspend) is "${2:-}" && systemctl suspend ;;
-    sleep)   on_ac && charge_limit 1 ;;
+    # The panel is lock-resume.sh's from here: `on` must not light it on wake-up
+    sleep)   rm -f "$OFF_MARK"; on_ac && charge_limit 1 ;;
     wake)    charge_limit 0 ;;
     trust)   toggle_trust ;;
     status)

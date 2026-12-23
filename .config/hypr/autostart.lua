@@ -44,27 +44,17 @@ hl.on("hyprland.start", function()
     --   3. wallpaper daemon, then (first login only) generate the theme files:
     --      theme-switch paints the wallpaper, so awww must be up first
     --   4. start the other units
-    --   5. computer-agent's voice loop, on a machine that opted in (its
-    --      install.sh --enable-voice writes the marker file) and did not
-    --      switch it off in the bar ("off" in that file). Last, once the
-    --      speakers and microphone have ports: it opens every sound card
-    --      directly as it starts, and a card that is busy while WirePlumber
-    --      sets it up can stay silent for the whole session
+    --   5. computer-agent's voice loop, unless the login lock is up: then the
+    --      unlock starts it (voice-agent.sh)
     hl.exec_cmd([==[sh -c '
         dbus-update-activation-environment --systemd --all
         ~/.config/scripts/login-lock.sh wait
         systemctl --user start awww-daemon
         [ -f "$1/quickshell/theme-wallpaper.png" ] && [ -f ~/.config/hypr/theme/colors.lua ] \
             || ~/.local/bin/theme-switch "$(cat "$1/dotfiles/theme" 2>/dev/null || echo tokyo-night)"
-        state=$1; shift
+        shift
         systemctl --user start --no-block "$@"
-        voice=$state/computer-agent/voice-autostart
-        [ -f "$voice" ] && ! grep -qx off "$voice" || exit 0
-        for _ in $(seq 40); do
-            pw-link -i | grep -q "^alsa_output" && pw-link -o | grep -q "^alsa_input" && break
-            sleep 0.25
-        done
-        systemctl --user start agent-voice
+        ~/.config/scripts/voice-agent.sh
     ' sh ]==] .. STATE .. " " .. table.concat(units, " ") .. " >/dev/null 2>&1")
 
     -- Power mode: re-apply the saved mode's system side (ppd profile,
