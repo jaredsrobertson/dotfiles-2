@@ -79,16 +79,17 @@ cmd_packages() {
     section "Packages"
     have pacman || die "pacman not found: this setup targets Arch-based systems"
     have paru || die "paru not found: install paru first (it also builds the AUR packages)"
-    local missing failed=() p
+    local missing failing=() failed=() p
     mapfile -t missing < <(missing_packages)
     if (( ${#missing[@]} == 0 )); then
         say "all listed packages are installed"
         return 0
     fi
     say "installing ${#missing[@]}: ${missing[*]}"
-    # One package at a time: a wrong name or a broken AUR build must not stop
-    # the rest.
-    for p in "${missing[@]}"; do
+    # All at once. If that fails, one at a time: a wrong name or a broken AUR
+    # build must not stop the rest.
+    paru -S --needed --noconfirm "${missing[@]}" || mapfile -t failing < <(missing_packages)
+    for p in "${failing[@]}"; do
         paru -S --needed --noconfirm "$p" || failed+=("$p")
     done
     if (( ${#failed[@]} )); then
@@ -339,8 +340,10 @@ apply_report_system() {
     system_current || warn "dotfiles-system is missing or older than the repo. Run: dots system"
 }
 
+# Only what is needed: QuickShell follows edits to its own files by itself,
+# but after an update it starts clean.
 apply_reload() {
-    if systemctl --user is-active --quiet quickshell 2>/dev/null; then
+    if [[ "${1:-}" != --keep-shell ]] && systemctl --user is-active --quiet quickshell 2>/dev/null; then
         systemctl --user restart quickshell && say "restarted quickshell"
     fi
     if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && have hyprctl; then
@@ -359,7 +362,7 @@ cmd_apply() {
     apply_update_timer
     apply_report_packages
     apply_report_system
-    apply_reload
+    apply_reload "${1:-}"
 }
 
 # -----------------------------------------------------------------------------
@@ -389,6 +392,8 @@ cmd_update() {
     dotfiles fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main' || die "fetch failed (offline?)"
     if dotfiles merge-base --is-ancestor origin/main HEAD; then
         say "nothing to pull"
+        cmd_apply --keep-shell
+        return
     elif dotfiles merge-base --is-ancestor HEAD origin/main; then
         move_aside_incoming
         dotfiles merge --ff-only origin/main || die "update failed; files moved aside are in ~/.dotfiles-backup"

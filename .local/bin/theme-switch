@@ -37,9 +37,6 @@ WALLPAPER_SCRIPT="$HOME/.config/scripts/wallpaper.sh"
 RESOLVED_COLORS="$STATE_DIR/resolved-colors.json"
 HYPR_COLORS="$HOME/.config/hypr/theme/colors.lua"
 
-# Generated-mode cross-fade. Solid mode uses `awww clear` (instant, no PNG needed).
-AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
-
 WALLPAPER_MODE_FILE="$STATE_DIR/wallpaper-mode"
 LOG_FILE="$STATE_DIR/theme-switch.log"
 
@@ -313,7 +310,7 @@ commit_switch() {
     # Generated with the design still rendering: nothing yet, the old
     # wallpaper stays up (finish_wallpaper fades the new one in).
     if [[ -n "$GEN_PATH" ]]; then
-        awww img "$GEN_PATH" "${AWWW_FADE[@]}" &>/dev/null &
+        awww img "$GEN_PATH" --transition-type none &>/dev/null &
     elif [[ -z "$GEN_PID" ]]; then
         awww clear "${WP_COLOR#\#}" &>/dev/null &
     fi
@@ -329,7 +326,7 @@ finish_wallpaper() {
         wait "$GEN_PID" 2>/dev/null || true
         GEN_PATH=$(cat "$GEN_OUT")
         if [[ -f "$GEN_PATH" ]]; then
-            awww img "$GEN_PATH" "${AWWW_FADE[@]}" &>/dev/null &
+            awww img "$GEN_PATH" --transition-type none &>/dev/null &
         else
             GEN_PATH=""
         fi

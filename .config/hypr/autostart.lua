@@ -21,8 +21,7 @@ local app   = require("session").app
 local STATE = HOME .. "/.local/state"
 
 local units = {
-    "quickshell", "quickshell-overview",
-    "kdeconnect-clipboard-bridge",
+    "quickshell",
     "hypridle", "hyprpolkitagent",
     "cliphist@text", "cliphist@image",
     "cachy-update-tray",

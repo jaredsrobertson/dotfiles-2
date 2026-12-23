@@ -48,6 +48,14 @@ has_battery() {
     done
     return 1
 }
+on_battery() {
+    local s
+    has_battery || return 1
+    for s in /sys/class/power_supply/*; do
+        [[ "$(cat "$s/type" 2>/dev/null)" == Mains && "$(cat "$s/online" 2>/dev/null)" == 1 ]] && return 1
+    done
+    return 0
+}
 helper() {
     [[ -x "$POWER_HELPER" ]] && has_battery || return 0
     sudo -n "$POWER_HELPER" "$@" >/dev/null 2>&1
@@ -174,7 +182,12 @@ case "${1:-}" in
         gaming_off
         [[ "$(current_mode)" == max ]] && set_mode balanced
         ;;
-    restore)          rm -f "$GAMING_FILE" "$PREV_FILE"; apply_system "$(current_mode)" ;;
+    restore)
+        rm -f "$GAMING_FILE" "$PREV_FILE"
+        # Unplugged while it was off: the unplug rule applies now.
+        [[ "$(current_mode)" == max ]] && on_battery && write_mode balanced
+        apply_system "$(current_mode)"
+        ;;
     mux)
         case "${2:-}" in hybrid|discrete) ;; *) echo "usage: power-mode.sh mux hybrid|discrete" >&2; exit 2 ;; esac
         # The helper reboots on success, so getting past it means it failed.

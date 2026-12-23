@@ -4,7 +4,7 @@ mpv's playlist is the YouTube queue. Two connections to its IPC socket:
 commands share one that stays open (a status needs several property reads);
 an observer watches the properties the panel shows and calls on_change() on
 every change, so the daemon pushes status instead of polling. A daemon
-restart (QuickShell reload) re-adopts an mpv that is still playing.
+restart (QuickShell reload or restart) re-adopts an mpv that is still playing.
 """
 
 import json
@@ -14,6 +14,9 @@ import subprocess
 import threading
 import time
 
+# Out of the quickshell unit's cgroup: playback survives a shell restart.
+# systemd-run --scope becomes the program itself, so pid and exit are its own.
+OWN_SCOPE = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
 SOCKET = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "music-mpv.sock")
 OBSERVED = ["pause", "duration", "path", "playlist-pos", "playlist-count",
             "loop-playlist", "volume"]
@@ -149,7 +152,7 @@ class Mpv:
         self.pending = vid
         self._gen += 1
         self._proc = subprocess.Popen(
-            ["mpv", "--no-video", "--really-quiet", "--no-terminal", "--idle=no",
+            [*OWN_SCOPE, "mpv", "--no-video", "--really-quiet", "--no-terminal", "--idle=no",
              # bestaudio: otherwise yt-dlp also resolves the top video format (4K)
              "--ytdl-format=bestaudio/best",
              # visionos client: YouTube attaches no pre-roll ad to it, so yt-dlp

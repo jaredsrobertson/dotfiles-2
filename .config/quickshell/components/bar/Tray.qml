@@ -9,5 +9,5 @@ BarButton {
     menuPage: "tray"
     glyphColor: SystemTray.items.values.length > 0
         ? Theme.fgAlpha(Config.alphaBarIcon)
-        : Theme.fgAlpha(Config.alphaMuted)
+        : Theme.fgAlpha(Config.alphaIdle)
 }

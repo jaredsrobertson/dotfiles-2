@@ -9,10 +9,11 @@ import socket
 import subprocess
 import time
 
+from ..mpv import OWN_SCOPE
 from .auth import SpotifyError, check, load_auth, player_api, update_auth, user_id
 from .library import LIKED, format_track, image
 
-APP_CMD = ["spotify-launcher"]
+APP_CMD = [*OWN_SCOPE, "spotify-launcher"]
 DEVICE_WAIT = 20                        # seconds to wait for a cold-started client
 
 

@@ -51,7 +51,7 @@ claude   = "claude-desktop"
 # The QuickShell side: shell.qml's IpcHandler (target "shell") and the scripts.
 [desktop]
 ipc      = "quickshell ipc call shell"
-overview = "quickshell ipc -c overview call overview toggle"
+overview = "sh -c 'exec ~/.config/scripts/overview.sh'"
 themes   = "~/.config/themes"
 gaming_flag  = "$XDG_RUNTIME_DIR/gaming-mode"     # power-mode.sh: voice pauses while it exists
 close_panels = ["closeMenu", "closeLauncher", "closeKeybinds", "closeClipboard", "closeThemes", "closeMusic"]

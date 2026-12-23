@@ -120,9 +120,9 @@ QtObject {
 
     // Animated wallpaper
     readonly property int wallpaperFps: 30
-    readonly property int wallpaperFade: 400   // outlasts wallpaper.sh + awww's fade
+    readonly property int wallpaperFade: 400   // outlasts wallpaper.sh
     readonly property int wallpaperRamp: 1000  // clock easing in / out on resume, pause
-    readonly property int wallpaperRecolor: 150 // = AWWW_FADE (theme-switch)
+    readonly property int wallpaperRecolor: 150 // theme switch: blobs ease to the new colors
 
     // OSD
     readonly property int osdTimeout: 2000
@@ -130,14 +130,16 @@ QtObject {
     readonly property int osdOffset: 48        // from the screen edge opposite the bar
 
     // =========================================================================
-    // Alpha scale (text and strokes on solid surfaces)
+    // Alpha scale (text and strokes on solid surfaces). Text: 0.5 or more,
+    // below that it gets too faint to read in every theme.
     // =========================================================================
 
     readonly property real alphaBarIcon: 0.8
     readonly property real alphaOccupied: 0.6  // occupied workspace dot
-    readonly property real alphaSecondary: 0.5
-    readonly property real alphaMeta: 0.4
-    readonly property real alphaMuted: 0.3
+    readonly property real alphaSecondary: 0.7
+    readonly property real alphaMeta: 0.6
+    readonly property real alphaMuted: 0.5
+    readonly property real alphaIdle: 0.3      // empty workspace dot, empty tray: marks, never text
     readonly property real alphaTrack: 0.12
     readonly property real alphaSeparator: 0.08
     readonly property real alphaBorder: 0.15

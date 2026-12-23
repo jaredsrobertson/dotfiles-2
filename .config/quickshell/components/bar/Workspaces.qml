@@ -47,7 +47,7 @@ Item {
                 height: width
                 radius: width / 2
                 color: isActive ? Theme.fg
-                     : isOccupied ? Theme.fgAlpha(Config.alphaOccupied) : Theme.fgAlpha(Config.alphaMuted)
+                     : isOccupied ? Theme.fgAlpha(Config.alphaOccupied) : Theme.fgAlpha(Config.alphaIdle)
                 Behavior on width { Anim { duration: Config.animFast } }
                 Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 

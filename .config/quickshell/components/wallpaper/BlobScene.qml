@@ -105,7 +105,7 @@ Item {
         pixelRatio: root.pixelRatio
         bg: Theme.desktop
         accent: Theme.accent
-        // Theme switch: same length as awww's cross-fade
+        // Theme switch: the one thing that eases, everything else snaps
         Behavior on bg { ColorAnimation { duration: Config.wallpaperRecolor } }
         Behavior on accent { ColorAnimation { duration: Config.wallpaperRecolor } }
     }

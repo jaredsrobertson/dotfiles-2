@@ -139,7 +139,7 @@ end
 bind(MOD .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), "Next / previous workspace", nil, "Super + Scroll")
 bind(MOD .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 bind(MOD .. " + D",          exec(S .. "empty-workspace.sh"),                    "Next empty workspace")
-bind(MOD .. " + TAB",        exec("quickshell ipc -c overview call overview toggle"),    "Overview")
+bind(MOD .. " + TAB",        exec(S .. "overview.sh"),                           "Overview")
 bind(MOD .. " + S",          hl.dsp.workspace.toggle_special("magic"),           "Scratchpad")
 bind(MOD .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:magic" }), "Move to scratchpad")
 

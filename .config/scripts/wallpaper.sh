@@ -30,9 +30,6 @@ LINK="$STATE_DIR/theme-wallpaper.png"          # hyprlock + awww restore
 COLORS="$STATE_DIR/resolved-colors.json"
 SCRIPTS="$HOME/.config/scripts"
 
-# Keep in step with AWWW_FADE in theme-switch
-AWWW_FADE=(--transition-type fade --transition-duration 0.15 --transition-fps 60)
-
 # Focused monitor in physical pixels, axes swapped when rotated 90/270.
 screen_size() {
     local size
@@ -101,7 +98,7 @@ save_mode() {
 show() {  # PATH MODE
     save_mode "$2"
     ln -sf "$1" "$LINK"
-    awww img "$1" "${AWWW_FADE[@]}"
+    awww img "$1" --transition-type none       # QuickShell, above, does the fading
 }
 
 show_generated() {  # MODE
