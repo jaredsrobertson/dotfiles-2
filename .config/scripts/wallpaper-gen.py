@@ -29,9 +29,10 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from wallpaper import blobs, solids                 # noqa: E402
+from wallpaper import blobs, contours, dither, solids     # noqa: E402
 
-BLOBS = 0.4          # share of blob designs, the rest are solids
+# Share of each effect in new designs
+EFFECTS = {blobs: 0.25, solids: 0.35, dither: 0.3, contours: 0.1}
 
 
 def main() -> None:
@@ -41,7 +42,7 @@ def main() -> None:
     out, params_out = sys.argv[4:]
 
     rng = random.Random(seed)
-    effect = blobs if rng.random() < BLOBS else solids
+    effect = rng.choices(list(EFFECTS), list(EFFECTS.values()))[0]
     design = effect.design(rng, w, h)
 
     index = np.rint(effect.render(design, w, h) * 255).astype(np.uint8)

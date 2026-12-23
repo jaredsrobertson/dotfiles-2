@@ -1,7 +1,7 @@
 import QtQuick
 
 // Draws a wallpaper design of any effect at one moment. t = 0 is the design as
-// wallpaper-gen.py rendered it. Both effects stay loaded, the unused one hidden
+// wallpaper-gen.py rendered it. All effects stay loaded, the unused ones hidden
 // (free), so a design can change effect without an empty frame.
 Item {
     id: root
@@ -12,16 +12,40 @@ Item {
     property color bg
     property color accent
 
-    readonly property bool solids: design !== null && design.effect === "solids"
+    readonly property string effect: design !== null && design.effect || "blobs"
+    readonly property bool blobs: effect === "blobs"
+    readonly property bool solids: effect === "solids"
+    readonly property bool dither: effect === "dither"
+    readonly property bool contours: effect === "contours"
 
-    // Fades as one picture, not every solid on its own
-    layer.enabled: solids && opacity < 1
+    // No layers in this window: Qt 6.12 then hands DitherView's shader the wrong
+    // texture.
 
     BlobView {
         anchors.fill: parent
-        visible: !root.solids
-        design: root.solids ? null : root.design
-        t: visible ? root.t : 0
+        visible: root.blobs
+        design: root.blobs ? root.design : null
+        t: root.blobs ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+    }
+
+    DitherView {
+        anchors.fill: parent
+        visible: root.dither
+        design: root.dither ? root.design : null
+        t: root.dither ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+    }
+
+    ContourView {
+        anchors.fill: parent
+        visible: root.contours
+        design: root.contours ? root.design : null
+        t: root.contours ? root.t : 0
         pixelRatio: root.pixelRatio
         bg: root.bg
         accent: root.accent
