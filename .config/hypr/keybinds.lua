@@ -150,7 +150,7 @@ bind(MOD .. " + T",         exec(BIN .. "theme-switch next"),            "Next t
 bind(MOD .. " + SHIFT + T", qs("themes"),                          "Theme picker")
 bind(MOD .. " + W",         exec(S .. "wallpaper.sh new"),               "New wallpaper design")
 bind(MOD .. " + SHIFT + W", qs("wallpaperCycle"),                        "Wallpaper: solid / still / animated")
-bind(MOD .. " + CTRL + W",  qs("wallpaperPause"),                        "Pause / resume animated wallpaper")
+bind(MOD .. " + CTRL + W",  qs("wallpaperToggle"),                       "Wallpaper: animated / still")
 bind(MOD .. " + G",         exec(S .. "transparency-toggle.sh global"),  "Cycle transparency (all)")
 bind(MOD .. " + SHIFT + G", exec(S .. "transparency-toggle.sh window"),  "Cycle transparency (window)")
 

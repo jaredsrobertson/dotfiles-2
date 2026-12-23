@@ -14,8 +14,8 @@ layout(std140, binding = 0) uniform buf {
     float halfWidth;          // ring half-width, px
     vec2 size;
     vec4 warp;                // amount px, 1/scale, phase x, phase y
-    vec4 blob0, blob1, blob2, blob3, blob4; // x, y, radius (0 = unused), stretch
-    vec4 rot01, rot23, rot4;  // cos, sin per blob
+    vec4 blob0, blob1, blob2; // x, y, radius (0 = unused), stretch
+    vec4 rot01, rot2;         // cos, sin per blob
     vec4 lv0, lv1, lv2;       // ring levels, unused = 1e6
     vec4 al0, al1, al2;       // ring strengths
     vec4 bg, accent;
@@ -45,8 +45,7 @@ void main() {
     p += warp.x * vec2(sin(s.x + warp.z) + 0.5 * sin(s.y * 1.7 + warp.w),
                        sin(s.y + warp.w) + 0.5 * sin(s.x * 1.7 + warp.z));
 
-    float f = field(p, blob0, rot01.xy) + field(p, blob1, rot01.zw) + field(p, blob2, rot23.xy)
-            + field(p, blob3, rot23.zw) + field(p, blob4, rot4.xy);
+    float f = field(p, blob0, rot01.xy) + field(p, blob1, rot01.zw) + field(p, blob2, rot2.xy);
     float d = inversesqrt(f);
     float grad = length(vec2(dFdx(d), dFdy(d))) + 1e-6;
 

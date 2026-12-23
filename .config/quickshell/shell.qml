@@ -142,7 +142,7 @@ ShellRoot {
     Shortcut { name: "music";            onPressed: ipc.toggleMusic() }
     Shortcut { name: "barPosition";      onPressed: ipc.toggleBarPosition() }
     Shortcut { name: "wallpaperCycle";   onPressed: ipc.cycleWallpaper() }
-    Shortcut { name: "wallpaperPause";   onPressed: ipc.pauseWallpaper(!Appearance.wallpaperPaused) }
+    Shortcut { name: "wallpaperToggle";  onPressed: ipc.toggleWallpaper() }
     Shortcut { name: "mediaToggle";      onPressed: Music.toggle() }
     Shortcut { name: "mediaNext";        onPressed: Music.next() }
     Shortcut { name: "mediaPrev";        onPressed: Music.prev() }
@@ -178,16 +178,15 @@ ShellRoot {
             barPositionFile.setText(Config.barPosition + "\n");
             barRepositionTimer.start();
         }
-        // Hold the animated wallpaper: SUPER+CTRL+W, or a script around heavy work.
-        function pauseWallpaper(on: bool): void {
-            Appearance.pauseWallpaper(on);
+        function toggleWallpaper(): void {
+            Appearance.toggleWallpaper();
             notifyWallpaper();
         }
         function cycleWallpaper(): void {
             Appearance.cycleWallpaper();
             notifyWallpaper();
         }
-        // The hotkeys' feedback: still, paused and just started look the same
+        // The hotkeys' feedback: still and just started look the same
         function notifyWallpaper(): void {
             Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=low", "-t", "1500",
                 "󰸉 Wallpaper: " + Appearance.wallpaperLabel]);

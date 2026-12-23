@@ -11,8 +11,7 @@ import Quickshell.Services.UPower
 //   Appearance.wallpaper            solid | generated (still frame) | animated
 //   Appearance.cycleTransparency()  solid -> blur -> glass -> solid
 //   Appearance.cycleWallpaper()     solid -> generated -> animated -> solid
-//   Appearance.pauseWallpaper(on)   hold the animation; animated mode only,
-//                                   forgotten when the mode changes
+//   Appearance.toggleWallpaper()    animated <-> still (from solid: animated)
 //   Appearance.wallpaperHold        why it is not moving, "" = moving
 //   Appearance.wallpaperLabel       mode, or the hold reason, for the user
 //   Appearance.design               current design, for the animation
@@ -23,18 +22,12 @@ Singleton {
     property string wallpaper: ""        // "" until the state file is read
 
     property var design: null
-    property bool wallpaperPaused: false
-    readonly property string wallpaperHold: wallpaperPaused ? "Paused"
-        : Power.gaming ? "Paused: gaming"
+    readonly property string wallpaperHold: Power.gaming ? "Paused: gaming"
         : UPower.onBattery ? "Paused: on battery"
         : Power.mode === "low" ? "Paused: Low Power"
         : ""
     readonly property string wallpaperLabel: wallpaper === "animated" ? (wallpaperHold || "Animated")
         : wallpaper === "generated" ? "Still" : "Solid color"
-
-    // Choosing animated always starts it moving, whichever way it was chosen
-    // (chip, hotkey, wallpaper.sh): a pause never outlives the mode.
-    onWallpaperChanged: wallpaperPaused = false
 
     readonly property var _next: ({ solid: "blur", blur: "glass", glass: "solid" })
     readonly property var _nextWallpaper: ({ "": "generated", solid: "generated", generated: "animated", animated: "solid" })
@@ -45,13 +38,12 @@ Singleton {
         transparencyProc.running = true;
     }
 
-    function cycleWallpaper() {
-        wallpaper = _nextWallpaper[wallpaper];      // shown at once
-        _applyWallpaper();
-    }
+    function cycleWallpaper() { _setWallpaper(_nextWallpaper[wallpaper]) }
+    function toggleWallpaper() { _setWallpaper(wallpaper === "animated" ? "generated" : "animated") }
 
-    function pauseWallpaper(on) {
-        if (wallpaper === "animated") wallpaperPaused = on;
+    function _setWallpaper(mode) {
+        wallpaper = mode;                                  // shown at once
+        _applyWallpaper();
     }
 
     // One script run at a time. Steps made meanwhile are picked up when it
