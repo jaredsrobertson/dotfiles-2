@@ -24,11 +24,10 @@ STRENGTH = 0.72      # tone of a dot, accent over background
 NOISE = Path(__file__).parents[2] / "quickshell/components/wallpaper/noise.png"
 
 
-def design(r: random.Random, w: int, h: int) -> dict:
+def design(r: random.Random, w: int, h: int, look: str) -> dict:
     def phases() -> list[float]:
         return [r.uniform(0, 2 * math.pi) for _ in range(3)]
 
-    look = r.choice(list(DOTS))
     return {"look": look, "cell": max(1, round(h * DOTS[look])),
             "x": w / h * r.uniform(0.34, 0.66),     # moon
             "swell": phases(), "width": phases(), "phase": phases()}

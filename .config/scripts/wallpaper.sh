@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # wallpaper.sh — generated wallpaper (seeded design in theme colors)
 #
-#   wallpaper.sh new            new design (SUPER+W); from solid: animated
+#   wallpaper.sh new            new design in the next style (SUPER+W); from
+#                               solid: animated
 #   wallpaper.sh solid | generated | animated
 #                               set the mode (menu chip, SUPER+SHIFT+W)
 #   wallpaper.sh design-path    design file for the current seed + screen
@@ -129,7 +130,7 @@ mkdir -p "$STATE_DIR"
 case "${1:-}" in
     new)
         lock
-        echo "$SRANDOM" > "$SEED_FILE"
+        echo "$(($(seed) + 1))" > "$SEED_FILE"     # next seed = next style
         if [[ "$(mode)" == generated ]]; then show_generated generated; else show_generated animated; fi
         ;;
     solid|generated|animated) lock; set_mode "$1" ;;

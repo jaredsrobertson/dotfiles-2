@@ -87,7 +87,7 @@ def _axis(r: random.Random, flat: float) -> list[float]:
     return [c / size for c in v]
 
 
-def design(r: random.Random, w: int, h: int) -> dict:
+def design(r: random.Random, w: int, h: int, style: str) -> dict:
     n = r.choice([1, 2, 2, 3, 3])
     sizes = [[(0.27, 0.34)], [(0.20, 0.27), (0.11, 0.17)],
              [(0.17, 0.22), (0.10, 0.14), (0.09, 0.13)]][n - 1]
@@ -121,7 +121,7 @@ def design(r: random.Random, w: int, h: int) -> dict:
     start = r.uniform(0, 2 * math.pi)
     for i, s in enumerate(solids):
         s["phase"] = (start + i * 2.4) % (2 * math.pi)
-    return {"style": r.choice(["wire", "poly"]), "line": h * LINE, "cell": max(1, round(h / DITHER)), "solids": solids}
+    return {"style": style, "line": h * LINE, "cell": max(1, round(h / DITHER)), "solids": solids}
 
 
 def params(p: dict, w: int, h: int) -> dict:
