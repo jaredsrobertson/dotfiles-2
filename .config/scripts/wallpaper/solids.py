@@ -6,6 +6,9 @@ is the deepest of the planes that face the viewer, and an edge is where two
 depths tie, at an exact distance in pixels. That gives lines of even width
 with square corners, without any mesh.
 
+The picture is the layout at t = 0, where no body covers another. From there
+they drift freely; solids.js moves them, and later ones pass in front.
+
 Same formulas as quickshell/components/wallpaper/solids.js (projection) and
 solids.frag (picture): change both. Shapes are defined only here; QuickShell
 gets their faces and edges in the design.
@@ -23,7 +26,7 @@ SEAM = 0.6           # low poly: gap between faces, x line width
 TONES = 5            # low poly: tones between background and accent
 FALLOFF = 0.16       # low poly: tone change across a body
 DITHER = 800         # low poly: dither cells per screen height, whole pixels
-MARGIN = 0.05        # free space around a body's lane, x screen height
+MARGIN = 0.05        # free space around a body's place, x screen height
 LIGHT = (-0.6, -0.7, -0.4)
 MIN_SLOPE = 1e-3     # faces seen exactly edge-on
 
@@ -91,7 +94,7 @@ def design(r: random.Random, w: int, h: int) -> dict:
     radii = [h * r.uniform(*s) for s in sizes]
     r.shuffle(radii)
 
-    # Every body has a lane of its own, so they float freely but never collide
+    # Every body starts in a column of its own: apart
     margin = h * MARGIN
     room = sum(2 * (rad + margin) for rad in radii)
     scale = min(1, 0.85 * w / room)
@@ -99,21 +102,25 @@ def design(r: random.Random, w: int, h: int) -> dict:
 
     solids, left = [], 0.0
     for shape, rad in zip(r.sample(list(SHAPES), n), radii):
-        lane = w * 2 * (rad + margin) / room
-        home = [left + lane / 2, h / 2]
-        reach = [lane / 2 - rad - margin, h / 2 - rad - margin]
-        left += lane
+        column = w * 2 * (rad + margin) / room
+        free = [column / 2 - rad - margin, h / 2 - rad - margin]
+        center, left = left + column / 2, left + column
         faces, edges = hull(SHAPES[shape])
         solids.append({
-            "x": home[0] + reach[0] * r.uniform(-0.8, 0.8),
-            "y": home[1] + reach[1] * r.uniform(-0.6, 0.6),
-            "r": rad, "home": home, "reach": reach, "phase": r.uniform(0, 2 * math.pi),
+            "x": center + free[0] * r.uniform(-0.8, 0.8),
+            "y": h / 2 + free[1] * r.uniform(-0.6, 0.6),
+            "r": rad,
             "faces": faces, "edges": edges,
             "rot": _turn(_axis(r, 1), r.uniform(0, 2 * math.pi)).tolist(),
             # Two turns at once, periods in seconds: tumbling
             "spin": [{"axis": _axis(r, 0.3), "period": r.choice([-1, 1]) * r.uniform(60, 90)},
                      {"axis": _axis(r, 1), "period": r.choice([-1, 1]) * r.uniform(90, 140)}],
         })
+    # Largest in front. Golden angle: paths of the bodies spread out
+    solids.sort(key=lambda s: s["r"])
+    start = r.uniform(0, 2 * math.pi)
+    for i, s in enumerate(solids):
+        s["phase"] = (start + i * 2.4) % (2 * math.pi)
     return {"style": r.choice(["wire", "poly"]), "line": h * LINE, "cell": max(1, round(h / DITHER)), "solids": solids}
 
 

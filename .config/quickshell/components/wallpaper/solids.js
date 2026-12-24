@@ -5,6 +5,7 @@
 // there. Pure functions; projection as in scripts/wallpaper/solids.py.
 
 const MIN_SLOPE = 1e-3;     // faces seen exactly edge-on
+const DEPTH = 0.2;          // travel toward the viewer and away: 0.83x to 1.25x size
 
 // Rotation by `angle` about a unit axis, applied to a 3x3 matrix.
 function turn(axis, angle, m) {
@@ -21,13 +22,17 @@ function rotation(solid, t) {
     return solid.spin.reduce((m, s) => turn(s.axis, 2 * Math.PI * (t / s.period % 1), m), solid.rot);
 }
 
-// {x, y} in design pixels. Leaves the design's layout gently, then floats
-// around in its own lane.
-function position(solid, t) {
-    const s = Math.min(1, t / Motion.EASE), ease = s * (2 - s), p = solid.phase;
-    const x = solid.home[0] + solid.reach[0] * Motion.wave(t, 170, p);
-    const y = solid.home[1] + solid.reach[1] * Motion.wave(t, 120, p * 1.7);
-    return { x: solid.x + (x - solid.x) * ease, y: solid.y + (y - solid.y) * ease };
+// {x, y, scale} in design pixels: leaves the design's layout gently, then
+// drifts over the whole screen like the blobs, toward the viewer and away.
+// Perspective: closer is larger and farther from the middle of the screen.
+function pose(design, i, t) {
+    const solid = design.solids[i], w = design.w, h = design.h, p = solid.phase;
+    const s = Math.min(1, t / Motion.EASE), ease = s * (2 - s);
+    const scale = 1 / (1 + DEPTH * Motion.wave(t, 83 + i * 19, p * 2.9));
+    // Large solids stay nearer the middle: never more than a corner off screen
+    const x = w / 2 + Math.min(0.37 * w, w / 2 - solid.r) * Motion.wave(t, 190 + i * 29, p) * scale;
+    const y = h / 2 + Math.min(0.33 * h, h / 2 - solid.r) * Motion.wave(t, 92 + i * 17, p * 1.7) * scale;
+    return { x: solid.x + (x - solid.x) * ease, y: solid.y + (y - solid.y) * ease, scale: 1 + (scale - 1) * ease };
 }
 
 // planes:  [slope x, slope y, depth, +1 near / -1 far] per face

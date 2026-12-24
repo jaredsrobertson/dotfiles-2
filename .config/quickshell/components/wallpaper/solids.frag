@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float wire;               // 1 = wireframe, 0 = low poly
     float cell;               // dither cell, px
     vec2 origin;              // the center's place on the screen, px
+    vec4 bg;
     vec4 accent;
     mat4 out0, out1, out2;    // outline, a line per row
     mat4 face0, face1, face2; // a plane per row
@@ -75,18 +76,22 @@ void main() {
     vec4 q = vec4((qt_TexCoord0 * 2.0 - 1.0) * extent, 1.0, 0.0);
     float outside = max(max(most(out0 * q), most(out1 * q)), most(out2 * q));
 
-    float a = 0.0;
-    if (outside < halfWidth + 0.5) {
+    float a = 0.0;            // accent
+    float body = 0.0;         // how much of a solid behind this one is hidden
+    if (outside < 2.0 * halfWidth + 0.5) {
         vec3 front = visible(q, 1.0);
         float d = nearest(front, q);
         if (wire > 0.5) {
             a = outside > 0.0 ? line(outside, halfWidth)
                 : max(line(d, halfWidth), BACK * line(nearest(visible(q, -1.0), q), halfWidth));
+            // Seen through this one, others look like its own far side
+            body = 1.0 - (1.0 - (1.0 - BACK) * line(outside, 0.0)) * (1.0 - a);
         } else {
             // Faces stand apart by a gap in the background color
             a = clamp(0.5 - outside, 0.0, 1.0) * (1.0 - line(d, halfWidth * SEAM))
                 * dither(shade(front.xy, q.xy), q.xy + origin);
+            body = line(outside, 2.0 * halfWidth * SEAM);       // with a gap around it
         }
     }
-    fragColor = vec4(accent.rgb, 1.0) * (a * qt_Opacity);
+    fragColor = vec4(accent.rgb * a + bg.rgb * (body - a), body) * qt_Opacity;
 }
