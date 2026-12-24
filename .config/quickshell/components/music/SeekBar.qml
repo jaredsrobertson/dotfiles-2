@@ -70,13 +70,13 @@ Item {
     Label {
         anchors.left: parent.left; anchors.bottom: parent.bottom
         text: Util.clock(root.shownSec)
-        color: root._dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
+        color: root._dragging ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
         size: Config.textMeta
     }
     Label {
         anchors.right: parent.right; anchors.bottom: parent.bottom
         text: Music.duration > 0 ? Util.clock(Music.duration) : "–:––"
-        color: Theme.fgAlpha(Config.alphaMeta)
+        color: Theme.fgAlpha(Config.alphaSecondary)
         size: Config.textMeta
     }
 }

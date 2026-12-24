@@ -5,16 +5,15 @@ import Quickshell.Services.SystemTray
 import "../../../globals"
 import "../../controls"
 
-// System tray page — native (Quickshell.Services.SystemTray).
-// Quickshell is the StatusNotifierWatcher/host; item menus come from DBusMenu
-// through QsMenuOpener and render inside this panel. No external daemon.
+// Menu of one tray app, drawn in this panel (DBusMenu through QsMenuOpener).
+// Opened from the control center's tray icons (TrayIcons.qml) and the bar's
+// update icon; back leads to the control center.
 Column {
     id: trayRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
     spacing: Config.gapItem
 
-    // --- State: icon grid vs in-panel menu view ---
-    property int selectedIndex: -1        // -1 = grid
+    property bool pageActive: false
     property var selectedItem: null       // SystemTrayItem
     property var menuStack: []            // submenu chain (QsMenuEntry), innermost last
 
@@ -22,33 +21,15 @@ Column {
         ? menuStack[menuStack.length - 1]
         : (selectedItem && selectedItem.hasMenu ? selectedItem.menu : null)
 
-    // Items pinned to the bar (rendered there, hidden from this grid).
-    readonly property var pinnedIds: ["cachy-update", "arch-update"]
-
-    // Grid model = visible tray items minus the pinned ones.
-    readonly property var gridItems: {
-        let out = [];
-        let items = SystemTray.items.values;
-        for (let i = 0; i < items.length; i++) {
-            let it = items[i];
-            if (it.status === Status.Passive) continue;
-            if (pinnedIds.indexOf((it.id || "").toLowerCase()) >= 0) continue;
-            out.push(it);
-        }
-        return out;
-    }
-
     // DBusMenu labels arrive with mnemonic markup (<u>x</u>) — plain text here.
     function cleanLabel(s) { return (s || "").replace(/<\/?u>/g, ""); }
 
     function showItem(item) {
         menuStack = [];
         selectedItem = item;
-        selectedIndex = 0;
     }
 
-    // Open a specific item's menu by id, regardless of grid filtering.
-    // Used by the bar-pinned update icon (shell openTrayItem).
+    // By id (shell.qml openTrayItem).
     function showMenuById(itemId) {
         let want = (itemId || "").toLowerCase();
         let items = SystemTray.items.values;
@@ -57,16 +38,15 @@ Column {
         }
     }
 
-    function backToList() {
-        menuStack = [];
-        selectedIndex = -1;
-        selectedItem = null;
-    }
-
-    // Back arrow: up one submenu level, or out to the grid.
+    // Back arrow: up one submenu level, or out to the control center.
     function back() {
         if (menuStack.length > 0) menuStack = menuStack.slice(0, -1);
-        else backToList();
+        else leave();
+    }
+    function leave() {
+        menuStack = [];
+        selectedItem = null;
+        if (pageActive) ShellBus.call("openMenu", "all");
     }
 
     // The selected item's app may quit while its menu is open.
@@ -77,89 +57,17 @@ Column {
             let items = SystemTray.items.values;
             for (let i = 0; i < items.length; i++)
                 if (items[i] === trayRoot.selectedItem) return;
-            trayRoot.backToList();
+            trayRoot.leave();
         }
     }
 
     QsMenuOpener { id: opener; menu: trayRoot.currentMenu }
 
-    // =======================================================================
-    // ICON GRID VIEW
-    // =======================================================================
-
-    Column {
-        width: parent.width
-        spacing: Config.gapItem
-        visible: trayRoot.selectedIndex === -1
-
-        Flow {
-            width: parent.width
-            spacing: Config.gapTight
-            visible: trayRoot.gridItems.length > 0
-
-            Repeater {
-                model: trayRoot.gridItems
-
-                Rectangle {
-                    id: trayIcon
-                    required property var modelData
-                    width: Config.inputHeight; height: Config.inputHeight
-                    radius: Config.radiusControl
-                    color: trayIconMa.containsMouse ? Theme.hoverBg : "transparent"
-                    Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-
-                    IconImage {
-                        anchors.centerIn: parent
-                        source: trayIcon.modelData.icon
-                        implicitSize: Config.iconLg
-                        visible: trayIcon.modelData.icon !== ""
-                    }
-                    Glyph {
-                        anchors.centerIn: parent
-                        visible: trayIcon.modelData.icon === ""
-                        text: ""
-                        size: Config.iconLg
-                        color: Theme.fgAlpha(Config.alphaMuted)
-                    }
-
-                    Tooltip {
-                        text: trayIcon.modelData.tooltipTitle || trayIcon.modelData.title || trayIcon.modelData.id || ""
-                        shown: trayIconMa.containsMouse
-                        side: "below"
-                    }
-
-                    MouseArea {
-                        id: trayIconMa; anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-
-                        onClicked: function(mouse) {
-                            let item = trayIcon.modelData;
-                            if (mouse.button === Qt.MiddleButton) item.secondaryActivate();
-                            else if (mouse.button === Qt.RightButton || item.onlyMenu) trayRoot.showItem(item);
-                            else item.activate();
-                        }
-                    }
-                }
-            }
-        }
-
-        Label {
-            visible: trayRoot.gridItems.length === 0
-            text: "No tray items"
-            color: Theme.fgAlpha(Config.alphaMuted)
-        }
-    }
-
-    // =======================================================================
-    // MENU VIEW — selected item's DBusMenu (submenus drill down in place)
-    // =======================================================================
-
     Column {
         id: menuView
         width: parent.width
         spacing: Config.gapTight
-        visible: trayRoot.selectedIndex !== -1 && trayRoot.selectedItem !== null
+        visible: trayRoot.selectedItem !== null
 
         ListRow {
             glyph: "󰅁"
@@ -169,7 +77,6 @@ Column {
                     return trayRoot.cleanLabel(trayRoot.menuStack[trayRoot.menuStack.length - 1].text);
                 return trayRoot.selectedItem.title || trayRoot.selectedItem.id || "Menu";
             }
-            labelColor: Theme.accent
             labelBold: true
             onClicked: trayRoot.back()
 
@@ -222,7 +129,6 @@ Column {
                                 return;
                             }
                             entry.triggered();
-                            trayRoot.backToList();
                             ShellBus.call("closeMenu", "");
                         }
                     }

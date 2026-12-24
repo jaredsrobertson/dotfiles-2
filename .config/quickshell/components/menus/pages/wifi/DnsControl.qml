@@ -40,8 +40,7 @@ Column {
     CollapsibleHeader {
         label: "DNS"
         trailing: root.currentLabel
-        trailingSmall: false
-        trailingColor: root.changing ? Theme.accent : Theme.fg
+        trailingColor: root.changing ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
         expanded: root.expanded
         onToggled: root.expanded = !root.expanded
     }
@@ -57,7 +56,7 @@ Column {
                 required property var modelData
                 glyph: current ? "󰄬" : " "
                 label: modelData.label
-                sublabel: modelData.detail
+                trailing: modelData.detail
                 current: root.current === modelData.id
                 busy: root.changing
                 onClicked: { root.choose(modelData.id); root.expanded = false; }

@@ -1,7 +1,7 @@
 """Dither: one soft shape drawn in dots of a single tone.
 
     tide     a band that rises, falls and rolls sideways
-    moon     a sphere, its light slowly swinging around it
+    moon     a sphere on a wide orbit, near and far, its light slowly swinging
     ribbon   a sharp fold with a tail that dissolves
 
 A look is a density per dot (0..1), compared with a tile of blue noise: evenly
@@ -29,7 +29,6 @@ def design(r: random.Random, w: int, h: int, look: str) -> dict:
         return [r.uniform(0, 2 * math.pi) for _ in range(3)]
 
     return {"look": look, "cell": max(1, round(h * DOTS[look])),
-            "x": w / h * r.uniform(0.34, 0.66),     # moon
             "swell": phases(), "width": phases(), "phase": phases()}
 
 
@@ -43,14 +42,26 @@ def _swell(x: np.ndarray, phase: list) -> np.ndarray:
     return 0.5 * np.sin(x * 2.1 + a) + 0.3 * np.sin(x * 3.7 + b) + 0.2 * np.sin(x * 6.1 + c)
 
 
-def _density(p: dict, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+def _moon(p: dict, aspect: float) -> tuple[float, float, float]:
+    """Center and radius. The orbit is a circle seen at a low angle: an ellipse,
+    lower or higher at its near end, and a little askew."""
+    angle, side = p["phase"][0], math.sin(p["phase"][1])
+    near = 1 / (1 - 0.25 * math.sin(angle))
+    along = (aspect / 2 - 0.25) * math.cos(angle) * near
+    across = math.copysign(0.12 + 0.12 * abs(side), side) * math.sin(angle) * near
+    roll = 0.3 * math.sin(p["swell"][0])
+    return (aspect / 2 + along * math.cos(roll) - across * math.sin(roll),
+            0.5 + along * math.sin(roll) + across * math.cos(roll), 0.25 * near)
+
+
+def _density(p: dict, x: np.ndarray, y: np.ndarray, aspect: float) -> np.ndarray:
     phase = p["phase"]
     if p["look"] == "tide":
         level = 0.56 + 0.11 * math.sin(phase[0]) + 0.12 * _swell(x, p["swell"])
         return 0.85 * np.clip((y - level) / 0.52, 0, 1) ** 1.25
     if p["look"] == "moon":
-        qx = (x - p["x"] - 0.03 * math.sin(phase[0])) / 0.31
-        qy = (y - 0.47 - 0.02 * math.sin(phase[1])) / 0.31
+        cx, cy, radius = _moon(p, aspect)
+        qx, qy = (x - cx) / radius, (y - cy) / radius
         angle = 1.9 * math.sin(phase[2])
         light = np.array([math.sin(angle), -0.35, math.cos(angle)]) / math.hypot(1, 0.35)
         rr = qx * qx + qy * qy
@@ -69,5 +80,5 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     noise = (np.asarray(Image.open(NOISE), np.float32) + 0.5) / 256
     size = noise.shape[0]
     noise = np.tile(noise, (rows // size + 1, cols // size + 1))[:rows, :cols]
-    dots = np.where(_density(p, x, y) > noise, STRENGTH, 0)
+    dots = np.where(_density(p, x, y, w / h) > noise, STRENGTH, 0)
     return dots.repeat(cell, 0).repeat(cell, 1)[:h, :w]

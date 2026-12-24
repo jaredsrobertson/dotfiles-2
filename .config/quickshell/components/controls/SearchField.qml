@@ -5,6 +5,8 @@ import "../../globals"
 //   SearchField { id: search; placeholder: "Filter..."; onTextEdited: query = text
 //                 onAccepted: activate(); onEscapePressed: close()
 //                 onUpPressed: sel--; onDownPressed: sel++ }
+// plain: no box of its own (the launcher, where it is the panel's first line).
+// clearedPressed: Backspace in an empty field (one level back).
 Rectangle {
     id: root
     property string glyph: "󰍉"
@@ -15,24 +17,26 @@ Rectangle {
     signal escapePressed()
     signal upPressed()
     signal downPressed()
+    signal clearedPressed()
+    property bool plain: false
 
     function focusInput() { field.forceActiveFocus() }
     function setText(t) { field.text = t; field.cursorPosition = t.length }
 
     height: Config.inputHeight
     radius: Config.radiusControl
-    color: Theme.cardBg
-    border.width: 1
+    color: plain ? "transparent" : Theme.cardBg
+    border.width: plain ? 0 : 1
     border.color: field.activeFocus ? Theme.accent : Theme.borderColor
     Behavior on border.color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
     Glyph {
         id: icon
-        anchors.left: parent.left; anchors.leftMargin: Config.gapBlock
+        anchors.left: parent.left; anchors.leftMargin: root.plain ? 2 * Config.gapItem : Config.gapBlock
         anchors.verticalCenter: parent.verticalCenter
         size: Config.iconSm
         text: root.glyph
-        color: Theme.fgAlpha(Config.alphaMeta)
+        color: Theme.fgAlpha(Config.alphaSecondary)
     }
 
     TextInput {
@@ -58,6 +62,7 @@ Rectangle {
         Keys.onDownPressed: function(e) { root.downPressed(); e.accepted = true }
         Keys.onReturnPressed: function(e) { root.accepted(); e.accepted = true }
         Keys.onEnterPressed: function(e) { root.accepted(); e.accepted = true }
+        Keys.onPressed: function(e) { if (e.key === Qt.Key_Backspace && field.text === "") { root.clearedPressed(); e.accepted = true } }
         Keys.onEscapePressed: function(e) { root.escapePressed(); e.accepted = true }
     }
 }

@@ -9,7 +9,6 @@ import "components/osd"
 import "components/launcher"
 import "components/keybinds"
 import "components/clipboard"
-import "components/themes"
 import "components/music"
 import "components/notifications"
 import "components/wallpaper"
@@ -28,7 +27,6 @@ ShellRoot {
         property bool launcherVisible: false
         property bool keybindsVisible: false
         property bool clipboardVisible: false
-        property bool themesVisible: false
         property bool musicVisible: false
         property bool musicDetached: false   // music panel lives in a real window
         onMusicVisibleChanged: if (musicVisible) root.musicUsed = true
@@ -68,9 +66,8 @@ ShellRoot {
     }
     UnifiedMenu { id: menu; shown: ui.menuVisible }
     LauncherMenu { id: launcher; shown: ui.launcherVisible }
-    KeybindsOverlay { shown: ui.keybindsVisible }
+    KeybindsOverlay { id: keybinds; shown: ui.keybindsVisible }
     ClipboardOverlay { shown: ui.clipboardVisible }
-    ThemeOverlay { shown: ui.themesVisible }
     LazyLoader {
         active: root.musicUsed
         MusicMenu {
@@ -166,7 +163,7 @@ ShellRoot {
         function cycleWallpaper(): void {
             Appearance.cycleWallpaper();
             // still and just started look the same
-            osd.showText("󰸉", "Wallpaper: " + Appearance.wallpaperLabel);
+            osd.showText("󰸉", Appearance.wallpaperLabel);
         }
         // Hotkey feedback from scripts, in the volume / brightness OSD
         function osdText(icon: string, text: string): void { osd.showText(icon, text) }
@@ -179,7 +176,6 @@ ShellRoot {
             ui.menuPage = page;
             if (ui.menuVisible) { menu.setPage(page); return; }
             menu.currentPage = page;
-            if (page === "tray") menu.resetTrayPage();
             ui.menuVisible = true;
         }
         function closeMenu(): void { ui.menuVisible = false; }
@@ -198,17 +194,22 @@ ShellRoot {
 
         function toggleLauncher(): void { ui.launcherVisible = !ui.launcherVisible; }
         function openLauncherCommands(): void {
-            if (ui.launcherVisible) launcher.prefill(":");
+            if (ui.launcherVisible) launcher.open(":", "");
             else { launcher.openWith = ":"; ui.launcherVisible = true; }
+        }
+        // Theme picker: a page of the launcher
+        function toggleThemes(): void {
+            if (ui.launcherVisible && launcher.page === "themes") ui.launcherVisible = false;
+            else if (ui.launcherVisible) launcher.open("", "themes");
+            else { launcher.openPage = "themes"; ui.launcherVisible = true; }
         }
         function closeLauncher(): void { ui.launcherVisible = false; }
 
         function toggleKeybinds(): void  { ui.keybindsVisible = !ui.keybindsVisible; }
         function closeKeybinds(): void   { ui.keybindsVisible = false; }
+        function showKeybind(label: string): void { keybinds.openWith = label; ui.keybindsVisible = true; }
         function toggleClipboard(): void { ui.clipboardVisible = !ui.clipboardVisible; }
         function closeClipboard(): void  { ui.clipboardVisible = false; }
-        function toggleThemes(): void    { ui.themesVisible = !ui.themesVisible; }
-        function closeThemes(): void     { ui.themesVisible = false; }
         function toggleMusic(): void {
             // Detached: the window stays where it is; SUPER+M brings focus to it.
             if (ui.musicDetached)

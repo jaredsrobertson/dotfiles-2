@@ -103,7 +103,7 @@ Item {
         id: header
         anchors.top: parent.top
         width: parent.width
-        height: root.hasHeader ? (root.inPage ? Config.chipHeight : Config.notifIcon) : (statusLine.text !== "" ? Config.controlSm : 0)
+        height: root.hasHeader ? (root.inPage ? Config.tileHeight : Config.notifIcon) : (statusLine.text !== "" ? Config.controlSm : 0)
         visible: height > 0
 
         Row {
@@ -139,7 +139,7 @@ Item {
                 LinkLine {
                     id: pageSub
                     width: parent.width
-                    color: Theme.fgAlpha(Config.alphaMeta); pixelSize: Config.textMeta
+                    color: Theme.fgAlpha(Config.alphaSecondary); pixelSize: Config.textMeta
                     readonly property string plain: {
                         if (root.inFilter) return root.filtering ? "Filtering…"
                             : (root.filterModel.count === 0 ? "No matches" : "");
@@ -236,7 +236,7 @@ Item {
                 required property string owner
                 required property int total
                 required property string image
-                width: ListView.view.width; height: Config.chipHeight
+                width: ListView.view.width; height: Config.tileHeight
                 property bool liked: uri === "spotify:liked"
                 property bool selected: root.selectionVisible && ListView.isCurrentItem
 
@@ -266,7 +266,7 @@ Item {
                     Label {
                         width: parent.width
                         text: (plDel.owner ? "by " + plDel.owner + "  ·  " : "") + plDel.total + " tracks"
-                        color: Theme.fgAlpha(Config.alphaMeta)
+                        color: Theme.fgAlpha(Config.alphaSecondary)
                         size: Config.textMeta
                     }
                 }

@@ -14,7 +14,6 @@ Rectangle {
 
     height: Config.inputHeight; radius: Config.radiusControl
     color: selected ? Theme.activeBg : (ma.containsMouse ? Theme.hoverBg : Theme.cardBg)
-    border.color: selected ? Theme.accent : "transparent"; border.width: 1
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
     Row {
@@ -22,7 +21,6 @@ Rectangle {
         Glyph { text: root.icon; size: root.iconSize; color: root.iconColor; anchors.verticalCenter: parent.verticalCenter }
         Label {
             text: root.label; bold: root.selected
-            color: root.selected ? Theme.accent : Theme.fg
             anchors.verticalCenter: parent.verticalCenter
         }
     }

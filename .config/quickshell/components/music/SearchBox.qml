@@ -24,7 +24,7 @@ Rectangle {
         id: icon
         anchors.left: parent.left; anchors.leftMargin: Config.gapBlock; anchors.verticalCenter: parent.verticalCenter
         size: Config.iconSm
-        color: Theme.fgAlpha(Config.alphaMeta); text: "󰍉"
+        color: Theme.fgAlpha(Config.alphaSecondary); text: "󰍉"
     }
     TextInput {
         id: input
@@ -48,7 +48,7 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: Config.gapBlock; anchors.verticalCenter: parent.verticalCenter
         visible: input.text !== ""
         size: Config.iconSm
-        text: "󰅖"; color: clearMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
+        text: "󰅖"; color: clearMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
         MouseArea { id: clearMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: input.text = "" }
     }
 }

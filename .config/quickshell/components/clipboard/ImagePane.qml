@@ -16,23 +16,16 @@ Item {
     signal remove(var entry)
 
     Label {
-        id: header
-        text: "Images"
-        size: Config.textMeta
-        color: Theme.fgAlpha(Config.alphaMuted)
-    }
-
-    Label {
         visible: root.entries.length === 0
-        anchors.top: header.bottom; anchors.topMargin: Config.gapBlock
-        text: "No image entries"
+        anchors.top: parent.top
+        text: "No images"
         color: Theme.fgAlpha(Config.alphaMuted)
     }
 
     Flickable {
         id: flick
         SmoothScroll { flickable: flick }
-        anchors.top: header.bottom; anchors.topMargin: Config.gapItem
+        anchors.top: parent.top
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom
         contentHeight: grid.implicitHeight
@@ -90,7 +83,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: card.modelData.size
                         size: Config.textBadge
-                        color: Theme.fgAlpha(Config.alphaMeta)
+                        color: Theme.fgAlpha(Config.alphaSecondary)
                     }
 
                     Glyph {

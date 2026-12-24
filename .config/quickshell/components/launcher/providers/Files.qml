@@ -42,8 +42,6 @@ Item {
         debounce.restart();
     }
 
-    function refresh() {}
-
     // A search still running when the query changed runs once more after it.
     property bool _again: false
     Timer {
@@ -61,9 +59,8 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.results = text.split("\n").filter(p => p !== "").map(path => ({
-                    label: path.replace(/\/$/, "").split("/").pop(),
-                    sublabel: path, glyph: root.glyph(path),
-                    argv: ["xdg-open", path], app: true, record: false, confirm: ""
+                    group: "Files", label: path.replace(/\/$/, "").split("/").pop(),
+                    sublabel: path, glyph: root.glyph(path), argv: ["xdg-open", path], app: true
                 }));
             }
         }

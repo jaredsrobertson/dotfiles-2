@@ -23,8 +23,9 @@ Singleton {
 
     readonly property bool busy: state === "recording" || state === "thinking" || state === "speaking"
     readonly property bool paused: state.startsWith("paused")
-    readonly property string glyph: available && !enabled || paused ? "󰍭"
-        : state === "speaking" ? "󰕾" : state === "thinking" ? "󰔟" : state === "recording" ? "󰍬" : "󰍮"
+    // Robot; a microphone only while it records what you say
+    readonly property string glyph: state === "recording" ? "󰍬"
+        : available && !enabled || paused ? "󱚧" : "󰚩"
     readonly property string label: !enabled ? "Off"
         : !running ? "Not running"
         : ({ listening: "Listening", recording: "Recording", thinking: "Thinking", speaking: "Speaking",

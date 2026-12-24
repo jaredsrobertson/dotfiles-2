@@ -6,5 +6,5 @@ BarButton {
     menuPage: "pcinfo"
     animateColor: true
     glyphColor: SystemState.cpuTemp >= 90 ? Theme.red
-        : (SystemState.cpuTemp >= 75 ? Theme.yellow : Theme.fgAlpha(Config.alphaBarIcon))
+        : (SystemState.cpuTemp >= 75 ? Theme.warn : Theme.fgAlpha(Config.alphaBarIcon))
 }

@@ -1,160 +1,189 @@
 import QtQuick
+import Quickshell
 import "../../../globals"
 import "../../controls"
+import ".."
 
-// Overview page: quick toggles, volume + brightness, battery line,
-// recent notifications.
+// Control center: connections, quick toggles, levels, tray apps, recent
+// notifications, and the way to the calendar and battery pages.
 Column {
     id: allRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
-    spacing: 0
+    spacing: Config.gapBlock
 
-    property bool notifsExpanded: false
+    property bool pageActive: false
+    property bool outputsOpen: false
+    onPageActiveChanged: if (!pageActive) outputsOpen = false
 
-    // =========================================================================
-    // Header
-    // =========================================================================
+    readonly property int maxNotifs: 3
 
-    Label { text: Theme.themeName; color: Theme.accent; size: Config.textHeader; bold: true }
-    Separator {}
+    function hhmm(seconds) { return Qt.formatTime(new Date(seconds * 1000), "HH:mm") }
 
-    // =========================================================================
-    // Toggle grid (2 columns)
-    // =========================================================================
-
-    Grid {
-        id: toggleGrid
+    // --- Connections -------------------------------------------------------
+    Column {
         width: parent.width
-        columns: 2
-        rowSpacing: Config.gapItem
-        columnSpacing: Config.gapItem
-        property real cellW: (width - columnSpacing) / 2
+        spacing: Config.gapItem
 
-        ToggleChip {
-            cellWidth: toggleGrid.cellW
-            active: Net.radioOn && Net.wifiUp
-            icon: Net.wifiUp ? "󰤨" : "󰤭"
-            label: "WiFi"
-            sublabel: Net.wifiUp ? Net.ssid : (Net.radioOn ? "Disconnected" : "Off")
-            onClicked: Net.setRadio(!Net.radioOn)
+        DeviceRow {
+            visible: Net.wifi !== null || Net.ethUp
+            glyph: Net.ethUp ? "󰖟" : (Net.wifiUp ? "󰤨" : "󰤭")
+            on: Net.online
+            label: Net.ethUp ? "Ethernet" : (Net.wifiUp ? Net.ssid : "Wi-Fi")
+            trailing: Net.online ? "" : (Net.radioOn ? "Not connected" : "Off")
+            onToggled: if (Net.wifi) Net.setRadio(!Net.radioOn); else opened()
+            onOpened: ShellBus.call("openMenu", "wifi")
         }
-
-        ToggleChip {
-            cellWidth: toggleGrid.cellW
-            active: Bt.powered
-            icon: Bt.powered ? "󰂯" : "󰂲"
-            label: "Bluetooth"
-            sublabel: {
-                if (!Bt.powered) return "Off";
-                if (Bt.connected.length > 0) return Bt.label(Bt.connected[0]);
-                return "No devices";
-            }
-            onClicked: Bt.setPowered(!Bt.powered)
+        DeviceRow {
+            readonly property var device: Bt.connected.length > 0 ? Bt.connected[0] : null
+            readonly property int batt: device ? Bt.battery(device) : -1
+            visible: Bt.available
+            glyph: Bt.powered ? "󰂯" : "󰂲"
+            on: Bt.powered
+            label: device ? Bt.label(device) : "Bluetooth"
+            trailing: !Bt.powered ? "Off" : (batt >= 0 ? batt + "%" : "")
+            onToggled: Bt.setPowered(!Bt.powered)
+            onOpened: ShellBus.call("openMenu", "wifi")
         }
+    }
 
-        ToggleChip {
-            cellWidth: toggleGrid.cellW
+    // --- Toggles -----------------------------------------------------------
+    Row {
+        id: tiles
+        width: parent.width
+        spacing: Config.gapItem
+        readonly property real cell: (width - 3 * spacing) / 4
+
+        ToggleTile {
+            width: tiles.cell
             active: Notifs.dnd
-            icon: Notifs.dnd ? "󰂛" : "󰂚"
-            label: "DND"
-            sublabel: Notifs.dnd ? "Muted" : "Off"
+            glyph: Notifs.dnd ? "󰂛" : "󰂚"
+            label: "Silent"
             onClicked: Notifs.setDnd(!Notifs.dnd)
         }
-
-        StayAwakeChip { cellWidth: toggleGrid.cellW }
-
-        ToggleChip {
-            cellWidth: toggleGrid.cellW
+        ToggleTile {
+            width: tiles.cell
+            active: Power.stayAwake
+            glyph: Power.stayAwake ? "󰅶" : "󰾪"
+            label: "Awake"
+            onClicked: Power.stayAwake = !Power.stayAwake
+        }
+        ToggleTile {
+            width: tiles.cell
             active: Appearance.transparency !== "solid"
-            icon: ({ blur: "󰂵", glass: "󰌵" })[Appearance.transparency] || "󰈈"
-            label: "Transparency"
-            sublabel: ({ blur: "Blur", glass: "Glass" })[Appearance.transparency] || "Solid"
+            glyph: "󰂵"
+            label: ({ blur: "Blur", glass: "Glass" })[Appearance.transparency] || "Opaque"
             onClicked: Appearance.cycleTransparency()
         }
-
-        ToggleChip {
-            cellWidth: toggleGrid.cellW
-            active: Appearance.wallpaper !== "solid"
-            icon: active ? "󰸉" : "󰏘"
-            label: "Wallpaper"
-            sublabel: Appearance.wallpaperLabel
+        ToggleTile {
+            width: tiles.cell
+            active: Appearance.wallpaper === "generated" || Appearance.wallpaper === "animated"
+            glyph: "󰸉"
+            label: Appearance.wallpaper === "animated" ? (Appearance.wallpaperHold !== "" ? "Paused" : "Live")
+                 : Appearance.wallpaper === "generated" ? "Still" : "Plain"
             onClicked: Appearance.cycleWallpaper()
         }
     }
 
-    Separator {}
-
-    // =========================================================================
-    // Volume + brightness (BrightnessControl hides itself with no backlight)
-    // =========================================================================
-
-    Column {
-        width: parent.width; spacing: Config.gapItem
-        VolumeControl {}
-        BrightnessControl {}
-    }
-
-    // Battery line (laptops). Its separator is inside, so the notifications
-    // below get exactly one divider with or without it.
+    // --- Levels ------------------------------------------------------------
     Column {
         width: parent.width
-        visible: SystemState.hasBattery
+        spacing: Config.gapItem
 
-        Separator {}
-        BatteryStatus {
-            detail: [SystemState.battTimeRemaining, SystemState.battPowerDraw].filter(t => t !== "").join("  ·  ")
+        // Volume + output picker (only with something to pick)
+        Item {
+            width: parent.width; height: Config.levelHeight
+            VolumeControl { width: parent.width - (outputs.visible ? outputs.width + Config.gapItem : 0) }
+            Rectangle {
+                id: outputs
+                visible: Sound.sinks.length > 1
+                anchors.right: parent.right
+                width: Config.levelHeight; height: Config.levelHeight
+                radius: Config.radiusCard
+                color: allRoot.outputsOpen ? Theme.activeBg : (outMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
+                Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
+                Glyph { anchors.centerIn: parent; text: "󰓃"; color: allRoot.outputsOpen ? Theme.accent : Theme.fg }
+                MouseArea {
+                    id: outMa
+                    anchors.fill: parent; hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: allRoot.outputsOpen = !allRoot.outputsOpen
+                }
+            }
         }
-    }
-
-    Separator {}
-
-    // =========================================================================
-    // Notification History (collapsible, last 5)
-    // =========================================================================
-
-    CollapsibleHeader {
-        label: "󰂚  Notifications"
-        trailing: Notifs.history.length.toString()
-        expanded: allRoot.notifsExpanded
-        onToggled: allRoot.notifsExpanded = !allRoot.notifsExpanded
-    }
-
-    Collapsible {
-        expanded: allRoot.notifsExpanded
-        spacing: 2
-
-        Repeater {
-            model: Notifs.history.slice(0, 5)
-
-            ListRow {
-                required property var modelData
-                interactive: false
-                height: Config.rowHeight + Config.gapBlock + Config.gapTight
-                label: modelData.summary || ""
-                sublabel: modelData.body || ""
-                trailing: {
-                    if (!modelData.time) return modelData.app || "";
-                    let d = new Date(modelData.time * 1000);
-                    return (modelData.app ? modelData.app + "  ·  " : "")
-                        + d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        Collapsible {
+            expanded: allRoot.outputsOpen
+            spacing: 2
+            Repeater {
+                model: Sound.sinks
+                ListRow {
+                    required property var modelData
+                    glyph: "󰓃"
+                    label: Sound.label(modelData)
+                    current: modelData === Sound.sink
+                    onClicked: Sound.setDefaultSink(modelData)
                 }
             }
         }
 
-        ActionButton {
-            visible: Notifs.history.length > 0
-            width: parent.width; height: Config.controlSm
-            text: "Clear"
-            onClicked: Notifs.clearHistory()
-        }
+        BrightnessControl {}
 
-        Label {
-            visible: Notifs.history.length === 0
-            text: "No recent notifications"
-            color: Theme.fgAlpha(Config.alphaMuted)
-            topPadding: Config.gapTight
-            bottomPadding: Config.gapTight
+        // Microphone: on = full level, off = muted
+        ListRow {
+            glyph: Sound.micOn ? "󰍬" : "󰍭"
+            label: "Microphone"
+            onClicked: Sound.setMic(!Sound.micOn)
+            ToggleSwitch { checked: Sound.micOn; onToggled: Sound.setMic(!Sound.micOn) }
         }
     }
 
+    TrayIcons {}
+
+    // --- Recent notifications ----------------------------------------------
+    Column {
+        width: parent.width
+        visible: Notifs.history.length > 0
+        spacing: Config.gapTight
+
+        Separator { gap: 0 }
+        Item { width: 1; height: Config.gapTight }
+
+        Repeater {
+            model: Notifs.history.slice(0, allRoot.maxNotifs)
+            ListRow {
+                required property var modelData
+                interactive: false
+                label: modelData.summary || modelData.app || ""
+                sublabel: (modelData.body || "").replace(/\s+/g, " ")
+                trailing: modelData.time ? allRoot.hhmm(modelData.time) : ""
+            }
+        }
+        TextLink {
+            anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
+            text: "Clear"
+            onClicked: Notifs.clearHistory()
+        }
+    }
+
+    // --- Date and battery: links to their pages ----------------------------
+    Column {
+        width: parent.width
+        spacing: Config.gapItem
+        Separator { gap: 0 }
+        Item {
+            width: parent.width; height: Config.controlSm
+            TextLink {
+                anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
+                anchors.verticalCenter: parent.verticalCenter
+                text: Qt.formatDate(new Date(SystemState.todayYear, SystemState.todayMonth - 1, SystemState.todayDate), "dddd, MMMM d")
+                onClicked: ShellBus.call("openMenu", "calendar")
+            }
+            TextLink {
+                visible: SystemState.hasBattery
+                anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
+                anchors.verticalCenter: parent.verticalCenter
+                text: SystemState.battTimeRemaining !== "" ? SystemState.battTimeRemaining : SystemState.battPercent + "%"
+                onClicked: ShellBus.call("openMenu", "battery")
+            }
+        }
+    }
 }

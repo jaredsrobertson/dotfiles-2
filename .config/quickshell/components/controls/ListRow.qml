@@ -16,12 +16,12 @@ Rectangle {
     property string glyph: ""
     property color glyphColor: current ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
     property string label: ""
-    property color labelColor: current ? Theme.accent : Theme.fg
-    property bool labelBold: current
+    property color labelColor: Theme.fg
+    property bool labelBold: false
     property int labelLines: 1
     property string sublabel: ""
     property string trailing: ""
-    property color trailingColor: Theme.fgAlpha(Config.alphaMeta)
+    property color trailingColor: Theme.fgAlpha(Config.alphaSecondary)
     property bool selected: false
     property bool current: false
     property bool interactive: true
@@ -82,7 +82,7 @@ Rectangle {
             width: parent.width
             text: root.sublabel
             size: Config.textMeta
-            color: Theme.fgAlpha(Config.alphaMeta)
+            color: Theme.fgAlpha(Config.alphaSecondary)
         }
     }
 

@@ -23,44 +23,17 @@ Column {
     onActiveChanged: if (!active) { scanStop.stop(); Bt.setScanning(false); }
     Component.onDestruction: Bt.setScanning(false)
 
-    component TextLink: Label {
-        id: tl
-        signal clicked()
-        size: Config.textMeta
-        color: tlMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMuted)
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-        MouseArea {
-            id: tlMa
-            anchors.fill: parent; anchors.margins: -Config.gapTight
-            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: tl.clicked()
-        }
-    }
-
     // Discovery runs for 15 s per click.
     Timer { id: scanStop; interval: 15000; onTriggered: Bt.setScanning(false) }
 
-    // Header + power (parallel to the Wi-Fi header)
-    Item {
-        width: parent.width; height: Config.rowHeight
+    // Power (parallel to the Wi-Fi row)
+    ListRow {
         visible: Bt.available
-        Glyph {
-            id: btGlyph
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            text: Bt.powered ? "󰂯" : "󰂲"
-            color: Bt.powered ? Theme.fg : Theme.red
-        }
-        Label {
-            anchors.left: btGlyph.right; anchors.leftMargin: Config.gapItem
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Bluetooth"
-            bold: true
-        }
-        ToggleSwitch {
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            checked: Bt.powered
-            onToggled: Bt.setPowered(!Bt.powered)
-        }
+        interactive: false
+        glyph: Bt.powered ? "󰂯" : "󰂲"
+        glyphColor: Bt.powered ? Theme.accent : Theme.fgAlpha(Config.alphaMuted)
+        label: "Bluetooth"
+        ToggleSwitch { checked: Bt.powered; onToggled: Bt.setPowered(!Bt.powered) }
     }
 
     // Connected devices — always visible
@@ -72,10 +45,9 @@ Column {
             required property var modelData
             readonly property int batt: Bt.battery(modelData)
             glyph: Bt.glyph(modelData)
-            glyphColor: Theme.accent
             label: Bt.label(modelData)
             trailing: batt >= 0 ? batt + "%" : ""
-            trailingColor: batt >= 0 && batt <= 20 ? Theme.red : Theme.fgAlpha(Config.alphaMeta)
+            trailingColor: batt >= 0 && batt <= 20 ? Theme.red : Theme.fgAlpha(Config.alphaSecondary)
             interactive: false
 
             Glyph {
@@ -94,12 +66,9 @@ Column {
     }
 
     // Devices (collapsible) — paired + discovered + scan, like "Networks"
-    Separator { gap: 0; visible: Bt.powered }
-
     CollapsibleHeader {
         visible: Bt.powered
-        label: "Devices"
-        trailing: (Bt.paired.length + root.discovered.length).toString()
+        label: "Other devices"
         expanded: root.devicesExpanded
         onToggled: root.devicesExpanded = !root.devicesExpanded
     }
@@ -124,8 +93,9 @@ Column {
         Label {
             visible: Bt.scanning || root.discovered.length > 0
             text: "Discovered"
-            size: Config.textMeta
-            color: Theme.fgAlpha(Config.alphaMeta)
+            size: Config.textSmall
+            color: Theme.fgAlpha(Config.alphaSecondary)
+            leftPadding: Config.rowPadding
             topPadding: Config.gapTight
             bottomPadding: Config.gapTight
         }
@@ -174,15 +144,17 @@ Column {
         }
 
         Row {
-            spacing: Config.gapBlock
-            topPadding: Config.gapTight
+            spacing: Config.menuPadding
+            leftPadding: Config.rowPadding
+            topPadding: Config.gapItem
+            bottomPadding: Config.gapItem
 
             TextLink {
-                text: Bt.scanning ? "Scanning…" : "Scan for devices"
+                text: Bt.scanning ? "Scanning…" : "Scan"
                 onClicked: { Bt.setScanning(true); scanStop.restart(); }
             }
             TextLink {
-                text: root.showNameless ? "Hide unnamed devices" : "Show unnamed devices"
+                text: root.showNameless ? "Hide unnamed" : "Show unnamed"
                 onClicked: root.showNameless = !root.showNameless
             }
         }

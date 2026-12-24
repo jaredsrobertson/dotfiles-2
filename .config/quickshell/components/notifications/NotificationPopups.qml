@@ -184,9 +184,8 @@ PanelWindow {
                                     id: appText
                                     anchors.left: parent.left; anchors.right: closeGlyph.left; anchors.rightMargin: Config.gapItem
                                     text: card.appName
-                                    size: Config.textBadge
-                                    bold: true
-                                    color: card.critical ? Theme.red : Theme.accent
+                                    size: Config.textMeta
+                                    color: card.critical ? Theme.red : Theme.fgAlpha(Config.alphaSecondary)
                                 }
                                 Glyph {
                                     id: closeGlyph
@@ -216,7 +215,7 @@ PanelWindow {
                                 text: card.body
                                 textFormat: Text.PlainText
                                 size: Config.textSmall
-                                color: Theme.fgAlpha(Config.alphaMeta)
+                                color: Theme.fgAlpha(Config.alphaSecondary)
                                 wrapMode: Text.Wrap; maximumLineCount: 4
                             }
 
@@ -247,7 +246,7 @@ PanelWindow {
             anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
             text: "+" + root.hidden + " more"
             size: Config.textSmall
-            color: Theme.fgAlpha(Config.alphaMeta)
+            color: Theme.fgAlpha(Config.alphaSecondary)
         }
     }
 }

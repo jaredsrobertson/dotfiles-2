@@ -33,10 +33,10 @@ float tide(vec2 p) {
 }
 
 float moon(vec2 p) {
-    vec2 q = (p - shape.xy) / 0.31;
+    vec2 q = (p - shape.xy) / shape.z;
     float rr = q.x * q.x + q.y * q.y;
     if (rr >= 1.0) return 0.0;
-    vec3 light = vec3(shape.z, -0.35, shape.w) / 1.0594810;
+    vec3 light = vec3(sin(shape.w), -0.35, cos(shape.w)) / 1.0594810;
     float lit = q.x * light.x + q.y * light.y + sqrt(1.0 - rr) * light.z;
     return 0.95 * pow(max(lit, 0.0), 1.3);
 }

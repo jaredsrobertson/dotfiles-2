@@ -5,7 +5,8 @@ import Quickshell.Wayland
 import "../../globals"
 import "../controls"
 
-// Volume / brightness OSD, on the screen edge opposite the bar.
+// Volume / brightness OSD, on the screen edge opposite the bar: the control
+// center's LevelBar on its own.
 // Volume: follows Sound (PipeWire) directly, whatever changed it (keys,
 // headset buttons, apps). A default-sink switch only re-baselines.
 // Brightness: brightness.sh up/down (the brightness keys) write the new value
@@ -21,15 +22,15 @@ PanelWindow {
     property bool shown: false
     property string icon: ""
     property real value: 0
+    property bool muted: false
     property string text: ""           // set = text instead of the level
-    property color barColor: Theme.accent
 
     anchors.top: !Config.barTop
     anchors.bottom: Config.barTop
     margins.top: Config.osdOffset
     margins.bottom: Config.osdOffset
-    implicitWidth: Config.osdWidth
-    implicitHeight: Config.inputHeight + 2 * Config.gapBlock
+    implicitWidth: Math.max(Config.osdWidth, message.implicitWidth)
+    implicitHeight: Config.levelHeight
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     visible: panel.present
@@ -38,13 +39,13 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {}
 
-    function show(icon, value, color) {
+    function show(icon, value, muted) {
         if (suppressed) return;
-        root.icon = icon; root.value = value; root.barColor = color; root.text = "";
+        root.icon = icon; root.value = value; root.muted = !!muted; root.text = "";
         root.shown = true;
         hideTimer.restart();
     }
-    function showText(icon, text) { show(icon, 0, Theme.accent); root.text = text; }
+    function showText(icon, text) { show(icon, 0); root.text = text; }
 
     Timer { id: hideTimer; interval: Config.osdTimeout; onTriggered: root.shown = false }
 
@@ -58,7 +59,7 @@ PanelWindow {
     function _volume() {
         if (!Sound._sinkOk) return;
         if (Sound.sink !== _sink) { _sink = Sound.sink; return; }   // new device: baseline only
-        show(Sound.muted ? "󰝟" : "󰓃", Sound.volume, Sound.muted ? Theme.red : Theme.accent);
+        show(Sound.muted ? "󰝟" : "󰕾", Sound.volume, Sound.muted);
     }
     Component.onCompleted: _sink = Sound._sinkOk ? Sound.sink : null
 
@@ -74,7 +75,7 @@ PanelWindow {
             let v = parseInt(text().trim());
             if (isNaN(v)) return;                    // empty (fresh file / mid-write)
             SystemState.brightness = v;
-            if (!first) root.show("󰃠", v, Theme.yellow);
+            if (!first) root.show("󰃠", v);
         }
     }
     property bool _brightnessArmed: false
@@ -85,41 +86,24 @@ PanelWindow {
         shown: root.shown
         fromY: Config.barTop ? Config.gapItem : -Config.gapItem
 
-        Glyph {
-            id: glyph
-            anchors.left: parent.left; anchors.leftMargin: Config.gapBlock + Config.gapTight
-            anchors.verticalCenter: parent.verticalCenter
-            width: Config.iconXl + Config.gapTight
-            size: Config.iconXl
-            text: root.icon
-        }
-
-        Slider {
-            anchors.left: glyph.right; anchors.leftMargin: Config.gapItem
-            anchors.right: pct.left; anchors.rightMargin: Config.gapBlock
-            anchors.verticalCenter: parent.verticalCenter
+        LevelBar {
+            anchors.fill: parent; anchors.margins: 1
+            radius: Config.radiusPanel - 1
             visible: root.text === ""
             interactive: false
+            glyph: root.icon
             value: root.value
-            fillColor: root.barColor
+            muted: root.muted
         }
 
-        Label {
-            id: pct
-            visible: root.text === ""
-            anchors.right: parent.right; anchors.rightMargin: Config.gapBlock + Config.gapTight
-            anchors.verticalCenter: parent.verticalCenter
-            width: implicitWidth
-            text: Math.round(root.value) + "%"
-            color: Theme.fgAlpha(Config.alphaSecondary)
-        }
-
-        Label {
+        Row {
+            id: message
+            anchors.centerIn: parent
             visible: root.text !== ""
-            anchors.left: glyph.right; anchors.leftMargin: Config.gapItem
-            anchors.right: parent.right; anchors.rightMargin: Config.gapBlock + Config.gapTight
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.text
+            spacing: Config.gapItem
+            leftPadding: Config.gapBlock; rightPadding: Config.gapBlock
+            Glyph { anchors.verticalCenter: parent.verticalCenter; text: root.icon }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: root.text }
         }
     }
 }

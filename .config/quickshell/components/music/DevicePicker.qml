@@ -67,13 +67,13 @@ Rectangle {
         Label {
             anchors.left: parent.left; anchors.leftMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
             text: root.error ? root.error : (root.loading ? "Looking for devices…" : "Play Spotify on")
-            color: root.error ? Theme.red : Theme.fgAlpha(Config.alphaMeta)
+            color: root.error ? Theme.red : Theme.fgAlpha(Config.alphaSecondary)
             size: Config.textMeta
             width: parent.width - Config.rowHeight
         }
         Glyph {
             anchors.right: parent.right; anchors.rightMargin: Config.gapTight; anchors.verticalCenter: parent.verticalCenter
-            text: "󰑐"; color: refMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaMeta)
+            text: "󰑐"; color: refMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
             size: Config.textSmall
             MouseArea { id: refMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.refresh() }
         }
@@ -101,21 +101,21 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapItem
                 Glyph {
                     text: root.icon(type); anchors.verticalCenter: parent.verticalCenter
-                    color: current ? Theme.green : Theme.fgAlpha(Config.alphaSecondary)
+                    color: current ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
                     size: Config.iconMd
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
                         text: local ? "This computer" : name
-                        color: current ? Theme.green : Theme.fg
+                        color: Theme.fg
                         size: Config.textSmall
                         bold: current
                     }
                     Label {
                         visible: local || current
                         text: local ? name : "Playing here"
-                        color: Theme.fgAlpha(Config.alphaMeta)
+                        color: Theme.fgAlpha(Config.alphaSecondary)
                         size: Config.textBadge
                     }
                 }
@@ -123,7 +123,7 @@ Rectangle {
             Label {
                 anchors.right: parent.right; anchors.rightMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
                 text: root.busyId === devId ? "…" : (current ? "󰄬" : "")
-                color: Theme.green; size: Config.textBody
+                color: Theme.accent; size: Config.textBody
             }
             MouseArea {
                 id: dMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -17,16 +17,14 @@ Rectangle {
     implicitWidth: content.implicitWidth + 2 * Config.gapBlock
     radius: Config.radiusControl
     color: active ? Theme.activeBg : (hovered && !busy ? Theme.hoverBg : Theme.cardBg)
-    border.width: 1
-    border.color: active ? Theme.accent : "transparent"
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
     Row {
         id: content
         anchors.centerIn: parent
         spacing: Config.gapItem
-        readonly property color tint: root.danger ? Theme.red : (root.active ? Theme.accent : Theme.fg)
-        Glyph { visible: root.glyph !== ""; text: root.glyph; size: Config.iconSm; color: content.tint; anchors.verticalCenter: parent.verticalCenter }
+        readonly property color tint: root.danger ? Theme.red : Theme.fg
+        Glyph { visible: root.glyph !== ""; text: root.glyph; size: Config.iconSm; color: root.active && !root.danger ? Theme.accent : content.tint; anchors.verticalCenter: parent.verticalCenter }
         Label { text: root.text; color: content.tint; anchors.verticalCenter: parent.verticalCenter }
     }
 

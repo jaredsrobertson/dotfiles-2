@@ -26,11 +26,10 @@ QtObject {
     readonly property int belowBar: barHeight + 2 * edge
 
     // Panel widths
-    readonly property int menuWidthNarrow: 340    // launcher
-    readonly property int menuWidth: 480          // control center menu
-    readonly property int menuWidthWide: 720      // theme picker
+    readonly property int menuWidth: 380          // control center menu
+    readonly property int paletteWidth: 560       // launcher
     readonly property int notifWidth: 360
-    readonly property int osdWidth: 360
+    readonly property int osdWidth: 200
     // Large overlays (keybinds, clipboard, music): a share of the screen, the
     // same box as overlay-sized windows (hypr/rules.lua LARGE), capped so they
     // stay readable on very large monitors.
@@ -38,8 +37,7 @@ QtObject {
     readonly property int overlayMaxWidth: 1920
     readonly property int overlayMaxHeight: 1200
     readonly property int columnGap: 32           // between overlay columns
-    readonly property int themeCardHeight: 120
-    readonly property int swatchSize: 18          // theme picker color dots
+    readonly property int swatchSize: 12          // theme color dots
     readonly property int notifIcon: 40
     readonly property int barTitleWidth: 220      // bar media title, widest
     readonly property int musicRail: 36           // music panel: collapsed column
@@ -86,7 +84,7 @@ QtObject {
     readonly property int gapTight: 4          // icon to text, inside a control
     readonly property int gapItem: 8           // between items in a block
     readonly property int gapBlock: 12         // between blocks
-    readonly property int menuPadding: 16      // menu / launcher panels
+    readonly property int menuPadding: 12      // menu / launcher panels
     readonly property int overlayPadding: 24   // centered overlays
     readonly property int panelBottom: 16      // footer distance from panel bottom
     readonly property int rowPadding: 8        // row content inset
@@ -98,9 +96,12 @@ QtObject {
     readonly property int controlSm: 24        // section headers, small buttons, inputs in rows
     readonly property int rowHeight: 32        // list rows, buttons
     readonly property int inputHeight: 36      // search fields
-    readonly property int chipHeight: 52       // toggle chips
-    readonly property int trackHeight: 4       // slider / meter tracks
-    readonly property int sliderHeight: 16     // slider hit area
+    readonly property int levelHeight: 36      // LevelBar (volume, brightness, OSD)
+    readonly property int tileSize: 40         // round-cornered icon tiles, device rows
+    readonly property int tileHeight: 56       // toggle tiles (glyph over label)
+    readonly property int paletteInput: 48     // launcher search line
+    readonly property int trackHeight: 4       // meter / seek tracks
+    readonly property int sliderHeight: 16     // seek bar hit area
     readonly property int buttonRound: 28      // IconButton
     readonly property int switchWidth: 36
     readonly property int switchHeight: 20
@@ -135,20 +136,25 @@ QtObject {
     readonly property int osdOffset: 48        // from the screen edge opposite the bar
 
     // =========================================================================
-    // Alpha scale (text and strokes on solid surfaces). Text: 0.5 or more,
-    // below that it gets too faint to read in every theme.
+    // Alpha scale (text and strokes on solid surfaces). Text to be read is fg
+    // or alphaSecondary (4.5:1 on cards in every theme); alphaMuted is for
+    // placeholders, hints and glyphs.
     // =========================================================================
 
     readonly property real alphaBarIcon: 0.8
     readonly property real alphaOccupied: 0.6  // occupied workspace dot
-    readonly property real alphaSecondary: 0.7
-    readonly property real alphaMeta: 0.6
-    readonly property real alphaMuted: 0.5
+    readonly property real alphaSecondary: 0.75
+    readonly property real alphaMuted: 0.6
     readonly property real alphaIdle: 0.3      // empty workspace dot, empty tray: marks, never text
     readonly property real alphaTrack: 0.12
     readonly property real alphaSeparator: 0.08
     readonly property real alphaBorder: 0.15
-    readonly property real alphaActive: 0.2    // accent tint of selected/active items
+    // Surface steps: share of fg mixed into bg, so every theme gets the same
+    // visible steps whatever its own surface colors are
+    readonly property real mixCard: 0.05
+    readonly property real mixHover: 0.10
+    readonly property real mixActive: 0.20     // tint in bg: on, selected
+    readonly property real mixFill: 0.30       // tint in bg: level fill under text
     readonly property real alphaDisabled: 0.5
 
     // =========================================================================

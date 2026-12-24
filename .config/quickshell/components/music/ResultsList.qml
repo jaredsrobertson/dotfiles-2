@@ -41,7 +41,7 @@ ListView {
             anchors.left: parent.left; anchors.leftMargin: Config.gapItem
             anchors.bottom: parent.bottom; anchors.bottomMargin: Config.gapTight
             text: parent.section
-            color: Theme.fgAlpha(Config.alphaMeta)
+            color: Theme.fgAlpha(Config.alphaSecondary)
             size: Config.textMeta; bold: true
         }
     }
@@ -107,7 +107,7 @@ ListView {
                     Label {
                         width: parent.width - (tagText.parent.visible ? tagText.parent.width + Config.gapItem : 0)
                         text: res.model.subtitle || ""
-                        color: Theme.fgAlpha(Config.alphaMeta)
+                        color: Theme.fgAlpha(Config.alphaSecondary)
                         size: Config.textSmall
                     }
                 }

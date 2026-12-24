@@ -25,8 +25,8 @@ Singleton {
         : UPower.onBattery ? "Paused: on battery"
         : Power.mode === "low" ? "Paused: Low Power"
         : ""
-    readonly property string wallpaperLabel: wallpaper === "animated" ? (wallpaperHold || "Animated")
-        : wallpaper === "generated" ? "Still" : "Solid color"
+    readonly property string wallpaperLabel: wallpaper === "animated" ? (wallpaperHold || "Live")
+        : wallpaper === "generated" ? "Still" : "Plain"
 
     readonly property var _next: ({ solid: "blur", blur: "glass", glass: "solid" })
     readonly property var _nextWallpaper: ({ "": "generated", solid: "generated", generated: "animated", animated: "solid" })

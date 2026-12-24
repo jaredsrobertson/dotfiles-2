@@ -69,7 +69,7 @@ Item {
             Label {
                 width: parent.width - (root.youtube ? Config.iconLg + Config.gapTight : 0)
                 text: root.trackArtist
-                color: Theme.fgAlpha(Config.alphaMeta)
+                color: Theme.fgAlpha(Config.alphaSecondary)
                 size: Config.textSmall
             }
         }
@@ -80,7 +80,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: Config.gapItem
         anchors.verticalCenter: parent.verticalCenter
         text: root.meta
-        color: Theme.fgAlpha(Config.alphaMeta)
+        color: Theme.fgAlpha(Config.alphaSecondary)
         size: Config.textMeta
     }
 

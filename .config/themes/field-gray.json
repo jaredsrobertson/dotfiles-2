@@ -1,0 +1,42 @@
+{
+  "name": "Field Gray",
+  "id": "field-gray",
+  "order": 10,
+  "variant": "dark",
+  "colors": {
+    "bg":            "#24282b",
+    "desktop":       "#2f3437",
+    "fg":            "#d6d9d8",
+    "cursor":        "#ff6b1a",
+    "selection_bg":  "#4a5156",
+    "selection_fg":  "#f0f1ef",
+    "accent":        "#ff6b1a",
+    "accent_alt":    "#a7aeb2",
+    "tint":          "#c3c9cc",
+    "surface0":      "#1c1f22",
+    "surface1":      "#2d3235",
+    "surface2":      "#394045",
+    "red":           "#f0528c",
+    "green":         "#94b58a",
+    "yellow":        "#e9c84f",
+    "blue":          "#86a5bb",
+    "magenta":       "#b899ae",
+    "cyan":          "#8db5b8",
+    "orange":        "#ff8f4d",
+    "white":         "#d6d9d8",
+    "bright_black":  "#7e868b",
+    "bright_red":    "#f77fa9",
+    "bright_green":  "#abc9a2",
+    "bright_yellow": "#f3d873",
+    "bright_blue":   "#a3bfd2",
+    "bright_magenta":"#cdb3c5",
+    "bright_cyan":   "#a9cccf",
+    "bright_white":  "#f0f1ef"
+  },
+  "apps": {
+    "codium_theme": "Default Dark Modern",
+    "gtk_theme":    "adw-gtk3-dark",
+    "icon_theme":   "Papirus-Dark",
+    "cursor_theme": "Bibata-Modern-Classic"
+  }
+}

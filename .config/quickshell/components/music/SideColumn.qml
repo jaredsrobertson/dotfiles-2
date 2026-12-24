@@ -41,19 +41,9 @@ Item {
         }
     }
 
-    Label {
-        id: reorderHint
-        anchors.top: tabRow.bottom; anchors.topMargin: Config.gapBlock
-        visible: root.tab === "queue" && root.browse.queueModel.count > 0 && root.browse.queueReorder
-        text: "Drag 󰇙 to reorder"
-        size: Config.textMeta
-        color: Theme.fgAlpha(Config.alphaMuted)
-    }
-
     QueuePanel {
         id: queue
-        anchors.top: reorderHint.visible ? reorderHint.bottom : tabRow.bottom
-        anchors.topMargin: reorderHint.visible ? Config.gapItem : Config.gapBlock
+        anchors.top: tabRow.bottom; anchors.topMargin: Config.gapBlock
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         visible: root.tab === "queue"
         model: root.browse.queueModel

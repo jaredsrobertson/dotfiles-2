@@ -12,11 +12,11 @@ Item {
     id: root
 
     // Set by shell.qml. The full sysinfo poll runs only while the menu is
-    // open; the GPU part (nvidia-smi, the one costly call) only on its page.
+    // open; the GPU part (nvidia-smi) and the program list only on the system page.
     property bool menuActive: false
     property bool gpuActive: false
     onMenuActiveChanged: if (menuActive) pcInfo.running = true
-    onGpuActiveChanged: if (gpuActive) pcInfo.running = true
+    onGpuActiveChanged: if (gpuActive) { pcInfo.running = true; apps.running = true; health.running = true; }
 
     function start() {
         staticInfo.running = true;
@@ -47,7 +47,7 @@ Item {
         command: [Config.scriptsDir + "/sysinfo.sh", "static"]
         stdout: StdioCollector {
             onStreamFinished: root.assign(text, {
-                kernel: ["kernel", "str"], hostname: ["hostname", "str"],
+                kernel: ["kernel", "str"],
                 boot_speed: ["bootSpeed", "str"], cpu_model: ["cpuModel", "str"],
                 gpu_model: ["gpuModel", "str"], backlight: ["hasBacklight", "bool"]
             })
@@ -106,6 +106,38 @@ Item {
             }
         }
     }
+
+    // --- System page: busiest programs, failed units, pending restart ---
+    Process {
+        id: apps
+        command: [Config.scriptsDir + "/sysinfo.sh", "apps"]
+        stdout: StdioCollector {
+            onStreamFinished: SystemState.topApps = text.split("\n").filter(l => l !== "").map(l => {
+                let f = l.split("\t");
+                return { name: f[0], cpu: parseInt(f[1]) || 0, mem: parseInt(f[2]) || 0 };
+            })
+        }
+    }
+    Timer { interval: 3000; running: root.gpuActive; repeat: true; onTriggered: apps.running = true }
+
+    Process {
+        id: health
+        command: [Config.scriptsDir + "/sysinfo.sh", "health"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let failed = [], reboot = false;
+                for (let line of text.split("\n")) {
+                    let p = Util.kv(line);
+                    if (!p) continue;
+                    if (p[0] === "failed") failed.push(p[1]);
+                    else if (p[0] === "reboot") reboot = p[1] === "1";
+                }
+                SystemState.failedUnits = failed;
+                SystemState.rebootNeeded = reboot;
+            }
+        }
+    }
+
     Timer { interval: 3000; running: root.menuActive; repeat: true; onTriggered: pcInfo.running = true }
 
     // CPU temperature alone (one sysfs read) keeps the bar glyph color current

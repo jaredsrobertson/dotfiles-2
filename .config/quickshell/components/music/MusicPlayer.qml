@@ -162,8 +162,7 @@ Item {
         id: footer
         width: Math.min(implicitWidth, parent.width - 2 * Config.overlayPadding)
         elide: Text.ElideRight
-        text: "↑↓ select  ·  ⏎ play  ·  ⇧⏎ queue  ·  Tab source  ·  Ctrl Space pause  ·  Ctrl ←→ track  ·  "
-            + "Ctrl ↑↓ volume  ·  Ctrl L lyrics  ·  Ctrl H like  ·  Ctrl F focus  ·  Esc back"
+        text: "⇧⏎ queue  ·  Tab source  ·  Ctrl Space pause  ·  Ctrl ←→ track  ·  Ctrl L lyrics  ·  Ctrl H like  ·  Ctrl F focus"
     }
 
     // Errors and confirmations

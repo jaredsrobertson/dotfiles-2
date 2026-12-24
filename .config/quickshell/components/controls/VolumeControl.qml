@@ -2,13 +2,10 @@ import QtQuick
 import "../../globals"
 
 // Output volume (Sound = PipeWire). Glyph click = mute.
-LevelControl {
-    glyph: Sound.muted ? "󰝟" : "󰓃"
-    glyphColor: Sound.muted ? Theme.red : Theme.fg
-    label: "Volume"
+LevelBar {
+    glyph: Sound.muted ? "󰝟" : "󰕾"
     value: Sound.volume
-    valueText: Sound.volume + "%"
-    fillColor: Sound.muted ? Theme.red : Theme.accent
+    muted: Sound.muted
     onMoved: function(v) { Sound.setVolume(v) }
     onGlyphClicked: Sound.toggleMute()
 }

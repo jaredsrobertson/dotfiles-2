@@ -66,9 +66,11 @@ QtObject {
     property int ramTotal: 0      // MiB
     property int diskUsed: 0      // GiB
     property int diskTotal: 0     // GiB
+    property var topApps: []        // [{ name, cpu (% of the machine), mem (MiB) }]
+    property var failedUnits: []    // names, system and user
+    property bool rebootNeeded: false
     property string uptime: ""
     property string kernel: ""
-    property string hostname: ""
     property string bootSpeed: ""
     property string cpuModel: ""
     property string gpuModel: ""

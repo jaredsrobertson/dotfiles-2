@@ -131,8 +131,7 @@ Item {
                 Label {
                     id: srcText; anchors.centerIn: parent
                     text: Music.source === "yt" ? "󰗃 YouTube" : "󰓇 Spotify"
-                    color: Music.source === "yt" ? Theme.red : Theme.green
-                    size: Config.textBadge; bold: true
+                    size: Config.textBadge
                 }
             }
         }
@@ -250,9 +249,8 @@ Item {
         id: deviceBtn
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.ctrlWidth; height: Config.inputHeight; radius: height / 2
+        width: root.ctrlWidth; height: Config.levelHeight; radius: Config.radiusCard
         color: devMa.containsMouse || devicePicker.visible ? Theme.hoverBg : Theme.cardBg
-        border.color: Music.deviceRemote ? Theme.green : "transparent"; border.width: 1
         Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
         Row {
@@ -261,20 +259,19 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapItem
             Glyph {
                 text: Music.deviceRemote ? "󰓃" : "󰌢"
-                color: Music.deviceRemote ? Theme.green : Theme.fgAlpha(Config.alphaSecondary)
+                color: Music.deviceRemote ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
                 size: Config.iconSm
                 anchors.verticalCenter: parent.verticalCenter
             }
             Label {
                 width: parent.width - 50
                 text: (Music.deviceRemote ? "Playing on " : "") + Music.deviceName
-                color: Music.deviceRemote ? Theme.green : Theme.fg
                 size: Config.textSmall
                 anchors.verticalCenter: parent.verticalCenter
             }
             Glyph {
                 text: devicePicker.visible ? "󰅃" : "󰅀"
-                color: Theme.fgAlpha(Config.alphaMeta)
+                color: Theme.fgAlpha(Config.alphaSecondary)
                 size: Config.iconSm
                 anchors.verticalCenter: parent.verticalCenter
             }

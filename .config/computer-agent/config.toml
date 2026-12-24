@@ -54,7 +54,7 @@ ipc      = "quickshell ipc call shell"
 overview = "sh -c 'exec ~/.config/scripts/overview.sh'"
 themes   = "~/.config/themes"
 gaming_flag  = "$XDG_RUNTIME_DIR/gaming-mode"     # power-mode.sh: voice pauses while it exists
-close_panels = ["closeMenu", "closeLauncher", "closeKeybinds", "closeClipboard", "closeThemes", "closeMusic"]
+close_panels = ["closeMenu", "closeLauncher", "closeKeybinds", "closeClipboard", "closeMusic"]
 
 [desktop.calls]
 state          = "agentState"
@@ -68,11 +68,11 @@ music_close    = "closeMusic"
 [desktop.panels]
 control_center = "openMenu all"
 wifi      = "openMenu wifi"
-volume    = "openMenu volume"
+volume    = "openMenu all"
 battery   = "openMenu battery"
 calendar  = "openMenu calendar"
 pcinfo    = "openMenu pcinfo"
-tray      = "openMenu tray"
+tray      = "openMenu all"
 launcher  = "toggleLauncher"
 clipboard = "toggleClipboard"
 keybinds  = "toggleKeybinds"

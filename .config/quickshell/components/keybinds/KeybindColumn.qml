@@ -28,7 +28,6 @@ Column {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: Config.gapTight
                 text: del.e.action
                 bold: true
-                color: Theme.accent
             }
 
             // Keybind row
@@ -44,6 +43,7 @@ Column {
                     anchors.right: badges.left; anchors.rightMargin: Config.gapItem
                     anchors.verticalCenter: parent.verticalCenter
                     text: del.e.action
+                    color: Theme.fgAlpha(Config.alphaSecondary)
                 }
 
                 Row {
@@ -61,16 +61,12 @@ Column {
                             width: keyText.implicitWidth + 2 * Config.gapItem
                             radius: Config.radiusSmall
                             color: Theme.cardBg
-                            border.color: Theme.borderColor
-                            border.width: 1
 
                             Label {
                                 id: keyText
                                 anchors.centerIn: parent
                                 text: modelData
                                 size: Config.textBadge
-                                bold: true
-                                color: Theme.fgAlpha(Config.alphaBarIcon)
                             }
                         }
                     }

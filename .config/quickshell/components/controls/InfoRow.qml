@@ -12,13 +12,13 @@ Item {
     height: Config.controlSm
 
     Label {
-        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-        width: parent.width * 0.4
+        anchors.left: parent.left; anchors.leftMargin: Config.rowPadding; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width * 0.35
         text: root.label
         color: Theme.fgAlpha(Config.alphaSecondary)
     }
     Label {
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: Config.rowPadding; anchors.verticalCenter: parent.verticalCenter
         width: parent.width * 0.6
         horizontalAlignment: Text.AlignRight
         text: root.value

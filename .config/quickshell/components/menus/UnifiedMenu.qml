@@ -6,7 +6,9 @@ import "../../globals"
 import "../controls"
 
 // Control-center menu: one right-aligned panel under the bar whose pages
-// (tray, volume, pcinfo, wifi, agent, battery, calendar, all) morph into each other.
+// (pcinfo, wifi, agent, battery, all, calendar, tray) morph into each other.
+// "all" is the control center (clock icon). A page opened from it gets a back
+// arrow, and Escape goes back before it closes.
 //
 // Window: a fixed column on the right edge; input mask = the panel, so the
 // rest of the screen (and the bar) stays live. Click-outside dismissal is a
@@ -27,16 +29,20 @@ PanelWindow {
     property bool shown: false
     property string currentPage: "all"
 
+    // The page was reached from the control center
+    property bool drilled: false
+    readonly property bool showBack: drilled && currentPage !== "all" && currentPage !== "tray"
+
     // Set by shell IPC (openTrayItem): consumed when the tray page is ready.
     property string pendingItemId: ""
 
     // Pages a machine has no use for are dropped (no battery, no voice agent).
-    readonly property var pageOrder: ["tray", "volume", "pcinfo", "wifi", "agent", "battery", "calendar", "all"]
+    readonly property var pageOrder: ["pcinfo", "wifi", "agent", "battery", "all", "calendar", "tray"]
         .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available))
     readonly property int currentIndex: pageOrder.indexOf(currentPage)
 
     readonly property var pageSources: ({
-        "tray": "pages/TrayPage.qml", "volume": "pages/VolumePage.qml",
+        "tray": "pages/TrayPage.qml",
         "pcinfo": "pages/PcInfoPage.qml", "wifi": "pages/WifiPage.qml",
         "agent": "pages/AgentPage.qml",
         "battery": "pages/BatteryPage.qml", "calendar": "pages/CalendarPage.qml",
@@ -51,6 +57,7 @@ PanelWindow {
     function setPage(page) {
         if (currentPage === page || pageOrder.indexOf(page) < 0) return;
         switching = true;
+        drilled = page !== "all" && (drilled || currentPage === "all");
         switchTimer.restart();
         currentPage = page;
         flick.contentY = 0;
@@ -64,11 +71,9 @@ PanelWindow {
         if (tray) { tray.showMenuById(itemId); pendingItemId = ""; }
     }
 
-    // Tray page back to its icon grid (the chevron opens the grid, never a
-    // menu left over from the bar-pinned update icon).
-    function resetTrayPage() {
-        let tray = pageItem("tray");
-        if (pendingItemId === "" && tray) tray.backToList();
+    function step(delta) {
+        let page = pageOrder[currentIndex + delta];
+        if (page && page !== "tray") ShellBus.call("openMenu", page);   // tray needs an app
     }
 
     function pageItem(page) {
@@ -87,6 +92,7 @@ PanelWindow {
             settleTimer.restart();
         } else {
             settled = false;
+            drilled = false;
             settleTimer.stop();
         }
     }
@@ -120,12 +126,11 @@ PanelWindow {
         focus: true
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
-                ShellBus.call("closeMenu", "");
-            } else if (event.key === Qt.Key_Left) {
-                if (root.currentIndex > 0) ShellBus.call("openMenu", root.pageOrder[root.currentIndex - 1]);
-            } else if (event.key === Qt.Key_Right) {
-                if (root.currentIndex < root.pageOrder.length - 1) ShellBus.call("openMenu", root.pageOrder[root.currentIndex + 1]);
-            } else return;
+                if (root.drilled) ShellBus.call("openMenu", "all");
+                else ShellBus.call("closeMenu", "");
+            } else if (event.key === Qt.Key_Left) root.step(-1);
+            else if (event.key === Qt.Key_Right) root.step(1);
+            else return;
             event.accepted = true;
         }
     }
@@ -145,16 +150,28 @@ PanelWindow {
         readonly property real contentHeight: page ? page.height : 0
 
         width: parent.width
-        height: Math.min(contentHeight + 2 * Config.menuPadding, parent.height)
+        readonly property real backHeight: root.showBack ? back.height + Config.gapItem : 0
+        height: Math.min(contentHeight + backHeight + 2 * Config.menuPadding, parent.height)
         anchors.top: Config.barTop ? parent.top : undefined
         anchors.bottom: Config.barTop ? undefined : parent.bottom
         Behavior on height { enabled: root.settled && root.switching; Anim {} }
+
+        IconButton {
+            id: back
+            visible: root.showBack
+            x: Config.menuPadding; y: Config.menuPadding
+            glyph: "󰅁"
+            size: Config.iconMd
+            hoverColor: Theme.fg
+            onClicked: ShellBus.call("openMenu", "all")
+        }
 
         Flickable {
             id: flick
             SmoothScroll { flickable: flick }
             anchors.fill: parent
             anchors.margins: Config.menuPadding
+            anchors.topMargin: Config.menuPadding + panel.backHeight
             contentHeight: panel.contentHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true

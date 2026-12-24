@@ -16,15 +16,8 @@ Item {
     signal remove(var entry)
 
     Label {
-        id: header
-        text: "Text"
-        size: Config.textMeta
-        color: Theme.fgAlpha(Config.alphaMuted)
-    }
-
-    Label {
         visible: root.entries.length === 0
-        anchors.top: header.bottom; anchors.topMargin: Config.gapBlock
+        anchors.top: parent.top
         text: root.emptyText
         color: Theme.fgAlpha(Config.alphaMuted)
     }
@@ -32,7 +25,7 @@ Item {
     ListView {
         id: list
         SmoothScroll { flickable: list }
-        anchors.top: header.bottom; anchors.topMargin: Config.gapItem
+        anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right; anchors.rightMargin: Config.gapItem
         anchors.bottom: parent.bottom

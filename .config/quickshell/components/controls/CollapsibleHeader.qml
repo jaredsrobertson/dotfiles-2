@@ -1,30 +1,30 @@
 import QtQuick
 import "../../globals"
 
-// Collapsible section header: label left, optional trailing text (a count, or
-// a current value like "Cloudflare") + chevron right. Click anywhere toggles.
+// Collapsible section header: label left, optional trailing text (the
+// current value, like "Cloudflare") + chevron right. Click anywhere toggles.
 // The PARENT owns `expanded`; pair with a Collapsible body:
 //   CollapsibleHeader { label: "Networks"; expanded: x; onToggled: x = !x }
 //   Collapsible { expanded: x; ... }
-//
-//   trailingSmall   true  -> meta size, muted (count style, the default)
-//                   false -> body size (value style)
-//   trailingMaxWidth >0   -> right-aligned + elided to that width
 Item {
     id: root
 
     property string label: ""
     property string trailing: ""
     property bool expanded: false
-    property color trailingColor: Theme.fgAlpha(Config.alphaMuted)
-    property bool trailingSmall: true
-    property real trailingMaxWidth: 0
+    property color trailingColor: Theme.fgAlpha(Config.alphaSecondary)
 
     signal toggled()
 
     width: parent ? parent.width : 0
-    height: Config.controlSm
+    height: Config.rowHeight
 
+    Rectangle {
+        anchors.fill: parent
+        radius: Config.radiusControl
+        color: ma.containsMouse ? Theme.hoverBg : "transparent"
+        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
+    }
     MouseArea {
         id: ma
         anchors.fill: parent
@@ -34,10 +34,10 @@ Item {
     }
 
     Label {
-        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+        anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
+        anchors.verticalCenter: parent.verticalCenter
         text: root.label
-        color: ma.containsMouse ? Theme.fg : Theme.fgAlpha(Config.alphaSecondary)
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
+        color: Theme.fg
     }
 
     Label {
@@ -46,14 +46,13 @@ Item {
         visible: root.trailing !== ""
         text: root.trailing
         color: root.trailingColor
-        size: root.trailingSmall ? Config.textMeta : Config.textBody
-        width: root.trailingMaxWidth > 0 ? root.trailingMaxWidth : implicitWidth
-        horizontalAlignment: root.trailingMaxWidth > 0 ? Text.AlignRight : Text.AlignLeft
+        size: Config.textSmall
     }
 
     Glyph {
         id: chevron
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
+        anchors.verticalCenter: parent.verticalCenter
         text: "󰅀"
         size: Config.iconSm
         color: Theme.fgAlpha(Config.alphaMuted)

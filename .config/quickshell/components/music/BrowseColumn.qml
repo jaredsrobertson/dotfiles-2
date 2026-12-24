@@ -37,9 +37,6 @@ Item {
                 width: (tabRow.width - 2 * tabRow.spacing) / 3
                 icon: modelData.icon; label: modelData.label
                 selected: root.browse.tab === modelData.value
-                // Spotify and YouTube keep their brand color
-                iconColor: modelData.value === "spotify" ? Theme.green : modelData.value === "youtube" ? Theme.red
-                         : (selected ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary))
                 onClicked: root.browse.tab = modelData.value
             }
         }

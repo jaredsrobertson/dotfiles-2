@@ -2,12 +2,18 @@
 # =============================================================================
 # sysinfo.sh — system info for QuickShell (SystemMonitors.qml), key=value lines
 #
-#   sysinfo.sh static              once at startup: kernel, hostname, boot time,
+#   sysinfo.sh static              once at startup: kernel, boot time,
 #                                  CPU / GPU model, backlight=0|1
 #   sysinfo.sh poll [dev] [gpu]    CPU usage + temp, memory, disk, uptime;
 #                                  rx/tx byte counters of network device `dev`
 #                                  (QML turns two polls into a speed);
 #                                  with "gpu": GPU temp, usage and VRAM
+#
+#   sysinfo.sh apps                the 4 busiest programs, one per line:
+#                                  name <tab> CPU % of the machine <tab> MiB.
+#                                  Takes 0.5 s: CPU is measured, not since start
+#   sysinfo.sh health              failed=<unit> per failed service, reboot=0|1
+#                                  (the running kernel's modules were replaced)
 #
 # "gpu" is passed only while the PC page is open: nvidia-smi is the one costly
 # call (100-200 ms). A runtime-suspended NVIDIA GPU (Hybrid laptop) is not
@@ -20,7 +26,6 @@ HERE="$(dirname "${BASH_SOURCE[0]}")"
 
 if [[ "${1:-}" == static ]]; then
     echo "kernel=$(uname -r)"
-    echo "hostname=$(uname -n)"
     echo "boot_speed=$(systemd-analyze 2>/dev/null | sed -n '1s/.*= //p')"
     echo "cpu_model=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 \
         | sed 's/(R)//g; s/(TM)//g; s/  */ /g')"
@@ -30,7 +35,30 @@ if [[ "${1:-}" == static ]]; then
     exit 0
 fi
 
-[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | poll [net_device] [gpu]" >&2; exit 2; }
+if [[ "${1:-}" == apps ]]; then
+    # Second round only: the first shows averages since each process started.
+    # Clean environment: a personal toprc would change the columns.
+    env -i PATH="$PATH" HOME=/nonexistent LC_ALL=C top -b -n 2 -d 0.5 -w 512 \
+        | awk -v cores="$(nproc)" -v ram="$(awk '/^MemTotal/ { print $2 / 1024 }' /proc/meminfo)" '
+            /^ *PID/ { round++; next }
+            round == 2 && $1 ~ /^[0-9]+$/ && $12 != "top" {
+                name = $12; for (i = 13; i <= NF; i++) name = name " " $i
+                cpu[name] += $9; mem[name] += $10
+            }
+            END { for (n in cpu) printf "%s\t%.0f\t%.0f\t%.2f\n", n, cpu[n] / cores, mem[n] * ram / 100, cpu[n] }' \
+        | sort -t "$(printf '\t')" -k4,4gr -k3,3gr | head -n 4 | cut -f1-3
+    exit 0
+fi
+
+if [[ "${1:-}" == health ]]; then
+    for scope in --system --user; do
+        systemctl "$scope" list-units --failed --plain --no-legend 2>/dev/null | awk '{ print "failed=" $1 }'
+    done
+    [[ -d "/usr/lib/modules/$(uname -r)" ]] && echo "reboot=0" || echo "reboot=1"
+    exit 0
+fi
+
+[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | apps | health | poll [net_device] [gpu]" >&2; exit 2; }
 NET_DEV="${2:-}"
 WANT_GPU="${3:-}"
 

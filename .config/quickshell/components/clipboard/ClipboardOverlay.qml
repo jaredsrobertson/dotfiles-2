@@ -128,7 +128,7 @@ ShellOverlay {
     }
 
     PanelFooter {
-        text: "↵ copy  ·  right-click delete  ·  Esc close"
+        text: "↵ copy  ·  right-click delete"
         anchors.bottom: undefined
         anchors.verticalCenter: search.verticalCenter
     }
@@ -172,7 +172,7 @@ ShellOverlay {
             anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
             width: parent.width * 0.40
             entries: root.shownTexts
-            emptyText: root.query === "" ? "No text entries" : "No matches"
+            emptyText: root.query === "" ? "Nothing copied yet" : "No matches"
             selectedIndex: root.selectedIndex
             onSelected: function(index) { root.selectedIndex = index }
             onPaste: function(entry) { root.paste(entry) }
@@ -181,8 +181,7 @@ ShellOverlay {
 
         Rectangle {
             id: divider
-            anchors.top: parent.top; anchors.topMargin: Config.overlayPadding
-            anchors.bottom: parent.bottom; anchors.bottomMargin: Config.gapItem
+            anchors.top: parent.top; anchors.bottom: parent.bottom
             anchors.left: textPane.right; anchors.leftMargin: Config.gapTight
             width: 1
             color: Theme.separatorColor

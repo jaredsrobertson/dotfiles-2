@@ -4,83 +4,112 @@ import "../../globals"
 import "../controls"
 import "providers"
 
-// Launcher (SUPER+Space): apps, session commands (":" prefix), files ("/" or
-// "~/" prefix). Drops from the bar, centered.
+// Launcher (SUPER+Space): one search line over apps, commands, settings,
+// themes and keybinds. Drops from the bar, centered.
 //
-// The prefix picks a provider (providers/). Each one has `search(query)`,
-// `results` and `busy`; a result is
-//   { label, sublabel, glyph, argv, app, record, confirm }
-//     app      start as its own app unit (not as a child of the shell)
-//     record   add to the launch history
-//     confirm  text shown after the first Enter; the second Enter runs it
+//   empty        recent apps and a few settings
+//   text         everything that matches, grouped
+//   ":" prefix   all commands (SUPER+Escape)
+//   "/", "~/"    files
+//   page         "themes": themes only (SUPER+Shift+T); Backspace leads back
+//
+// A result: { group, label }, and optionally
+//   sublabel, glyph, meta (right side), on (meta in accent), dots (colors),
+//   bind (label of a keybind, its keys become the meta)
+//   argv     program to start; app: as its own unit; record: launch history
+//   call,arg ShellBus call         run    function
+//   page     opens that page       stay   the launcher stays open
+//   confirm  text shown after the first Enter; the second Enter runs it
+// A setting with `run` stays open too, so its new state shows.
 ShellOverlay {
     id: root
 
     placement: "bar"
     animateHeight: true
-    panel.width: Config.menuWidthNarrow
-    panel.height: contentCol.implicitHeight + 2 * Config.menuPadding
+    panel.width: Config.paletteWidth
+    panel.height: content.implicitHeight
     onDismissed: close()
 
     property string query: ""
-    // Text the field opens with (":" for the command palette). Set before
-    // showing; consumed by onShownChanged.
+    property string page: ""
+    // Text and page it opens with. Set before showing; consumed on open.
     property string openWith: ""
+    property string openPage: ""
     property int selectedIndex: 0
     property int armedIndex: -1        // row waiting for its confirming Enter
 
-    function providerFor(q) {
-        return q.startsWith(":") ? commands : (q.startsWith("/") || q.startsWith("~/")) ? files : apps;
+    readonly property bool inFiles: page === "" && (query.startsWith("/") || query.startsWith("~/"))
+    readonly property bool inCommands: page === "" && query.startsWith(":")
+
+    readonly property var results: {
+        if (page === "themes") return themes.match(query);
+        if (inFiles) return files.results;
+        if (inCommands) return commands.match(query.substring(1).trim());
+        let q = query.trim();
+        if (q === "") return apps.recent.slice(0, 5).map(a => Object.assign({}, a, { group: "Recent" })).concat(commands.home);
+        return apps.match(q).slice(0, 8)
+            .concat(commands.match(q))
+            .concat(themes.match(q))
+            .concat(keyMatches(q));
     }
-    readonly property Item provider: providerFor(query)
-    readonly property var results: provider.results
 
     Apps { id: apps }
     Commands { id: commands }
+    Themes { id: themes }
     Files { id: files }
+
+    // Keybinds nothing above stands for; Enter shows them in the keybind help.
+    function keyMatches(q) {
+        q = q.toLowerCase();
+        return Binds.entries.filter(e => e.kind === "keybind" && e.action.toLowerCase().includes(q))
+            .slice(0, 5)
+            .map(e => ({ group: "Keys", label: e.action, meta: e.combo, call: "showKeybind", arg: e.action }));
+    }
 
     function close() { ShellBus.call("closeLauncher", "") }
 
-    function prefill(text) {
+    // Also while open: ":" or the theme page replace what is there.
+    function open(text, toPage) {
+        page = toPage;
         search.setText(text);
         query = text;
+        reset();
+        search.focusInput();
     }
+    function reset() {
+        armedIndex = -1;
+        selectedIndex = page === "themes" && query === ""
+            ? Math.max(0, results.findIndex(r => r.on)) : 0;
+        Qt.callLater(showSelected);
+    }
+    function showSelected() { list.positionViewAtIndex(selectedIndex, ListView.Contain) }
 
     onShownChanged: {
         if (!shown) return;
-        let t = openWith;
-        openWith = "";
-        prefill(t);
         apps.refresh();
-        find();                        // query may equal its previous value: no change signal
-        search.focusInput();
+        Binds.refresh();
+        open(openWith, openPage);
+        openWith = ""; openPage = "";
     }
-
-    onQueryChanged: find()
-    onSelectedIndexChanged: armedIndex = -1
-
-    function find() {
-        selectedIndex = 0;
-        armedIndex = -1;
-        providerFor(query).search(query);
-    }
-
-    // =========================================================================
-    // Activate
-    // =========================================================================
-
-    function launch(item) {
-        if (item.app) Config.launchApp(item.argv);
-        else Quickshell.execDetached(item.argv);
+    onQueryChanged: { if (inFiles) files.search(query); reset(); }
+    onSelectedIndexChanged: { armedIndex = -1; showSelected(); }
+    // A new model starts at the top: go back to the row in use
+    onResultsChanged: {
+        if (selectedIndex >= results.length) selectedIndex = Math.max(0, results.length - 1);
+        Qt.callLater(showSelected);
     }
 
     function activate(index) {
         let item = results[index];
         if (!item) return;
-        if (item.confirm !== "" && armedIndex !== index) { selectedIndex = index; armedIndex = index; return; }
+        if (item.confirm && armedIndex !== index) { selectedIndex = index; armedIndex = index; return; }
+        if (item.page) { open("", item.page); return; }
         if (item.record) apps.record(item.label);
-        close();
-        launch(item);
+        if (!item.run && !item.stay) close();
+        if (item.run) item.run();
+        else if (item.call) ShellBus.call(item.call, item.arg);
+        else if (item.app) Config.launchApp(item.argv);
+        else Quickshell.execDetached(item.argv);
     }
 
     // =========================================================================
@@ -88,58 +117,80 @@ ShellOverlay {
     // =========================================================================
 
     Column {
-        id: contentCol
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Config.menuPadding
-        spacing: Config.gapItem
+        id: content
+        width: parent.width
 
         SearchField {
             id: search
+            plain: true
             width: parent.width
-            glyph: root.provider === commands ? "⏻" : (root.provider === files ? "󰉋" : "󰍉")
-            placeholder: "Search apps..."
+            height: Config.paletteInput
+            glyph: root.page === "themes" ? "󰏘" : root.inCommands ? "⏻" : root.inFiles ? "󰉋" : "󰍉"
+            placeholder: root.page === "themes" ? "Theme" : "Apps, settings, keys, / files"
             onTextEdited: function(text) { root.query = text }
             onUpPressed: if (root.selectedIndex > 0) root.selectedIndex--
             onDownPressed: if (root.selectedIndex < root.results.length - 1) root.selectedIndex++
             onAccepted: root.activate(root.selectedIndex)
+            onClearedPressed: if (root.page !== "") root.open("", "")
             onEscapePressed: root.close()
         }
 
+        Rectangle { width: parent.width; height: 1; color: Theme.separatorColor }
+
         Item {
             width: parent.width
-            // five and a half rows: the cut row shows there is more
-            height: Math.min(list.contentHeight, 5.5 * Config.rowHeight + 5 * list.spacing)
+            height: list.height + 2 * Config.gapItem
             visible: root.results.length > 0
 
             ListView {
                 id: list
                 SmoothScroll { flickable: list }
-                anchors.fill: parent
+                x: Config.gapItem; y: Config.gapItem
+                width: parent.width - 2 * Config.gapItem
+                height: Math.min(contentHeight, 10.5 * Config.rowHeight)
                 model: root.results
-                spacing: 1
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                currentIndex: root.selectedIndex
-                highlightMoveDuration: 0
 
-                onCurrentIndexChanged: {
-                    if (currentIndex >= 0 && currentIndex < count)
-                        positionViewAtIndex(currentIndex, ListView.Contain);
-                }
-
-                delegate: ListRow {
+                delegate: Column {
+                    id: entry
                     required property int index
                     required property var modelData
                     readonly property bool armed: index === root.armedIndex
+                    readonly property bool first: index === 0 || root.results[index - 1]?.group !== modelData.group
                     width: ListView.view.width
-                    glyph: modelData.glyph
-                    label: modelData.label
-                    sublabel: armed ? modelData.confirm : modelData.sublabel
-                    current: index === root.selectedIndex
-                    onClicked: root.activate(index)
-                    onHoveredChanged: if (hovered && !armed) root.selectedIndex = index
+
+                    Label {
+                        visible: entry.first && root.page === ""
+                        text: entry.modelData.group
+                        size: Config.textMeta
+                        color: Theme.fgAlpha(Config.alphaMuted)
+                        leftPadding: Config.rowPadding
+                        topPadding: entry.index === 0 ? 0 : Config.gapItem
+                        bottomPadding: Config.gapTight
+                    }
+                    ListRow {
+                        readonly property var item: entry.modelData
+                        glyph: item.glyph || ""
+                        label: entry.armed ? item.confirm : item.label
+                        labelColor: entry.armed ? Theme.red : Theme.fg
+                        sublabel: item.sublabel || ""
+                        trailing: entry.armed ? "" : item.meta || (item.bind ? Binds.comboFor(item.bind) : "")
+                        trailingColor: item.on ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
+                        selected: entry.index === root.selectedIndex
+                        onClicked: root.activate(entry.index)
+                        onHoveredChanged: if (hovered && !entry.armed) root.selectedIndex = entry.index
+
+                        Repeater {
+                            model: entry.modelData.dots || []
+                            Rectangle {
+                                required property string modelData
+                                width: Config.swatchSize; height: width; radius: width / 2
+                                color: modelData
+                                border.width: 1; border.color: Theme.borderColor
+                            }
+                        }
+                    }
                 }
             }
 
@@ -147,18 +198,12 @@ ShellOverlay {
         }
 
         Label {
-            visible: root.results.length === 0 && root.query !== ""
-            text: root.provider.busy ? "Searching..." : "No results"
+            visible: root.results.length === 0
+            text: root.inFiles && files.busy ? "Searching…"
+                : root.inFiles && root.query.length < 3 ? "Type a file name" : "No results"
             color: Theme.fgAlpha(Config.alphaMuted)
-        }
-
-        // Footer: same style as the overlays' PanelFooter (in flow here)
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            topPadding: Config.gapTight
-            text: ": commands  ·  / files  ·  Esc close"
-            size: Config.textMeta
-            color: Theme.fgAlpha(Config.alphaMuted)
+            leftPadding: Config.menuPadding + Config.gapTight
+            topPadding: Config.gapBlock; bottomPadding: Config.gapBlock
         }
     }
 }

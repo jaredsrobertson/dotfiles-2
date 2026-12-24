@@ -10,7 +10,7 @@ BarButton {
     animateColor: true
     visible: SystemState.hasBattery
     glyphColor: {
-        if (SystemState.isCharging) return Theme.green;
+        if (SystemState.isCharging) return Theme.accent;
         if (SystemState.isBattLow) return Theme.red;
         return Theme.fg;
     }

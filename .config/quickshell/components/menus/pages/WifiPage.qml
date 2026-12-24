@@ -8,7 +8,7 @@ import "wifi"
 Column {
     id: wifiRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
-    spacing: Config.gapItem
+    spacing: Config.gapTight
 
     // Set by UnifiedMenu: current page and menu shown. Gates the Wi-Fi scan,
     // DNS lookup and Bluetooth discovery.
@@ -19,12 +19,11 @@ Column {
     // Connection details — whenever online (eth or wifi)
     Column {
         width: parent.width
-        spacing: Config.gapItem
+        spacing: Config.gapTight
         visible: Net.online
 
-        Separator { gap: Config.gapTight }
-        SpeedTest {}
         DnsControl { active: wifiRoot.pageActive }
+        SpeedTest {}
     }
 
     Separator { gap: Config.gapTight }

@@ -6,7 +6,7 @@
   "colors": {
     "bg":            "#1a1b26",
     "desktop":       "#1f2030",
-    "fg":            "#a9b1d6",
+    "fg":            "#c0caf5",
     "cursor":        "#c0caf5",
     "selection_bg":  "#283457",
     "selection_fg":  "#c0caf5",
@@ -23,7 +23,7 @@
     "cyan":          "#7dcfff",
     "orange":        "#ff9e64",
     "white":         "#c0caf5",
-    "bright_black":  "#414868",
+    "bright_black":  "#71799d",
     "bright_red":    "#f7768e",
     "bright_green":  "#9ece6a",
     "bright_yellow": "#e0af68",

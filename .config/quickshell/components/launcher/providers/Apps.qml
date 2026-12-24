@@ -3,7 +3,9 @@ import Quickshell
 import Quickshell.Io
 import "../../../globals"
 
-// Launcher provider: installed applications, recently launched first.
+// Launcher provider: installed applications.
+//   match(query)   name starts with the query first, then contains it
+//   recent         last launched first; the rest by name fill it up
 //
 // Apps come from Quickshell's desktop-entry index (follows installs and
 // removals live; Hidden / NoDisplay entries are already left out).
@@ -14,34 +16,26 @@ import "../../../globals"
 Item {
     id: root
 
-    property var results: []
-    readonly property bool busy: false
-    readonly property int limit: 50
     readonly property int historySize: 200
 
     property var _apps: []             // launcher items, sorted by name
     property var _launched: []         // labels, oldest first (the history file)
-    property string _query: ""
 
-    function search(query) {
-        _query = query;
-        let q = query.toLowerCase(), out;
-        if (q === "") {
-            // Most recent first, once each, then the rest by name.
-            let byLabel = {}, seen = {}, recent = [];
-            for (let a of _apps) if (!byLabel[a.label]) byLabel[a.label] = a;
-            for (let i = _launched.length - 1; i >= 0; i--) {
-                let a = byLabel[_launched[i]];
-                if (a && !seen[a.label]) { seen[a.label] = true; recent.push(a); }
-            }
-            out = recent.concat(_apps.filter(a => !seen[a.label]));
-        } else {
-            // Name starts with the query first, then contains it.
-            let starts = a => a.label.toLowerCase().startsWith(q);
-            out = _apps.filter(a => a.label.toLowerCase().includes(q))
-                       .sort((a, b) => (starts(b) - starts(a)) || a.label.localeCompare(b.label));
+    readonly property var recent: {
+        let byLabel = {}, seen = {}, out = [];
+        for (let a of _apps) if (!byLabel[a.label]) byLabel[a.label] = a;
+        for (let i = _launched.length - 1; i >= 0; i--) {
+            let a = byLabel[_launched[i]];
+            if (a && !seen[a.label]) { seen[a.label] = true; out.push(a); }
         }
-        results = out.slice(0, limit);
+        return out.concat(_apps.filter(a => !seen[a.label]));
+    }
+
+    function match(query) {
+        let q = query.toLowerCase();
+        let starts = a => a.label.toLowerCase().startsWith(q);
+        return _apps.filter(a => a.label.toLowerCase().includes(q))
+                    .sort((a, b) => (starts(b) - starts(a)) || a.label.localeCompare(b.label));
     }
 
     // Opening the launcher: pick up history written by another instance.
@@ -65,12 +59,10 @@ Item {
         for (let i = 0; i < entries.length; i++) {
             let e = entries[i];
             if (!e || !e.name) continue;
-            apps.push({ label: e.name, sublabel: "", glyph: "", argv: _argv(e),
-                        app: true, record: true, confirm: "" });
+            apps.push({ group: "Apps", label: e.name, argv: _argv(e), app: true, record: true });
         }
         apps.sort((a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase()));
         _apps = apps;
-        search(_query);
     }
 
     Connections {
@@ -84,9 +76,6 @@ Item {
         path: Config.stateDir + "/launcher-history"
         blockLoading: true
         printErrors: false
-        onLoaded: {
-            root._launched = text().split("\n").filter(l => l !== "").slice(-root.historySize);
-            if (root._query === "") root.search("");
-        }
+        onLoaded: root._launched = text().split("\n").filter(l => l !== "").slice(-root.historySize)
     }
 }

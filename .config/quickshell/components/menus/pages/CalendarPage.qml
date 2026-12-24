@@ -3,7 +3,7 @@ import Quickshell
 import "../../../globals"
 import "../../controls"
 
-// Today + month grid (Monday first). Click the month to jump back to today.
+// Month grid (Monday first). Click the month to jump back to today.
 Column {
     id: calRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
@@ -14,7 +14,6 @@ Column {
     property var calendarDays: []
 
     readonly property var monthNames: ["January","February","March","April","May","June","July","August","September","October","November","December"]
-    readonly property var dayNames: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
 
     function buildCalendar() {
         let firstDay = new Date(viewYear, viewMonth - 1, 1);
@@ -22,7 +21,8 @@ Column {
         let startOffset = (dow === 0) ? 6 : dow - 1;
         let daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
         let cells = [];
-        for (let i = 0; i < 42; i++) {
+        let weeks = Math.ceil((startOffset + daysInMonth) / 7);
+        for (let i = 0; i < 7 * weeks; i++) {
             let d = i - startOffset + 1;
             cells.push((d >= 1 && d <= daysInMonth) ? d : 0);
         }
@@ -30,10 +30,6 @@ Column {
     }
 
     readonly property string monthYearLabel: monthNames[viewMonth - 1] + " " + viewYear
-    readonly property string todayLabel: {
-        let now = new Date(SystemState.todayYear, SystemState.todayMonth - 1, SystemState.todayDate);
-        return dayNames[now.getDay()] + ", " + monthNames[now.getMonth()] + " " + now.getDate();
-    }
 
     function prevMonth() { viewMonth--; if (viewMonth < 1) { viewMonth = 12; viewYear--; } buildCalendar(); }
     function nextMonth() { viewMonth++; if (viewMonth > 12) { viewMonth = 1; viewYear++; } buildCalendar(); }
@@ -52,10 +48,6 @@ Column {
         MouseArea { id: nbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nb.clicked() }
     }
 
-    Label { text: calRoot.todayLabel; color: Theme.accent; size: Config.textHeader; bold: true }
-
-    Separator { gap: Config.gapTight }
-
     // Month navigation
     Item {
         width: parent.width; height: Config.rowHeight
@@ -64,7 +56,6 @@ Column {
         Label {
             anchors.centerIn: parent
             text: calRoot.monthYearLabel
-            size: Config.textHeader
             bold: true
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: calRoot.resetToToday() }
         }
@@ -85,8 +76,8 @@ Column {
                 required property string modelData
                 width: calGrid.cellW; height: Config.controlSm
                 text: modelData
-                bold: true
-                color: Theme.fgAlpha(Config.alphaMeta)
+                size: Config.textSmall
+                color: Theme.fgAlpha(Config.alphaSecondary)
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             }
         }
@@ -104,8 +95,7 @@ Column {
                 Label {
                     anchors.centerIn: parent
                     text: parent.dayNum > 0 ? parent.dayNum.toString() : ""
-                    color: parent.isToday ? Theme.accent : Theme.fg
-                    bold: parent.isToday
+                                        bold: parent.isToday
                 }
             }
         }

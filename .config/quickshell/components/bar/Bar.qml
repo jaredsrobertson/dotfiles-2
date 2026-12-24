@@ -49,7 +49,8 @@ PanelWindow {
         anchors.centerIn: parent
     }
 
-    // RIGHT: System info cluster
+    // RIGHT: system, network, agent, battery, clock (= control center).
+    // Updates, muted and stay awake show up only while they apply.
     Row {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -57,16 +58,17 @@ PanelWindow {
         spacing: 0
         rightPadding: Config.gapTight
 
-        Tray {
-            anchors.verticalCenter: parent.verticalCenter
-        }
-
         CachyUpdate {
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        Audio {
+        // Only while muted; click = unmute
+        BarButton {
             anchors.verticalCenter: parent.verticalCenter
+            visible: Sound.muted
+            glyph: "󰝟"
+            glyphColor: Theme.red
+            onClicked: Sound.toggleMute()
         }
 
         PcInfo {
@@ -95,10 +97,6 @@ PanelWindow {
         }
 
         Clock {
-            anchors.verticalCenter: parent.verticalCenter
-        }
-
-        ControlCenter {
             anchors.verticalCenter: parent.verticalCenter
         }
     }

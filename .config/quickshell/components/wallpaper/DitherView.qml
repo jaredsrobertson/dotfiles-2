@@ -8,7 +8,7 @@ ShaderEffect {
     property real t: 0
     property real pixelRatio: 1
 
-    readonly property var _d: design || { look: "tide", h: 1, cell: 1, x: 0, swell: [0, 0, 0], width: [0, 0, 0], phase: [0, 0, 0] }
+    readonly property var _d: design || { look: "tide", w: 1, h: 1, cell: 1, swell: [0, 0, 0], width: [0, 0, 0], phase: [0, 0, 0] }
     readonly property var _shape: Dither.shape(_d, t)
 
     function _phase(phase, speed) {

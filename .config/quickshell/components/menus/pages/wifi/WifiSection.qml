@@ -7,7 +7,7 @@ import "../../../controls"
 Column {
     id: root
     width: parent ? parent.width : 0
-    spacing: Config.gapItem
+    spacing: Config.gapTight
 
     property bool active: true           // scan only while the page is current and shown
     property bool scanListExpanded: false
@@ -21,73 +21,27 @@ Column {
     Component.onCompleted: Net.setScanning(active)
     Component.onDestruction: Net.setScanning(false)
 
-    // Header — primary connection + Wi-Fi radio. Glyphs match the bar.
-    Item {
-        width: parent.width; height: Config.rowHeight
-        Glyph {
-            id: netGlyph
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            text: root.wifiUp ? "󰤨" : (root.ethUp ? "󰖟" : "󰖪")
-            color: root.anyUp ? Theme.fg : Theme.red
-        }
-        Label {
-            anchors.left: netGlyph.right; anchors.leftMargin: Config.gapItem
-            anchors.right: radio.left; anchors.rightMargin: Config.gapItem
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.wifiUp ? Net.ssid : (root.ethUp ? "Ethernet" : "Disconnected")
-            size: Config.textHeader
-            bold: true
-        }
+    // Primary connection + Wi-Fi radio. Glyphs match the bar.
+    ListRow {
+        interactive: false
+        glyph: root.wifiUp ? "󰤨" : (root.ethUp ? "󰖟" : "󰖪")
+        glyphColor: root.anyUp ? Theme.accent : Theme.red
+        label: root.wifiUp ? Net.ssid : (root.ethUp ? "Ethernet" : (Net.radioOn ? "Not connected" : "Wi-Fi off"))
+        sublabel: !root.anyUp ? "" : [Net.ip, "󰁅 " + SystemState.formatSpeed(SystemState.netDownSpeed),
+                                      "󰁝 " + SystemState.formatSpeed(SystemState.netUpSpeed)].filter(t => t !== "").join("   ")
         ToggleSwitch {
-            id: radio
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             visible: Net.wifi !== null
             checked: Net.radioOn
             onToggled: Net.setRadio(!Net.radioOn)
         }
     }
 
-    // Signal + IP — only when wifi is the live link
-    Label {
-        visible: root.wifiUp
-        text: Net.signal + "%" + (Net.ip ? "  ·  " + Net.ip : "")
-        color: Theme.fgAlpha(Config.alphaSecondary)
-    }
-
-    // Trusted network = Home idle profile while plugged in (idle-gate.sh)
-    Item {
+    // Trusted = Home idle times while plugged in (idle-gate.sh)
+    ListRow {
         visible: root.wifiUp && Power.onWifi
-        width: parent.width; height: Config.controlSm
-        Label {
-            anchors.left: parent.left; anchors.right: trust.left; anchors.rightMargin: Config.gapItem
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Trusted network  ·  longer idle when plugged in"
-            color: Theme.fgAlpha(Config.alphaSecondary)
-        }
-        ToggleSwitch {
-            id: trust
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            checked: Power.wifiTrusted
-            onToggled: Power.toggleTrust()
-        }
-    }
-
-    // Live speed (primary interface — eth or wifi)
-    Row {
-        width: parent.width
-        visible: root.anyUp
-        Repeater {
-            model: [
-                { glyph: "󰁅", color: Theme.green,  speed: SystemState.netDownSpeed },
-                { glyph: "󰁝", color: Theme.accent, speed: SystemState.netUpSpeed }
-            ]
-            Row {
-                required property var modelData
-                width: root.width / 2; spacing: Config.gapItem
-                Glyph { text: modelData.glyph; color: modelData.color; size: Config.iconSm; anchors.verticalCenter: parent.verticalCenter }
-                Label { text: SystemState.formatSpeed(modelData.speed); anchors.verticalCenter: parent.verticalCenter }
-            }
-        }
+        label: "Trusted network"
+        onClicked: Power.toggleTrust()
+        ToggleSwitch { checked: Power.wifiTrusted; onToggled: Power.toggleTrust() }
     }
 
     // =========================================================================
@@ -95,12 +49,9 @@ Column {
     // Secured + unknown: click opens a password field (Enter or Join).
     // =========================================================================
 
-    Separator { gap: 0; visible: Net.wifi !== null }
-
     CollapsibleHeader {
         visible: Net.wifi !== null
-        label: "Networks"
-        trailing: Net.available.length.toString()
+        label: "Other networks"
         expanded: root.scanListExpanded
         onToggled: root.scanListExpanded = !root.scanListExpanded
     }
