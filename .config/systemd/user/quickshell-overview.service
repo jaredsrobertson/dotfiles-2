@@ -6,6 +6,8 @@ After=graphical-session.target
 
 [Service]
 Type=simple
+# Theme colors: overview/bin/caelestia. Restarted by theme-switch.
+Environment=PATH=%h/.config/quickshell/overview/bin:/usr/local/bin:/usr/bin
 ExecStart=/usr/bin/quickshell -c overview
 Restart=on-failure
 RestartSec=2

@@ -1,7 +1,7 @@
 import QtQuick
 import "../../globals"
 
-// Round button with one glyph. lit = on (accent); tip = tooltip.
+// Round button with one glyph. lit = on (accent); hover is fg; tip = tooltip.
 //   IconButton { glyph: "󰅁"; tip: "Back  (Esc)"; onClicked: back() }
 Rectangle {
     id: root
@@ -10,7 +10,7 @@ Rectangle {
     property int diameter: Config.buttonRound
     property bool lit: false
     property color glyphColor: Theme.fgAlpha(Config.alphaSecondary)
-    property color hoverColor: Theme.accent
+    property color hoverColor: Theme.fg
     property string tip: ""
     property string tipSide: "below"
     property string tipAlign: "center"

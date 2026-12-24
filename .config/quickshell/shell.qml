@@ -155,10 +155,10 @@ ShellRoot {
 
         function toggleBar(): void { root.barVisible = !root.barVisible }
         function toggleBarPosition(): void {
-            root.barVisible = false;
             Config.toggleBarPosition();
             barPositionFile.setText(Config.barPosition + "\n");
-            barRepositionTimer.start();
+            // Tiled windows follow the bar's reserved space; floating ones are moved
+            Hyprland.dispatch("function() require('windows').barMoved('" + Config.barPosition + "') end");
         }
         function cycleWallpaper(): void {
             Appearance.cycleWallpaper();
@@ -242,6 +242,4 @@ ShellRoot {
         function refreshPcInfo(): void       { monitors.refreshPcInfo() }
         function refreshAll(): void          { monitors.refreshAll() }
     }
-
-    Timer { id: barRepositionTimer; interval: 50; repeat: false; onTriggered: root.barVisible = true }
 }

@@ -10,7 +10,5 @@ Rectangle {
     anchors.fill: parent
     radius: Config.radiusControl
     color: current ? Theme.activeBg : (selected || hovered) ? Theme.hoverBg : "transparent"
-    border.color: selected ? Theme.accentAlpha(0.5) : "transparent"
-    border.width: 1
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 }

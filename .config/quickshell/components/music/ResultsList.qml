@@ -82,30 +82,22 @@ ListView {
             Column {
                 anchors.left: rCover.right; anchors.leftMargin: Config.gapItem
                 anchors.right: playBtn.left; anchors.rightMargin: Config.gapItem
-                anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapHair
                 Label {
                     width: parent.width
                     text: res.model.name
-                    color: rMa.containsMouse || res.selected ? Theme.accent : Theme.fg
                     size: Config.textBody
                 }
                 Row {
                     width: parent.width; spacing: Config.gapItem
-                    Rectangle {
-                        visible: root.showTags && (res.model.tag || "") !== ""
-                        width: tagText.implicitWidth + 2 * Config.gapTight; height: Config.iconMd; radius: Config.radiusSmall
+                    Tag {
+                        id: tag
+                        visible: root.showTags && text !== ""
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.cardBg
-                        border.color: Theme.borderColor; border.width: 1
-                        Label {
-                            id: tagText; anchors.centerIn: parent
-                            text: res.model.tag || ""
-                            color: Theme.fgAlpha(Config.alphaSecondary)
-                            size: Config.textBadge
-                        }
+                        text: res.model.tag || ""
                     }
                     Label {
-                        width: parent.width - (tagText.parent.visible ? tagText.parent.width + Config.gapItem : 0)
+                        width: parent.width - (tag.visible ? tag.width + Config.gapItem : 0)
                         text: res.model.subtitle || ""
                         color: Theme.fgAlpha(Config.alphaSecondary)
                         size: Config.textSmall
@@ -124,7 +116,7 @@ ListView {
                 anchors.verticalCenter: parent.verticalCenter
                 z: 2
                 visible: rMa.containsMouse || hovered || res.selected
-                glyph: "󰐊"; glyphColor: Theme.accent
+                glyph: "󰐊"
                 tip: "Play"; tipSide: "left"
                 onClicked: root.playRow(res.index)
             }

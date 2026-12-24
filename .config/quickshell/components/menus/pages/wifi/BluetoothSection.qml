@@ -75,7 +75,7 @@ Column {
 
     Collapsible {
         expanded: Bt.powered && root.devicesExpanded
-        spacing: 2
+        spacing: Config.gapHair
 
         // Paired (not connected): click connects
         Repeater {

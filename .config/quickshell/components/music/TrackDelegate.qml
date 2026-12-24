@@ -31,7 +31,6 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         source: root.image
         glyph: root.youtube ? "󰗃" : "󰎈"
-        glyphColor: root.youtube ? Theme.red : Theme.fgAlpha(Config.alphaMuted)
 
         // Playing marker over the cover
         Rectangle {
@@ -48,7 +47,7 @@ Item {
     Column {
         anchors.left: cover.right; anchors.leftMargin: Config.gapItem
         anchors.right: addBtn.visible ? addBtn.left : metaText.left; anchors.rightMargin: Config.gapItem
-        anchors.verticalCenter: parent.verticalCenter; spacing: 2
+        anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapHair
 
         Label {
             width: parent.width
@@ -60,14 +59,9 @@ Item {
         Row {
             width: parent.width; spacing: Config.gapTight
             visible: root.trackArtist !== "" || root.youtube
-            Rectangle {
-                visible: root.youtube
-                width: Config.iconLg; height: Config.iconSm; radius: Config.radiusSmall; color: Theme.red; opacity: 0.85
-                anchors.verticalCenter: parent.verticalCenter
-                Label { anchors.centerIn: parent; text: "YT"; color: Theme.bg; size: Config.textBadge; bold: true }
-            }
+            Tag { id: tag; visible: root.youtube; anchors.verticalCenter: parent.verticalCenter; text: "YT" }
             Label {
-                width: parent.width - (root.youtube ? Config.iconLg + Config.gapTight : 0)
+                width: parent.width - (root.youtube ? tag.width + Config.gapTight : 0)
                 text: root.trackArtist
                 color: Theme.fgAlpha(Config.alphaSecondary)
                 size: Config.textSmall

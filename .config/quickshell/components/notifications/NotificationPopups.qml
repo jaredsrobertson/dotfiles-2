@@ -176,7 +176,7 @@ PanelWindow {
 
                         Column {
                             width: content.width - (card.icon !== "" ? Config.notifIcon + content.spacing : 0)
-                            spacing: 2
+                            spacing: Config.gapHair
 
                             Item {
                                 width: parent.width; height: appText.implicitHeight

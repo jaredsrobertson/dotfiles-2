@@ -37,36 +37,25 @@ Column {
 
     Component.onCompleted: buildCalendar()
 
-    component NavButton: Rectangle {
-        id: nb
-        property string glyph: ""
-        signal clicked()
-        width: Config.rowHeight; height: Config.rowHeight; radius: Config.radiusControl
-        color: nbMa.containsMouse ? Theme.hoverBg : "transparent"
-        Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
-        Glyph { anchors.centerIn: parent; text: nb.glyph; color: Theme.fgAlpha(Config.alphaSecondary) }
-        MouseArea { id: nbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nb.clicked() }
-    }
-
     // Month navigation
     Item {
         width: parent.width; height: Config.rowHeight
 
-        NavButton { anchors.left: parent.left; glyph: "󰅁"; onClicked: calRoot.prevMonth() }
+        IconButton { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅁"; size: Config.iconMd; onClicked: calRoot.prevMonth() }
         Label {
             anchors.centerIn: parent
             text: calRoot.monthYearLabel
             bold: true
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: calRoot.resetToToday() }
         }
-        NavButton { anchors.right: parent.right; glyph: "󰅂"; onClicked: calRoot.nextMonth() }
+        IconButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅂"; size: Config.iconMd; onClicked: calRoot.nextMonth() }
     }
 
     Grid {
         id: calGrid
         width: parent.width
         columns: 7
-        rowSpacing: 2
+        rowSpacing: Config.gapHair
         readonly property real cellW: width / 7
 
         // Day headers
@@ -95,7 +84,7 @@ Column {
                 Label {
                     anchors.centerIn: parent
                     text: parent.dayNum > 0 ? parent.dayNum.toString() : ""
-                                        bold: parent.isToday
+                    bold: parent.isToday
                 }
             }
         }

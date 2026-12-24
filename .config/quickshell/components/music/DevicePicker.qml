@@ -4,13 +4,12 @@ import "../controls"
 
 // Spotify Connect: pick where Spotify plays. This computer is always listed
 // (its client starts on demand); others appear while their Spotify app is open.
-Rectangle {
+// Last row: look again (also shows progress and errors).
+ShellPanel {
     id: root
-    visible: false
-    height: Math.min(list.contentHeight, 7 * Config.notifIcon) + header.height + 2 * Config.gapItem
-    radius: Config.radiusPanel
-    color: Theme.panelBg
-    border.color: Theme.borderColor; border.width: 1
+    visible: present
+    fromY: Config.gapItem
+    height: Math.min(list.contentHeight, 7 * Config.trackRow) + 2 * Config.gapItem
 
     property bool loading: false
     property string error: ""
@@ -19,10 +18,10 @@ Rectangle {
     ListModel { id: devModel }
 
     function open() {
-        visible = true;
+        shown = true;
         refresh();
     }
-    function close() { visible = false; }
+    function close() { shown = false; }
 
     function refresh() {
         loading = true; error = "";
@@ -58,78 +57,36 @@ Rectangle {
         return "󰓃";
     }
 
-    MouseArea { anchors.fill: parent }        // keep clicks inside
-
-    Item {
-        id: header
-        anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: Config.gapItem; height: Config.controlSm
-        Label {
-            anchors.left: parent.left; anchors.leftMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
-            text: root.error ? root.error : (root.loading ? "Looking for devices…" : "Play Spotify on")
-            color: root.error ? Theme.red : Theme.fgAlpha(Config.alphaSecondary)
-            size: Config.textMeta
-            width: parent.width - Config.rowHeight
-        }
-        Glyph {
-            anchors.right: parent.right; anchors.rightMargin: Config.gapTight; anchors.verticalCenter: parent.verticalCenter
-            text: "󰑐"; color: refMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            size: Config.textSmall
-            MouseArea { id: refMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.refresh() }
-        }
-    }
-
     ListView {
         id: list
         SmoothScroll { flickable: list }
-        anchors.top: header.bottom; anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: parent.bottom; anchors.margins: Config.gapItem; anchors.topMargin: 2
-        model: devModel; clip: true; spacing: 2
+        anchors.fill: parent; anchors.margins: Config.gapItem
+        model: devModel; clip: true; spacing: Config.gapHair
         boundsBehavior: Flickable.StopAtBounds
 
-        delegate: Rectangle {
+        delegate: ListRow {
             required property string devId
             required property string name
             required property string type
-            required property bool current
             required property bool local
-            width: ListView.view.width; height: Config.notifIcon; radius: Config.radiusControl
-            color: dMa.containsMouse ? Theme.hoverBg : "transparent"
+            required property var model              // role "current" is a ListRow property too
+            width: ListView.view.width
+            glyph: root.icon(type)
+            label: local ? "This computer" : name
+            sublabel: local ? name : ""
+            current: model.current
+            busy: root.busyId === devId
+            interactive: !current && root.busyId === ""
+            onClicked: root.pick(devId, name, local)
+        }
 
-            Row {
-                anchors.left: parent.left; anchors.leftMargin: Config.gapItem
-                anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapItem
-                Glyph {
-                    text: root.icon(type); anchors.verticalCenter: parent.verticalCenter
-                    color: current ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-                    size: Config.iconMd
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    Label {
-                        text: local ? "This computer" : name
-                        color: Theme.fg
-                        size: Config.textSmall
-                        bold: current
-                    }
-                    Label {
-                        visible: local || current
-                        text: local ? name : "Playing here"
-                        color: Theme.fgAlpha(Config.alphaSecondary)
-                        size: Config.textBadge
-                    }
-                }
-            }
-            Label {
-                anchors.right: parent.right; anchors.rightMargin: Config.gapItem; anchors.verticalCenter: parent.verticalCenter
-                text: root.busyId === devId ? "…" : (current ? "󰄬" : "")
-                color: Theme.accent; size: Config.textBody
-            }
-            MouseArea {
-                id: dMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                enabled: !current && root.busyId === ""
-                onClicked: root.pick(devId, name, local)
-            }
+        footer: ListRow {
+            width: list.width
+            glyph: "󰑐"
+            label: root.error || (root.loading ? "Looking for devices…" : "Look again")
+            labelColor: root.error ? Theme.red : Theme.fgAlpha(Config.alphaSecondary)
+            interactive: !root.loading
+            onClicked: root.refresh()
         }
     }
 }

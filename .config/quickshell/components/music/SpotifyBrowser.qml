@@ -27,7 +27,6 @@ Item {
     readonly property string searchQuery: browse.spotifySearch
     readonly property string playlistView: browse.playlistView           // "list" | "tracks" | "artist" | "album"
     readonly property string selectedName: browse.selectedName
-    readonly property int trackTotal: browse.trackTotal
     readonly property bool loadingPlaylists: browse.loadingPlaylists
     readonly property bool loadingTracks: browse.loadingTracks
     readonly property bool searching: browse.spotifySearching
@@ -144,7 +143,7 @@ Item {
                         if (root.inFilter) return root.filtering ? "Filtering…"
                             : (root.filterModel.count === 0 ? "No matches" : "");
                         if (root.inPage) return root.pageLoading ? "Loading…" : (root.pageInfo.subtitle || "");
-                        return root.loadingTracks && root.trackModel.count === 0 ? "Loading…" : root.trackTotal + " tracks";
+                        return root.loadingTracks && root.trackModel.count === 0 ? "Loading…" : "";
                     }
                     // Album pages: "%ARTIST%" in the subtitle becomes a link to the artist
                     parts: {
@@ -189,25 +188,16 @@ Item {
                     { icon: "󰒝", label: "Shuffle", act: "shuffle" },
                     { icon: "󰐊", label: "Play", act: "play" }
                 ]
-                Rectangle {
+                ActionButton {
                     required property var modelData
                     visible: modelData.act !== "now" || (Music.uri !== "" && root.playlistView !== "artist")
-                    width: chipRow.implicitWidth + 2 * Config.gapItem; height: Config.buttonRound; radius: height / 2
-                    color: modelData.act === "play" ? (chipMa.containsMouse ? Theme.accent : Theme.accentAlpha(0.85))
-                         : (chipMa.containsMouse ? Theme.hoverBg : Theme.cardBg)
-                    Row {
-                        id: chipRow; anchors.centerIn: parent; spacing: Config.gapTight
-                        Glyph { text: modelData.icon; color: modelData.act === "play" ? Theme.bg : Theme.fg; size: Config.iconSm; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: modelData.label; color: modelData.act === "play" ? Theme.bg : Theme.fg; size: Config.textMeta; bold: true; anchors.verticalCenter: parent.verticalCenter }
+                    glyph: modelData.icon
+                    text: modelData.label
+                    active: modelData.act === "play"
+                    onClicked: {
+                        if (modelData.act === "now") root.scrollToNowPlaying();
+                        else root.playAll(modelData.act === "shuffle");
                     }
-                    MouseArea {
-                        id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (modelData.act === "now") root.scrollToNowPlaying();
-                            else root.playAll(modelData.act === "shuffle");
-                        }
-                    }
-                    Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
                 }
             }
         }
@@ -225,7 +215,7 @@ Item {
             anchors.fill: parent
             visible: root.playlistView === "list" && !root.inSearch
             model: root.playlistModel
-            spacing: 2; clip: true; interactive: false
+            spacing: Config.gapHair; clip: true; interactive: false
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: Item {
@@ -256,16 +246,16 @@ Item {
                 Column {
                     anchors.left: plCover.right; anchors.leftMargin: Config.gapBlock
                     anchors.right: parent.right; anchors.rightMargin: Config.gapItem
-                    anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    anchors.verticalCenter: parent.verticalCenter; spacing: Config.gapHair
                     Label {
                         width: parent.width
                         text: plDel.name
-                        color: plMa.containsMouse || plDel.selected ? Theme.accent : Theme.fg
                         size: Config.textBody
                     }
                     Label {
+                        visible: text !== ""
                         width: parent.width
-                        text: (plDel.owner ? "by " + plDel.owner + "  ·  " : "") + plDel.total + " tracks"
+                        text: plDel.owner
                         color: Theme.fgAlpha(Config.alphaSecondary)
                         size: Config.textMeta
                     }

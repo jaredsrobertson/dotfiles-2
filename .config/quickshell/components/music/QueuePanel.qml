@@ -64,7 +64,7 @@ Item {
                 width: root.grip
                 Glyph {
                     anchors.centerIn: parent; text: "󰇙"
-                    color: gripMa.containsMouse || qDel.dragging ? Theme.accent : Theme.fgAlpha(Config.alphaMuted)
+                    color: qDel.dragging ? Theme.accent : gripMa.containsMouse ? Theme.fg : Theme.fgAlpha(Config.alphaMuted)
                     size: Config.iconSm
                 }
                 MouseArea {

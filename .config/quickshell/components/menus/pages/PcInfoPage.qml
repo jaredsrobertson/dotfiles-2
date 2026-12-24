@@ -18,7 +18,7 @@ Column {
     Column {
         width: parent.width
         visible: SystemState.rebootNeeded || SystemState.failedUnits.length > 0
-        spacing: 2
+        spacing: Config.gapHair
         ListRow {
             visible: SystemState.rebootNeeded
             interactive: false

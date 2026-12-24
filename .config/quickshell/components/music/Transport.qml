@@ -15,7 +15,7 @@ Row {
         // Dot under a mode that is on
         Rectangle {
             visible: parent.lit; width: Config.gapTight; height: width; radius: height / 2; color: Theme.accent
-            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Config.gapHair
         }
     }
 

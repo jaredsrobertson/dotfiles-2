@@ -162,7 +162,6 @@ PanelWindow {
             x: Config.menuPadding; y: Config.menuPadding
             glyph: "󰅁"
             size: Config.iconMd
-            hoverColor: Theme.fg
             onClicked: ShellBus.call("openMenu", "all")
         }
 

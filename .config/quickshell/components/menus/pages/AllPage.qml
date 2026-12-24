@@ -26,7 +26,7 @@ Column {
 
         DeviceRow {
             visible: Net.wifi !== null || Net.ethUp
-            glyph: Net.ethUp ? "󰖟" : (Net.wifiUp ? "󰤨" : "󰤭")
+            glyph: Net.ethUp ? "󰖟" : (Net.wifiUp ? "󰤨" : "󰖪")
             on: Net.online
             label: Net.ethUp ? "Ethernet" : (Net.wifiUp ? Net.ssid : "Wi-Fi")
             trailing: Net.online ? "" : (Net.radioOn ? "Not connected" : "Off")
@@ -112,7 +112,7 @@ Column {
         }
         Collapsible {
             expanded: allRoot.outputsOpen
-            spacing: 2
+            spacing: Config.gapHair
             Repeater {
                 model: Sound.sinks
                 ListRow {

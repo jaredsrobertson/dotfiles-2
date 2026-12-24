@@ -62,7 +62,6 @@ Singleton {
     // Helpers — semi-transparent variants (text, strokes, scrims over images)
     function fgAlpha(a) { return Qt.rgba(fg.r, fg.g, fg.b, a) }
     function bgAlpha(a) { return Qt.rgba(bg.r, bg.g, bg.b, a) }
-    function accentAlpha(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
 
     // JSON key -> property
     readonly property var _keys: ({

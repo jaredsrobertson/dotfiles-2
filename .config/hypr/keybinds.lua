@@ -45,29 +45,8 @@ local function run(cmd) return exec(app(cmd)) end
 -- appid "shell"). In-process — no `quickshell ipc` client per key press.
 local function qs(name) return hl.dsp.global("shell:" .. name) end
 
--- Hyprland refuses to pin a tiled, maximized or fullscreen window, without a
--- word on screen: restore and float it first, and say what happened. Unpinning
--- puts a window that was tiled back into the tiles of the current workspace.
-local tiledBeforePin = {}               -- window address -> true
-local function togglePin()
-    local w = hl.get_active_window()
-    if not w then return end
-    local pin = not w.pinned
-    if pin then
-        if w.fullscreen > 0 then        -- 1 maximized, 2 fullscreen
-            hl.dispatch(hl.dsp.window.fullscreen({
-                mode = w.fullscreen == 1 and "maximized" or "fullscreen", action = "unset", window = w }))
-        end
-        tiledBeforePin[w.address] = not w.floating or nil
-        hl.dispatch(hl.dsp.window.float({ action = "enable", window = w }))
-    end
-    hl.dispatch(hl.dsp.window.pin({ action = pin and "enable" or "disable", window = w }))
-    if not pin and tiledBeforePin[w.address] then
-        tiledBeforePin[w.address] = nil
-        hl.dispatch(hl.dsp.window.float({ action = "disable", window = w }))
-    end
-    hl.dispatch(exec("quickshell ipc call shell osdText 󰐃 " .. (pin and "Pinned" or "Unpinned")))
-end
+-- Actions with more than one step (windows.lua)
+local windows = require("windows")
 
 local DIRECTIONS = { "left", "right", "up", "down" }
 
@@ -103,8 +82,10 @@ bind(MOD .. " + C", hl.dsp.window.close(),                      "Close window")
 bind(MOD .. " + F", hl.dsp.window.fullscreen(),                 "Fullscreen")
 bind(MOD .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized" }), "Maximize (bar stays)")
 bind(MOD .. " + V", hl.dsp.window.float({ action = "toggle" }), "Toggle floating")
-bind(MOD .. " + SHIFT + P", togglePin,                          "Pin window on all workspaces")
+bind(MOD .. " + X", windows.floatCentered,                      "Float and center")
+bind(MOD .. " + SHIFT + P", windows.togglePin,                  "Pin window on all workspaces")
 bind(MOD .. " + J", hl.dsp.layout("togglesplit"),               "Toggle split")
+bind(MOD .. " + R", windows.balance,                            "Equal columns (again: other number)")
 bind("ALT + Tab",   hl.dsp.focus({ last = true }),               "Last window")
 
 for i, dir in ipairs(DIRECTIONS) do

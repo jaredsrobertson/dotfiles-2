@@ -81,6 +81,7 @@ QtObject {
     // Spacing — 4 px grid
     // =========================================================================
 
+    readonly property int gapHair: 2           // stacked text lines, rows of a list
     readonly property int gapTight: 4          // icon to text, inside a control
     readonly property int gapItem: 8           // between items in a block
     readonly property int gapBlock: 12         // between blocks

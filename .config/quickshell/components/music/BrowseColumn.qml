@@ -32,11 +32,12 @@ Item {
         spacing: Config.gapTight
         Repeater {
             model: root.browse.tabs
-            TabButton {
+            ActionButton {
                 required property var modelData
+                height: Config.inputHeight
                 width: (tabRow.width - 2 * tabRow.spacing) / 3
-                icon: modelData.icon; label: modelData.label
-                selected: root.browse.tab === modelData.value
+                glyph: modelData.icon; text: modelData.label
+                active: root.browse.tab === modelData.value
                 onClicked: root.browse.tab = modelData.value
             }
         }

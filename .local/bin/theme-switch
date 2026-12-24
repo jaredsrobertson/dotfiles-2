@@ -371,6 +371,9 @@ reload_applications() {
         gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"
     } &>/dev/null &
 
+    # The overview reads its colors at start; does nothing if it is not running
+    systemctl --user try-restart --no-block quickshell-overview.service &>/dev/null || true
+
     local codium_settings="$HOME/.config/VSCodium/User/settings.json"
     if [[ -f "$codium_settings" ]]; then
         local tmp

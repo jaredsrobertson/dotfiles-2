@@ -131,12 +131,11 @@ Item {
             color: Theme.fgAlpha(Config.alphaMuted)
             size: Config.textBody
         }
-        Label {
+        TextLink {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.state_ === "error"
-            text: "Retry"; color: retryMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
-            size: Config.textSmall; font.underline: true
-            MouseArea { id: retryMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.load() }
+            text: "Retry"
+            onClicked: root.load()
         }
     }
 

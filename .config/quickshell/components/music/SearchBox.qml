@@ -17,7 +17,7 @@ Rectangle {
     height: Config.inputHeight; radius: Config.radiusControl; clip: true
     color: Theme.cardBg
     border.color: input.activeFocus ? Theme.accent : Theme.borderColor
-    border.width: input.activeFocus ? 2 : 1
+    border.width: 1
     Behavior on border.color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
     Glyph {
@@ -48,7 +48,7 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: Config.gapBlock; anchors.verticalCenter: parent.verticalCenter
         visible: input.text !== ""
         size: Config.iconSm
-        text: "󰅖"; color: clearMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
+        text: "󰅖"; color: clearMa.containsMouse ? Theme.fg : Theme.fgAlpha(Config.alphaSecondary)
         MouseArea { id: clearMa; anchors.fill: parent; anchors.margins: -Config.gapTight; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: input.text = "" }
     }
 }

@@ -18,7 +18,7 @@ Rectangle {
         anchors.top: parent.top; anchors.topMargin: Config.gapItem; spacing: Config.gapItem
         Glyph {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: rl.icon; color: rlMa.containsMouse ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
+            text: rl.icon; color: rlMa.containsMouse ? Theme.fg : Theme.fgAlpha(Config.alphaSecondary)
             size: Config.iconMd
         }
         Glyph {

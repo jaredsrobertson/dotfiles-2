@@ -153,7 +153,7 @@ Item {
         id: info
         anchors.top: vis.bottom; anchors.topMargin: Config.gapBlock
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.ctrlWidth; spacing: 2
+        width: root.ctrlWidth; spacing: Config.gapHair
 
         // Title + heart: heart right after the title (centered row when wide)
         Item {
@@ -250,7 +250,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.ctrlWidth; height: Config.levelHeight; radius: Config.radiusCard
-        color: devMa.containsMouse || devicePicker.visible ? Theme.hoverBg : Theme.cardBg
+        color: devMa.containsMouse || devicePicker.shown ? Theme.hoverBg : Theme.cardBg
         Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
 
         Row {
@@ -270,7 +270,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             Glyph {
-                text: devicePicker.visible ? "󰅃" : "󰅀"
+                text: devicePicker.shown ? "󰅃" : "󰅀"
                 color: Theme.fgAlpha(Config.alphaSecondary)
                 size: Config.iconSm
                 anchors.verticalCenter: parent.verticalCenter
@@ -278,7 +278,7 @@ Item {
         }
         MouseArea {
             id: devMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: devicePicker.visible ? devicePicker.close() : devicePicker.open()
+            onClicked: devicePicker.shown ? devicePicker.close() : devicePicker.open()
         }
     }
 

@@ -13,7 +13,8 @@ local function frac(w, h)
     return { "monitor_w*" .. w, "monitor_h*" .. h }
 end
 
-local LARGE = frac(0.75, 0.75)      -- overlay-sized windows
+local SHARE = require("windows").LARGE
+local LARGE = frac(SHARE, SHARE)    -- overlay-sized windows (also SUPER+X)
 local FULL  = frac(0.985, 0.97)     -- scratchpads: the screen minus a small gap
 
 -- Suppress maximize requests from all apps

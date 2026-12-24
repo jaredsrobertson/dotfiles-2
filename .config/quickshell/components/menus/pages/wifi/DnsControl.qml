@@ -47,7 +47,7 @@ Column {
 
     Collapsible {
         expanded: root.expanded
-        spacing: 2
+        spacing: Config.gapHair
 
         Repeater {
             model: root.options

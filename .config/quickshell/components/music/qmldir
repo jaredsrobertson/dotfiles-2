@@ -15,7 +15,7 @@ MusicKeys 1.0 MusicKeys.qml
 BrowseColumn 1.0 BrowseColumn.qml
 SideColumn 1.0 SideColumn.qml
 SearchBox 1.0 SearchBox.qml
-TabButton 1.0 TabButton.qml
+Tag 1.0 Tag.qml
 ColumnRail 1.0 ColumnRail.qml
 CollapseButton 1.0 CollapseButton.qml
 SeekBar 1.0 SeekBar.qml

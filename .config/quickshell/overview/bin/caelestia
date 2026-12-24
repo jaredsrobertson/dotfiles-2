@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Current theme colors for the workspace overview (SUPER+Tab).
+
+The overview is a packaged QuickShell config that can take its colors from the
+Caelestia command line tool ("colorSource" in ../config.json). This stands in
+for that tool: only quickshell-overview.service has it on its PATH. It prints
+the theme as Material color roles, on the same surfaces as the shell
+(Theme.qml, Config.mix*).
+"""
+
+import json
+import os
+
+STATE = os.path.expanduser("~/.local/state/quickshell/resolved-colors.json")
+
+
+def main():
+    with open(STATE, encoding="utf-8") as f:
+        theme = json.load(f)
+    bg, fg, accent = theme["bg"], theme["fg"], theme["accent"]
+    tint = theme.get("tint", accent)
+
+    def mix(color, share):
+        """`share` of color in bg."""
+        pairs = zip(bytes.fromhex(bg[1:7]), bytes.fromhex(color[1:7]))
+        return "#" + "".join(f"{round(a + (b - a) * share):02x}" for a, b in pairs)
+
+    card, hover, active = mix(fg, 0.05), mix(fg, 0.10), mix(tint, 0.20)
+    roles = {
+        "primary": accent, "onPrimary": bg,
+        "primaryContainer": active, "onPrimaryContainer": fg,
+        "secondary": accent, "onSecondary": bg,             # marks the active workspace
+        "secondaryContainer": active, "onSecondaryContainer": fg,
+        "background": bg, "onBackground": fg,
+        "surface": bg, "onSurface": fg,
+        "surfaceContainerLow": card, "surfaceContainer": card,
+        "surfaceContainerHigh": hover, "surfaceContainerHighest": hover,
+        "surfaceVariant": hover, "onSurfaceVariant": mix(fg, 0.75),
+        "outline": mix(fg, 0.60), "outlineVariant": mix(fg, 0.375),   # used at 40 % = the panel border
+        "inverseSurface": card, "inverseOnSurface": fg,
+    }
+    print("Mode: dark")
+    for role, color in roles.items():
+        print(f"{role}: {color[1:7]}")
+
+
+main()

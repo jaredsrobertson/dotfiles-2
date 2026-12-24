@@ -3,7 +3,7 @@ import Quickshell
 import "../../globals"
 
 // The music player as a normal window: tile it, float it, move it to any
-// workspace. Hyprland rule "music-window" (rules.lua) floats it at 1440x900.
+// workspace. Hyprland rule "music-window" (rules.lua) floats it at the overlay size.
 // The window button in the player, or closing the window, ends it.
 FloatingWindow {
     id: root
