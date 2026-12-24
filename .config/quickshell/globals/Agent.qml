@@ -9,7 +9,9 @@ import Quickshell.Io
 //               install.sh --enable-voice)
 //   enabled     the user's switch. Kept in the marker ("off"), so it holds
 //               over a reboot: hypr/autostart.lua reads it too
-//   state       idle | listening | recording | thinking | speaking, reported
+//   state       idle | listening | recording | thinking | speaking |
+//               paused-audio | paused-call (wake word off while something
+//               plays or uses the microphone; talk() still works), reported
 //               by the agent over IPC (agentState)
 Singleton {
     id: root
@@ -20,11 +22,13 @@ Singleton {
     property string state: "idle"
 
     readonly property bool busy: state === "recording" || state === "thinking" || state === "speaking"
-    readonly property string glyph: available && !enabled ? "󰍭"
+    readonly property bool paused: state.startsWith("paused")
+    readonly property string glyph: available && !enabled || paused ? "󰍭"
         : state === "speaking" ? "󰕾" : state === "thinking" ? "󰔟" : state === "recording" ? "󰍬" : "󰍮"
     readonly property string label: !enabled ? "Off"
         : !running ? "Not running"
-        : ({ listening: "Listening", recording: "Recording", thinking: "Thinking", speaking: "Speaking" })[state] || "On"
+        : ({ listening: "Listening", recording: "Recording", thinking: "Thinking", speaking: "Speaking",
+             "paused-audio": "Paused: audio playing", "paused-call": "Paused: microphone in use" })[state] || "On"
 
     function setEnabled(on) {
         enabled = on;                       // shown at once

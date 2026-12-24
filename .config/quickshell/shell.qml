@@ -224,7 +224,7 @@ ShellRoot {
         function mediaNext(): void    { Music.next() }
         function mediaPrev(): void    { Music.prev() }
 
-        // Agent / scripts: open (never toggles closed), play by name, volume.
+        // Agent / scripts: open (never toggles closed), play by name.
         function openMusic(): void {
             if (ui.musicDetached)
                 Hyprland.dispatch("hl.dsp.focus({ window = \"title:^(Music - Quickshell)$\" })");
@@ -232,7 +232,6 @@ ShellRoot {
         }
         function musicPlay(query: string): void { Music.playQuery(query) }
         function musicStatus(): string          { return Music.queryStatus }
-        function musicVolume(v: int): void      { Music.setVolume(Math.max(0, Math.min(100, v))) }
 
         // Local agent (computer-agent) status for the bar indicator.
         function agentState(state: string): void { Agent.state = state }

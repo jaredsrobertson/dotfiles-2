@@ -62,10 +62,6 @@ theme          = "switchTheme"
 theme_next     = "cycleTheme"
 music_play     = "musicPlay"
 music_status   = "musicStatus"
-music_volume   = "musicVolume"
-music_toggle   = "mediaToggle"
-music_next     = "mediaNext"
-music_previous = "mediaPrev"
 music_open     = "openMusic"
 music_close    = "closeMusic"
 
@@ -89,11 +85,10 @@ menu      = "control_center"
 bluetooth = "control_center"
 
 [desktop.scripts]
-brightness   = "~/.config/scripts/brightness.sh set"
 power_mode   = "~/.config/scripts/power-mode.sh"
 
 [voice]
 # Wake word, voice and devices are per machine: local.toml.
 hotwords = """Hyprland, hypridle, hyprlock, hyprctl, QuickShell, dotfiles, kitty, yazi, Zen, Dolphin, codium, btop, Spotify,
-launcher, clipboard, keybinds, control center, overview, Wi-Fi, Bluetooth, brightness, volume, mute,
+launcher, clipboard, keybinds, control center, overview, Wi-Fi, Bluetooth,
 power mode, gaming mode, lock screen, timer, reminder, theme, PDF, Downloads, Documents"""
