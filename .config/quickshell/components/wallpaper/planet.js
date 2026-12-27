@@ -4,8 +4,6 @@
 // scripts/wallpaper/planet.py, which is t = 0.
 
 const ORBIT = 240, DAY = 400, SWING = 260;      // seconds: moon, planet's turn, light
-const SURFACES = { plain: 0, banded: 1, patchy: 2 };
-const FINISHES = { dots: 0, smooth: 1, flat: 2 };
 
 function unit(v) {
     const size = Math.hypot(v[0], v[1], v[2]);
@@ -32,8 +30,9 @@ function moon(design, t) {
     return [(a * Math.cos(k) - b * Math.sin(k)) * near, (a * Math.sin(k) + b * Math.cos(k)) * near, z, 0.115 * near];
 }
 
+// Across and along the axis it turns on
 function axes(design, t) {
     const turn = design.turn + 2 * Math.PI * (t / DAY % 1), c = Math.cos(turn), s = Math.sin(turn);
     const up = unit([0.35 * design.side, 1, 0.25]), east = unit(cross(up, [0, 0, 1])), south = cross(east, up);
-    return [east.map((e, i) => e * c + south[i] * s), up, south.map((e, i) => e * c - east[i] * s)];
+    return [east.map((e, i) => e * c + south[i] * s), up];
 }

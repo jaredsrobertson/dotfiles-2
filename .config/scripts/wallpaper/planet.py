@@ -3,8 +3,8 @@
 The moon passes in front and drops its shadow on the planet, then goes behind and
 into the planet's shadow. Designs differ in surface and finish:
 
-    surface  plain, banded, patchy
-    finish   dots, smooth, flat (five tones)
+    surface  plain or striped; stripes and the gaps between them vary in width
+    finish   dots or smooth
 
 Same formulas as quickshell/components/wallpaper/planet.js (motion) and
 planet.frag (picture): change both. Lengths are in screen heights; the moon's
@@ -19,9 +19,14 @@ import numpy as np
 from .dots import DOT, enlarge, grid, pick, stars
 
 COVER = 0.66         # share of the screen the planet fills
-# Flat tones only on a plain surface: any pattern breaks them into scraps
-LOOKS = [("plain", "dots"), ("plain", "smooth"), ("plain", "flat"),
-         ("banded", "dots"), ("banded", "smooth"), ("patchy", "dots"), ("patchy", "smooth")]
+
+
+def _stripes(r: random.Random) -> list[float]:
+    """Density, how much it varies, over what distance, two phases. Empty = plain."""
+    if r.random() < 0.5:
+        return []
+    density, change = r.uniform(15, 24), r.uniform(5, 8)
+    return [density, r.uniform(0.70, 0.88) * density / change, change, r.uniform(0, 2 * math.pi), r.uniform(0, 2 * math.pi)]
 
 
 def _radius(aspect: float, x: float, y: float) -> float:
@@ -31,11 +36,10 @@ def _radius(aspect: float, x: float, y: float) -> float:
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
-    surface, finish = r.choice(LOOKS)
     aspect, side, up = w / h, r.choice([-1, 1]), r.choice([-1, 1])
     x, y = aspect * (0.5 + side * r.uniform(0.20, 0.30)), 0.5 + up * r.uniform(0.18, 0.32)
     return {
-        "cell": max(1, round(h * DOT)), "surface": surface, "finish": finish,
+        "cell": max(1, round(h * DOT)), "finish": r.choice(["dots", "smooth"]), "stripes": _stripes(r),
         "x": x, "y": y, "r": _radius(aspect, x, y), "side": side,
         "light": r.choice([-0.75, 0.75]),                    # away from the free part of the screen
         "swing": r.uniform(0, 2 * math.pi), "turn": r.uniform(0, 2 * math.pi),
@@ -58,7 +62,7 @@ def _cross(a: list, b: list) -> list:
 
 
 def _scene(p: dict, aspect: float) -> tuple:
-    """Light, moon (x, y, z, radius) and the planet's own axes."""
+    """Light, moon (x, y, z, radius), and the planet's directions across and along its axis."""
     free = math.atan2(0.5 - p["y"], aspect / 2 - p["x"])
     angle = free + p["light"] + 0.25 * math.sin(p["swing"])
     light = _unit([math.cos(angle), math.sin(angle), 0.62])
@@ -72,7 +76,7 @@ def _scene(p: dict, aspect: float) -> tuple:
     east = _unit(_cross(up, [0, 0, 1]))
     south, c, s = _cross(east, up), math.cos(p["turn"]), math.sin(p["turn"])
     return light, moon, [
-        [e * c + f * s for e, f in zip(east, south)], up, [f * c - e * s for e, f in zip(east, south)]]
+        [e * c + f * s for e, f in zip(east, south)], up]
 
 
 def _dot(v: list, n: np.ndarray) -> np.ndarray:
@@ -88,11 +92,10 @@ def _shadow(at: tuple, ball: tuple, radius: float, light: list) -> np.ndarray:
     return np.where(b < 0, 1, s * s * (3 - 2 * s))
 
 
-def _surface(kind: str, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
-    if kind == "banded":
-        return np.sin(17 * y + 3 * np.sin(5 * y) + 0.45 * np.sin(5 * x + 11 * y))
-    return np.clip(3 * (np.sin(6.3 * x + 1.7 * np.sin(4.9 * z)) + np.sin(7.1 * y + 1.3 * np.sin(5.7 * x))
-                        + 0.5 * np.sin(15 * z + 11 * y)), -1, 1)
+def _striped(p: list, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    density, amount, change, first, second = p
+    wave = np.sin(density * y + amount * np.sin(change * y + first) + 0.45 * np.sin(5 * x + 11 * y))
+    return np.clip(1.5 * (wave + 0.55 * np.sin(4.3 * y + second)), -1, 1)       # the last part: stripe or gap wider
 
 
 def render(p: dict, w: int, h: int) -> np.ndarray:
@@ -115,8 +118,8 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     spot = tuple(i[lit] for i in n)
     if front:
         a[lit] *= _shadow(spot, (mx, my, mz), mr, light)
-    if p["surface"] != "plain":
-        a[lit] *= 0.76 + 0.24 * _surface(p["surface"], *(_dot(axis, spot) for axis in axes))
+    if p["stripes"]:
+        a[lit] *= 0.74 + 0.26 * _striped(p["stripes"], *(_dot(axis, spot) for axis in axes))
     a *= planet
 
     # The moon, in the square around it
@@ -139,12 +142,6 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
 
     if dots:
         a = np.where(a > pick(col, row), 0.80, 0)
-    elif p["finish"] == "flat":
-        f = 5 * a
-        dy, dx = np.gradient(f)
-        width = np.clip(np.abs(dx) + np.abs(dy), 1e-4, 0.5)
-        whole = np.floor(f)
-        a = (whole + np.clip((f - whole - 1 + width) / width, 0, 1)) / 5
     else:
         a = np.clip(a + (pick(col, row) - 0.5) * 0.012, 0, 1)        # hides color steps
     sky = planet == 0

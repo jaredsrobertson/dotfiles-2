@@ -15,12 +15,13 @@ layout(std140, binding = 0) uniform buf {
     float salt;
     float beat;               // 0..2 pi
     vec2 size;                // px
-    float surface;            // SURFACES in planet.js
-    float finish;             // FINISHES in planet.js
+    float dots;               // 1: dots, 0: smooth
+    float density;            // of the stripes, 0 = plain
+    vec4 vary;                // amount, distance, two phases
     vec3 planet;              // center, radius
     vec3 light;
     vec4 moon;                // x, y, z, radius
-    vec3 axis0, axis1, axis2; // the planet's own axes
+    vec3 axis0, axis1;        // the planet's own axes
     vec4 bg;
     vec4 accent;
     vec4 fg;
@@ -59,16 +60,15 @@ float shadow(vec3 at, vec3 ball, float radius) {
 
 float cover(float distance, float radius) { return clamp((radius - distance) * size.y + 0.5, 0.0, 1.0); }
 
-float pattern(vec3 n) {
-    vec3 s = vec3(dot(axis0, n), dot(axis1, n), dot(axis2, n));
-    if (surface < 1.5) return sin(17.0 * s.y + 3.0 * sin(5.0 * s.y) + 0.45 * sin(5.0 * s.x + 11.0 * s.y));
-    return clamp(3.0 * (sin(6.3 * s.x + 1.7 * sin(4.9 * s.z)) + sin(7.1 * s.y + 1.3 * sin(5.7 * s.x))
-                        + 0.5 * sin(15.0 * s.z + 11.0 * s.y)), -1.0, 1.0);
+// Stripes and gaps of varying width: -1..1
+float stripes(float x, float y) {
+    float wave = sin(density * y + vary.x * sin(vary.y * y + vary.z) + 0.45 * sin(5.0 * x + 11.0 * y));
+    return clamp(1.5 * (wave + 0.55 * sin(4.3 * y + vary.w)), -1.0, 1.0);
 }
 
 void main() {
     vec2 px = floor(qt_TexCoord0 * size), at = floor(px / cell);
-    vec2 p = (finish < 0.5 ? (at + 0.5) * cell : px + 0.5) / size.y;
+    vec2 p = (dots > 0.5 ? (at + 0.5) * cell : px + 0.5) / size.y;
     vec2 q = (p - planet.xy) / planet.z, m = (q - moon.xy) / moon.w;
     float moonSize = moon.w * planet.z, moonFar = length(m) * moonSize;
     float onPlanet = cover(length(q) * planet.z, planet.z), onMoon = cover(moonFar, moonSize);
@@ -84,7 +84,7 @@ void main() {
         a = 0.82 * max(dot(n, light), 0.0);
         if (a > 0.0) {
             if (front) a *= shadow(n, moon.xyz, moon.w);
-            if (surface > 0.5) a *= 0.76 + 0.24 * pattern(n);
+            if (density > 0.0) a *= 0.74 + 0.26 * stripes(dot(axis0, n), dot(axis1, n));
         }
     }
     if (onMoon > 0.0) {
@@ -96,13 +96,10 @@ void main() {
     if (front) a = mix(a * onPlanet * (1.0 - cover(moonFar, moonSize + 0.007)), b, onMoon);
     else a = mix(b * onMoon, a, onPlanet);
 
-    if (finish < 0.5) {
+    if (dots > 0.5) {
         a = a > pick(at) ? 0.80 : 0.0;
-    } else if (finish < 1.5) {
-        a += (pick(px) - 0.5) * 0.012;                          // hides color steps
     } else {
-        float f = 5.0 * a, width = clamp(fwidth(f), 1e-4, 0.5);
-        a = (floor(f) + clamp((fract(f) - 1.0 + width) / width, 0.0, 1.0)) / 5.0;
+        a += (pick(px) - 0.5) * 0.012;                          // hides color steps
     }
     fragColor = paint(clamp(a, 0.0, 1.0));
 }
