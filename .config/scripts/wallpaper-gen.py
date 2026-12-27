@@ -5,14 +5,15 @@
 
 SEED picks the style and every choice inside it. Styles take turns: the next
 seed is always the next style, with a new random design.
-Every pixel is a tone: 0 = background, 1 = accent, 2 = foreground (highlights,
-few designs), blends between. So the design is saved as an 8-bit indexed PNG
+Every pixel is a tone: 0 = background, 1 = accent, blends between; in few designs
+also 2 = foreground (highlights) and -1 = black (shade). So the design is saved as an 8-bit indexed PNG
 whose palette holds the tones, and wallpaper-color.py swaps in the theme's colors
 (no re-render): a theme switch only recolors. Called by wallpaper.sh, which owns
 seed, cache and size.
 
     palette entry (v, v, v)            v/255 of the way from background to accent
     palette entry (255, 255, 255 - v)  v/255 of the way from accent to foreground
+    palette entry (0, 0, v)            v/255 of the way from background to black
 
 PARAMS gets the design's numbers as JSON. QuickShell (components/wallpaper)
 draws the moving version from them with the same formulas, so its first frame
@@ -20,7 +21,7 @@ is this picture.
 
 An effect (a module in wallpaper/) has one or more styles, and:
     design(rng, w, h) -> dict      all random choices; the style, if it has several
-    render(design, w, h) -> array  tones, 0..2
+    render(design, w, h) -> array  tones, -1..2
     params(design, w, h) -> dict   JSON for QuickShell, with its "effect" name
 """
 
@@ -51,12 +52,15 @@ STYLES = [
 
 
 def indexed(tones: np.ndarray) -> Image.Image:
-    # Most designs have no highlights: all 256 entries go to the first blend
-    top = 255 if tones.max() <= 1 else 207
-    index = np.where(tones <= 1, tones * top, top + (tones - 1) * (255 - top))
-    img = Image.fromarray(np.rint(index).astype(np.uint8), "L").convert("P")
-    palette = [(round(i * 255 / top),) * 3 for i in range(top + 1)]
-    palette += [(255, 255, 255 - round((i - top) * 255 / (255 - top))) for i in range(top + 1, 256)]
+    # Entries for the first blend: all of them if a design needs no others
+    dark = 40 if tones.min() < 0 else 0
+    light = 48 if tones.max() > 1 else 0
+    top = 255 - dark - light
+    index = np.where(tones < 0, tones * dark, np.where(tones <= 1, tones * top, top + (tones - 1) * light))
+    img = Image.fromarray(np.rint(dark + index).astype(np.uint8), "L").convert("P")
+    palette = [(0, 0, round((dark - i) * 255 / dark)) for i in range(dark)]
+    palette += [(round(i * 255 / top),) * 3 for i in range(top + 1)]
+    palette += [(255, 255, 255 - round(i * 255 / light)) for i in range(1, light + 1)]
     img.putpalette([v for entry in palette for v in entry])
     return img
 
