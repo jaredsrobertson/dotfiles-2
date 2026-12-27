@@ -270,7 +270,7 @@ prepare_wallpapers() {
     if [[ "$WP_MODE" != "solid" ]]; then
         GEN_OUT=$(mktemp)
         [[ -f "$("$WALLPAPER_SCRIPT" design-path)" ]] && GEN_FAST=true
-        "$WALLPAPER_SCRIPT" color "$WP_COLOR" "$accent" > "$GEN_OUT" &
+        "$WALLPAPER_SCRIPT" color "$WP_COLOR" "$accent" "$fg" > "$GEN_OUT" &
         GEN_PID=$!
         log "Coloring wallpaper (design cached: $GEN_FAST)"
     fi

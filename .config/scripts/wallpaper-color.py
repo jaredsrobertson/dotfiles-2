@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """wallpaper-color.py — color a generated wallpaper design.
 
-    wallpaper-color.py DESIGN BG ACCENT OUT
+    wallpaper-color.py DESIGN BG ACCENT FG OUT
 
-DESIGN is an indexed PNG from wallpaper-gen.py (index = blend amount). OUT is
-the same image with palette entry i = bg + (accent - bg) * i/255: only the
-PLTE chunk is rewritten, so this takes ~1 ms and needs no numpy or Pillow.
+DESIGN is an indexed PNG from wallpaper-gen.py, which says what its palette
+means. OUT is the same image in the given colors: only the PLTE chunk is
+rewritten, so this takes ~1 ms and needs no numpy or Pillow.
 """
 
 import struct
@@ -17,12 +17,19 @@ def rgb(hex_color: str) -> list[int]:
     return [int(hex_color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
 
 
+def color(tones: bytes, bg: list[int], accent: list[int], fg: list[int]) -> bytes:
+    out = []
+    for i in range(0, len(tones), 3):
+        light = tones[i] - tones[i + 2]              # above 0: a highlight
+        low, high, part = (accent, fg, light) if light else (bg, accent, tones[i])
+        out += [round(a + (b - a) * part / 255) for a, b in zip(low, high)]
+    return bytes(out)
+
+
 def main() -> None:
-    if len(sys.argv) != 5:
-        sys.exit("usage: wallpaper-color.py DESIGN BG ACCENT OUT")
-    design, bg, accent, out = sys.argv[1:]
-    b, a = rgb(bg), rgb(accent)
-    pal = bytes(round(b[c] + (a[c] - b[c]) * i / 255) for i in range(256) for c in range(3))
+    if len(sys.argv) != 6:
+        sys.exit("usage: wallpaper-color.py DESIGN BG ACCENT FG OUT")
+    design, bg, accent, fg, out = sys.argv[1:]
 
     data = open(design, "rb").read()
     chunks, pos = [data[:8]], 8                   # PNG signature
@@ -30,6 +37,7 @@ def main() -> None:
         (size,) = struct.unpack(">I", data[pos:pos + 4])
         kind = data[pos + 4:pos + 8]
         if kind == b"PLTE":
+            pal = color(data[pos + 8:pos + 8 + size], rgb(bg), rgb(accent), rgb(fg))
             chunks.append(struct.pack(">I", len(pal)) + kind + pal
                           + struct.pack(">I", zlib.crc32(kind + pal)))
         else:

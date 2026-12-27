@@ -11,15 +11,19 @@ Item {
     property real pixelRatio: 1
     property color bg
     property color accent
+    property color fg
 
     readonly property string effect: design !== null && design.effect || "blobs"
     readonly property bool blobs: effect === "blobs"
     readonly property bool solids: effect === "solids"
     readonly property bool dither: effect === "dither"
     readonly property bool contours: effect === "contours"
+    readonly property bool galaxy: effect === "galaxy"
+    readonly property bool matrix: effect === "matrix"
+    readonly property bool planet: effect === "planet"
 
-    // No layers in this window: Qt 6.12 then hands DitherView's shader the wrong
-    // texture.
+    // No layers in this window: Qt 6.12 then hands shaders that read an image the
+    // wrong texture.
 
     BlobView {
         anchors.fill: parent
@@ -49,6 +53,39 @@ Item {
         pixelRatio: root.pixelRatio
         bg: root.bg
         accent: root.accent
+    }
+
+    GalaxyView {
+        anchors.fill: parent
+        visible: root.galaxy
+        design: root.galaxy ? root.design : null
+        t: root.galaxy ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+        fg: root.fg
+    }
+
+    MatrixView {
+        anchors.fill: parent
+        visible: root.matrix
+        design: root.matrix ? root.design : null
+        t: root.matrix ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+        fg: root.fg
+    }
+
+    PlanetView {
+        anchors.fill: parent
+        visible: root.planet
+        design: root.planet ? root.design : null
+        t: root.planet ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+        fg: root.fg
     }
 
     Rectangle {

@@ -95,6 +95,7 @@ Item {
         pixelRatio: root.pixelRatio
         bg: Theme.desktop
         accent: Theme.accent
+        fg: Theme.fg
     }
 
     DesignView {
@@ -105,9 +106,11 @@ Item {
         pixelRatio: root.pixelRatio
         bg: Theme.desktop
         accent: Theme.accent
+        fg: Theme.fg
         // Theme switch: the one thing that eases, everything else snaps
         Behavior on bg { ColorAnimation { duration: Config.wallpaperRecolor } }
         Behavior on accent { ColorAnimation { duration: Config.wallpaperRecolor } }
+        Behavior on fg { ColorAnimation { duration: Config.wallpaperRecolor } }
     }
 
     NumberAnimation {

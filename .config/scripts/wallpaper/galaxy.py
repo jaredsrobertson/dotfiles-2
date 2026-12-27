@@ -1,0 +1,63 @@
+"""Galaxy: a tilted spiral in fine dots.
+
+Designs differ in the number of arms, how tight they wind, a bar through the
+center, clumps, size and place. The disc turns, tilts and rolls; single dots
+blink. The larger sparkles exist only in the moving version, and none is lit at
+t = 0.
+
+Same formulas as quickshell/components/wallpaper/galaxy.js (motion) and
+galaxy.frag (picture): change both. Lengths are in screen heights.
+"""
+
+import math
+import random
+
+import numpy as np
+
+from .dots import DOT, enlarge, grid, pick, stars
+
+LIT = 0.80           # tone of a dot
+
+
+def design(r: random.Random, w: int, h: int) -> dict:
+    arms = r.choice([2, 2, 2, 3, 3, 4])
+    turn = 2 * math.pi
+    return {
+        "cell": max(1, round(h * DOT)),
+        "x": w / h * r.uniform(0.40, 0.60), "y": r.uniform(0.45, 0.55),
+        "arms": arms, "wind": r.uniform(2.1, 3.8) if arms == 2 else r.uniform(1.7, 2.9),
+        # Arms run straight inside this radius. Only two arms make a bar of it.
+        "bar": r.uniform(0.10, 0.20) if arms == 2 and r.random() < 0.5 else 0.02,
+        "sharp": r.random(), "clumps": r.uniform(0.12, 0.34), "disc": r.uniform(0.92, 1.17),
+        "way": r.choice([-1, 1]), "roll": r.uniform(-1, 1),
+        "phase": [r.uniform(0, turn) for _ in range(3)],      # tilt, roll, clumps
+        "salt": r.randrange(64),
+    }
+
+
+def params(p: dict, w: int, h: int) -> dict:
+    return {"effect": "galaxy", "w": w, "h": h, **p}
+
+
+def render(p: dict, w: int, h: int) -> np.ndarray:
+    cell, disc, phase = p["cell"], p["disc"], p["phase"]
+    col, row = grid(w, h, cell)
+    dx, dy = (col + 0.5) * cell / h - p["x"], (row + 0.5) * cell / h - p["y"]
+    roll, tilt = p["roll"] + 0.40 * math.sin(phase[1]), 0.93 + 0.36 * math.sin(phase[0])
+    qx = math.cos(roll) * dx + math.sin(roll) * dy
+    qy = math.cos(roll) * dy - math.sin(roll) * dx
+    core = 1 / (1 + 130 * (qx * qx + qy * qy))
+    qy = qy / math.cos(tilt)
+    r = np.hypot(qx, qy) + 1e-4
+    angle = np.arctan2(qy, qx) * p["way"]
+
+    arm = (0.5 + 0.5 * np.cos(p["arms"] * (angle + p["wind"] * np.log(np.maximum(r, p["bar"]))))) ** 2
+    arm = arm + (arm * arm - arm) * p["sharp"]
+    clump = 1 - p["clumps"] + p["clumps"] * np.sin(5 * angle + 31 * r + phase[2]) * np.sin(3 * angle - 23 * r)
+    fall = np.maximum(1 - r / disc, 0) ** 3
+    density = fall * (0.06 + 1.3 * arm * clump) + 1.1 * core * core - 0.022
+    lit = (r < 0.74 * disc) & (density > pick(col, row))
+
+    chance = pick(col * 5 + p["salt"], row * 9 + 17)         # one dot in 25 blinks
+    blink = np.where(chance < 0.04, (0.5 + 0.5 * np.sin(col * 0.7 + row * 1.3)) ** 8, 0)
+    return enlarge(np.where(lit, LIT + 1.1 * blink, stars(col, row, p["salt"])), w, h, cell)

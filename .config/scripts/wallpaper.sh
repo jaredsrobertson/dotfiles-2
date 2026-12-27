@@ -6,7 +6,7 @@
 #   wallpaper.sh solid | generated | animated
 #                               set the mode (menu chip, SUPER+SHIFT+W)
 #   wallpaper.sh design-path    design file for the current seed + screen
-#   wallpaper.sh color BG ACCENT
+#   wallpaper.sh color BG ACCENT FG
 #                               color the design (rendered on a miss), print
 #                               the colored file; does not show it
 #
@@ -71,13 +71,13 @@ ensure_design() {
 
 # Two output slots, used in turn: the file on screen (and behind hyprlock's
 # link) is never rewritten while in use.
-color() {  # BG ACCENT
+color() {  # BG ACCENT FG
     local design out tmp
     design=$(ensure_design)
     out="$STATE_DIR/theme-wallpaper-generated-a.png"
     [[ "$(readlink "$LINK" 2>/dev/null)" == "$out" ]] && out="${out%-a.png}-b.png"
     tmp="$out.$$.tmp"
-    python3 "$SCRIPTS/wallpaper-color.py" "$design" "$1" "$2" "$tmp"
+    python3 "$SCRIPTS/wallpaper-color.py" "$design" "$1" "$2" "$3" "$tmp"
     mv "$tmp" "$out"
     # Only when it changed: QuickShell starts the animation over on a new one
     if ! cmp -s "${design%.png}.json" "$DESIGN"; then
@@ -103,9 +103,9 @@ show() {  # PATH MODE
 }
 
 show_generated() {  # MODE
-    local bg accent
-    read -r bg accent < <(jq -r '"\(.desktop // .bg) \(.accent)"' "$COLORS")
-    show "$(color "$bg" "$accent")" "$1"
+    local bg accent fg
+    read -r bg accent fg < <(jq -r '"\(.desktop // .bg) \(.accent) \(.fg)"' "$COLORS")
+    show "$(color "$bg" "$accent" "$fg")" "$1"
 }
 
 set_mode() {  # MODE
@@ -135,9 +135,9 @@ case "${1:-}" in
         ;;
     solid|generated|animated) lock; set_mode "$1" ;;
     design-path) design_path ;;
-    color)       color "$2" "$3" ;;
+    color)       color "$2" "$3" "$4" ;;
     *)
-        echo "usage: wallpaper.sh new | solid | generated | animated | design-path | color BG ACCENT" >&2
+        echo "usage: wallpaper.sh new | solid | generated | animated | design-path | color BG ACCENT FG" >&2
         exit 2
         ;;
 esac

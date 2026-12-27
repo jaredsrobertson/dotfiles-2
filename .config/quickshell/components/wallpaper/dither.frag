@@ -19,7 +19,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 bg;
     vec4 accent;
 };
-layout(binding = 1) uniform sampler2D noise;
+layout(binding = 1) uniform sampler2D sheet;     // Sheet.qml
 
 const float STRENGTH = 0.72;
 
@@ -51,6 +51,6 @@ void main() {
     vec2 at = floor(qt_TexCoord0 * size / cell);
     vec2 p = (at + 0.5) * cell / size.y;
     float density = look < 0.5 ? tide(p) : look < 1.5 ? moon(p) : ribbon(p);
-    float threshold = (texture(noise, (mod(at, 64.0) + 0.5) / 64.0).r * 255.0 + 0.5) / 256.0;
+    float threshold = (texture(sheet, (mod(at, 64.0) + 0.5) / vec2(1024.0, 256.0)).b * 255.0 + 0.5) / 256.0;
     fragColor = vec4(mix(bg.rgb, accent.rgb, density > threshold ? STRENGTH : 0.0), 1.0) * qt_Opacity;
 }

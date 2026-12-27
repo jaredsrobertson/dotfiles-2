@@ -5,8 +5,7 @@
     ribbon   a sharp fold with a tail that dissolves
 
 A look is a density per dot (0..1), compared with a tile of blue noise: evenly
-spread, no visible grid. The tile is quickshell/components/wallpaper/noise.png,
-used here and by the shader.
+spread, no visible grid (dots.py).
 
 Same formulas as quickshell/components/wallpaper/dither.js (motion) and
 dither.frag (picture): change both. Lengths are in screen heights.
@@ -14,14 +13,13 @@ dither.frag (picture): change both. Lengths are in screen heights.
 
 import math
 import random
-from pathlib import Path
 
 import numpy as np
-from PIL import Image
+
+from .dots import enlarge, grid, pick
 
 DOTS = {"tide": 3 / 1600, "moon": 2 / 1600, "ribbon": 2 / 1600}     # dot size
 STRENGTH = 0.72      # tone of a dot, accent over background
-NOISE = Path(__file__).parents[2] / "quickshell/components/wallpaper/noise.png"
 
 
 def design(r: random.Random, w: int, h: int, look: str) -> dict:
@@ -74,11 +72,6 @@ def _density(p: dict, x: np.ndarray, y: np.ndarray, aspect: float) -> np.ndarray
 
 def render(p: dict, w: int, h: int) -> np.ndarray:
     cell = p["cell"]
-    rows, cols = -(-h // cell), -(-w // cell)
-    y = ((np.arange(rows, dtype=np.float32) + 0.5) * cell / h)[:, None]
-    x = ((np.arange(cols, dtype=np.float32) + 0.5) * cell / h)[None, :]
-    noise = (np.asarray(Image.open(NOISE), np.float32) + 0.5) / 256
-    size = noise.shape[0]
-    noise = np.tile(noise, (rows // size + 1, cols // size + 1))[:rows, :cols]
-    dots = np.where(_density(p, x, y, w / h) > noise, STRENGTH, 0)
-    return dots.repeat(cell, 0).repeat(cell, 1)[:h, :w]
+    col, row = grid(w, h, cell)
+    density = _density(p, (col + 0.5) * cell / h, (row + 0.5) * cell / h, w / h)
+    return enlarge(np.where(density > pick(col, row), STRENGTH, 0), w, h, cell)

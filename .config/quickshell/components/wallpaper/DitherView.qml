@@ -25,15 +25,8 @@ ShaderEffect {
     property vector4d shape: Qt.vector4d(_shape[0], _shape[1], _shape[2], _shape[3])
     property color bg
     property color accent
-    property Item noise: tile
+    property Item sheet: Sheet {}
 
     blending: opacity < 1
     fragmentShader: Qt.resolvedUrl("dither.frag.qsb")
-
-    Image {
-        id: tile
-        visible: false
-        smooth: false
-        source: Qt.resolvedUrl("noise.png")
-    }
 }
