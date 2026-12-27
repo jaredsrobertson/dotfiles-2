@@ -102,32 +102,40 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     radius = p["r"]
     light, (mx, my, mz, mr), axes = _scene(p, w / h)
     x, y = ((col + 0.5) * cell / h - p["x"]) / radius, ((row + 0.5) * cell / h - p["y"]) / radius
-    u, v = (x - mx) / mr, (y - my) / mr
     front = mz > 0
 
     def cover(distance: np.ndarray, size: float) -> np.ndarray:
         return np.clip((size - distance) * h + 0.5, 0, 1)
 
-    n = (x, y, np.sqrt(np.maximum(1 - x * x - y * y, 0)))
+    far = x * x + y * y
+    planet = cover(np.sqrt(far) * radius, radius)
+    n = (x, y, np.sqrt(np.maximum(1 - far, 0)))
     a = 0.82 * np.maximum(_dot(light, n), 0)
+    lit = (a > 0) & (planet > 0)
+    spot = tuple(i[lit] for i in n)
     if front:
-        a = a * _shadow(n, (mx, my, mz), mr, light)
+        a[lit] *= _shadow(spot, (mx, my, mz), mr, light)
     if p["surface"] != "plain":
-        a = a * (0.76 + 0.24 * _surface(p["surface"], *(_dot(axis, n) for axis in axes)))
+        a[lit] *= 0.76 + 0.24 * _surface(p["surface"], *(_dot(axis, spot) for axis in axes))
+    a *= planet
 
-    m = (u, v, np.sqrt(np.maximum(1 - u * u - v * v, 0)))
+    # The moon, in the square around it
+    reach = mr + 0.02 / radius
+    left, right = (int(np.clip(((mx + i) * radius + p["x"]) * h / cell, 0, x.shape[1])) for i in (-reach, reach))
+    top, bottom = (int(np.clip(((my + i) * radius + p["y"]) * h / cell, 0, x.shape[0])) for i in (-reach, reach))
+    box = slice(top, bottom + 1), slice(left, right + 1)
+    u, v = (x[box] - mx) / mr, (y[box] - my) / mr
+    far = u * u + v * v
+    m = (u, v, np.sqrt(np.maximum(1 - far, 0)))
     b = np.maximum(_dot(light, m), 0) ** 0.7
-    if not front:
-        b = b * _shadow((mx + mr * m[0], my + mr * m[1], mz + mr * m[2]), (0, 0, 0), 1, light)
-
-    planet, far = cover(np.hypot(x, y) * radius, radius), np.hypot(u, v) * mr * radius
+    far = np.sqrt(far) * mr * radius
     moon = cover(far, mr * radius)
     if front:                                                # dark gap around the moon
-        a = a * planet * (1 - cover(far, mr * radius + 0.007))
-        a = a + (b - a) * moon
+        a[box] *= 1 - cover(far, mr * radius + 0.007)
+        a[box] += (b - a[box]) * moon
     else:
-        b = b * moon
-        a = b + (a - b) * planet
+        b *= moon * _shadow((mx + mr * m[0], my + mr * m[1], mz + mr * m[2]), (0, 0, 0), 1, light)
+        a[box] += b * (1 - planet[box])
 
     if dots:
         a = np.where(a > pick(col, row), 0.80, 0)
@@ -135,10 +143,12 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
         f = 5 * a
         dy, dx = np.gradient(f)
         width = np.clip(np.abs(dx) + np.abs(dy), 1e-4, 0.5)
-        a = (np.floor(f) + np.clip((np.mod(f, 1) - 1 + width) / width, 0, 1)) / 5
+        whole = np.floor(f)
+        a = (whole + np.clip((f - whole - 1 + width) / width, 0, 1)) / 5
     else:
-        a = a + (pick(col, row) - 0.5) * 0.012               # hides color steps
-    sky = (planet == 0) & (moon == 0)
+        a = np.clip(a + (pick(col, row) - 0.5) * 0.012, 0, 1)        # hides color steps
+    sky = planet == 0
+    sky[box] &= moon == 0
     # Stars keep to their dots, whatever the finish
-    size = p["cell"] // cell
-    return enlarge(np.where(sky, stars(np.floor(col / size), np.floor(row / size), p["salt"]), np.clip(a, 0, 1)), w, h, cell)
+    field = enlarge(stars(*grid(w, h, p["cell"]), p["salt"]), w, h, p["cell"] // cell)[:a.shape[0], :a.shape[1]]
+    return enlarge(np.where(sky, field, a), w, h, cell)

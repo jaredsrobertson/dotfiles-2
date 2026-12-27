@@ -1,6 +1,6 @@
 #version 440
-// The empty glass of an old monitor: faintly lit in the middle, darker outwards,
-// round corners, a dark frame. It does not move. Same formulas as
+// The empty glass of an old monitor: faintly lit in the middle, the background
+// color outwards and around it. Only a thin glint shows its rim. It does not move. Same formulas as
 // scripts/wallpaper/matrix.py (keep them in step).
 //
 // QuickShell loads the compiled tube.frag.qsb. After an edit (qt6-shadertools):
@@ -26,10 +26,8 @@ float edge(vec2 n) {
 
 void main() {
     vec2 px = floor(qt_TexCoord0 * size), n = 2.0 * (px + 0.5) / size - 1.0;
-    float d = edge(n);
-    float tone = 0.055 - 0.16 * dot(n, n) + 0.10 * max(1.0 - abs(d + 0.004) / 0.003, 0.0);    // with a glint at the rim
-    tone += 0.02 * (fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))) - 0.5);   // hides color steps
-    tone = mix(-0.62, tone, clamp(0.5 - d * size.y, 0.0, 1.0));
-    // Above 0 toward the accent, below 0 toward black
-    fragColor = vec4(tone > 0.0 ? mix(bg.rgb, accent.rgb, tone) : bg.rgb * (1.0 + tone), 1.0) * qt_Opacity;
+    float lit = max(1.0 - dot(n, n), 0.0), glint = max(1.0 - abs(edge(n) + 0.004) / 0.003, 0.0);
+    float grain = fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));     // hides color steps
+    float tone = lit * lit * (0.06 + 0.02 * (grain - 0.5)) + 0.07 * glint;
+    fragColor = vec4(mix(bg.rgb, accent.rgb, tone), 1.0) * qt_Opacity;
 }

@@ -20,13 +20,8 @@ def rgb(hex_color: str) -> list[int]:
 def color(tones: bytes, bg: list[int], accent: list[int], fg: list[int]) -> bytes:
     out = []
     for i in range(0, len(tones), 3):
-        light = tones[i] - tones[i + 2]              # above 0: a highlight, below: shade
-        if light > 0:
-            low, high, part = accent, fg, light
-        elif light < 0:
-            low, high, part = bg, [0, 0, 0], -light
-        else:
-            low, high, part = bg, accent, tones[i]
+        light = tones[i] - tones[i + 2]              # above 0: a highlight
+        low, high, part = (accent, fg, light) if light > 0 else (bg, accent, tones[i])
         out += [round(a + (b - a) * part / 255) for a, b in zip(low, high)]
     return bytes(out)
 

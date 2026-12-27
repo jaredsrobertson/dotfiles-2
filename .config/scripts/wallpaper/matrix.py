@@ -20,7 +20,6 @@ USED = 0.60              # share of columns with a trail
 WIDEST = 3.6             # screen shape the trails are enough for
 BEND = (0.045, 0.070)    # how far the corners move in, share of half the screen
 CORNER = 0.075           # radius, screen heights
-FRAME = -0.62            # tone outside the glass
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
@@ -73,23 +72,18 @@ def _edge(x: np.ndarray, y: np.ndarray, aspect: float) -> np.ndarray:
     return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - CORNER
 
 
-def _text(p: dict, x: np.ndarray, y: np.ndarray, shift: np.ndarray) -> np.ndarray:
-    """Characters and their glow at points of the flat picture, px."""
+def _trail(p: dict, trail: list, x: np.ndarray, y: np.ndarray, shift: np.ndarray) -> np.ndarray:
+    """One trail at points of the flat picture, px."""
     (bw, bh), salt = p["box"], p["salt"]
-    col, row = np.floor(x / bw), np.floor(y / bh)
-    # Per column: row of the leading character, length of the trail
-    table = np.full((2, math.ceil(x.max() / bw) + 2), -1, np.float32)
-    for column, head, length, _, _ in p["trails"]:
-        if column < table.shape[1]:
-            table[:, column] = head, length
-    head, length = table[:, np.clip(col, 0, None).astype(int)]
+    column, head, length = trail[:3]
+    row = np.floor(y / bh)
     back = head - row
-    used = (length > 0) & (col >= 0) & (row >= 0) & (back >= 0) & (back <= length)
+    used = (np.floor(x / bw) == column) & (row >= 0) & (back >= 0) & (back <= length)
 
     out = np.zeros_like(x)
-    x, y, col, row, back, length, shift = (a[used] for a in (x, y, col, row, back, length, shift))
-    which = np.floor(64 * pick(col * 3 + salt[0], row * 5 + salt[1])).astype(int)
-    glyph, glow = _sheet(which, np.clip((x + shift) / bw - col, 0, 1), y / bh - row).T
+    x, y, row, back, shift = (a[used] for a in (x, y, row, back, shift))
+    which = np.floor(64 * pick(np.full_like(row, column * 3 + salt[0]), row * 5 + salt[1])).astype(int)
+    glyph, glow = _sheet(which, np.clip((x + shift) / bw - column, 0, 1), y / bh - row).T
 
     fade = (1 - back / length) ** 2
     lead = 1 - _smoothstep(0.9, 1.8, back)
@@ -100,27 +94,49 @@ def _text(p: dict, x: np.ndarray, y: np.ndarray, shift: np.ndarray) -> np.ndarra
     return out
 
 
+def _glass(w: int, h: int) -> np.ndarray:
+    """The empty glass: lit in the middle, a glint at the rim."""
+    x = (2 * np.arange(w, dtype=np.float32) + 1) / w - 1
+    y = ((2 * np.arange(h, dtype=np.float32) + 1) / h - 1)[:, None]
+    lit = np.maximum(1 - x * x - y * y, 0)
+    grain = np.arange(w, dtype=np.float32) * 0.06711056 + np.arange(h, dtype=np.float32)[:, None] * 0.00583715
+    grain = 52.9829189 * (grain - np.floor(grain))
+    out = lit * lit * (0.05 + 0.02 * (grain - np.floor(grain)))
+    side = math.ceil(h * (CORNER + 0.05))                    # the rim is never farther in
+    for rows, cols in ((slice(0, side), slice(None)), (slice(h - side, h), slice(None)),
+                       (slice(side, h - side), slice(0, side)), (slice(side, h - side), slice(w - side, w))):
+        out[rows, cols] += 0.07 * np.maximum(1 - np.abs(_edge(x[cols], y[rows], w / h) + 0.004) / 0.003, 0)
+    return out
+
+
 def render(p: dict, w: int, h: int) -> np.ndarray:
-    col, row = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-    x, y = 2 * (col + 0.5) / w - 1, 2 * (row + 0.5) / h - 1
-    far, d = x * x + y * y, _edge(x, y, w / h)
-    glass = np.clip(0.5 - d * h, 0, 1)
-
-    # The empty glass, with a glint at the rim
-    tube = 0.055 - 0.16 * far + 0.10 * np.maximum(1 - np.abs(d + 0.004) / 0.003, 0)
-    tube += 0.02 * (np.mod(52.9829189 * np.mod(col * 0.06711056 + row * 0.00583715, 1), 1) - 0.5)
-    tube = FRAME + (tube - FRAME) * glass
-
+    out = _glass(w, h)
+    bw, bh = p["box"]
     scan = max(2, int(h / 400 + 0.5))                        # rounds like MatrixView.qml
-    line, part = row // scan, (np.mod(row, scan) + 0.5) / scan
-    weak = np.mod(line * (7 * line + 3), 61) / 61            # chance per scan line
-    a, b = _unbend(x, y)
-    # Every scan line starts a little off
-    text = _text(p, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5))
-    text *= 0.75 + 0.95 * pick(col // 2 * 5, row // 2 * 9)
-    text *= (0.15 + 3.8 * part * (1 - part)) * (0.8 + 0.4 * weak) * (1 - 0.25 * far)
-    text = np.minimum(text, 2) * glass
-    # The palette has no accent over shade. Under characters most of the shade goes,
-    # which comes close: background and shade are both dark.
-    under = np.where(tube < 0, tube * (1 - 0.7 * np.minimum(text / 0.06, 1)), tube)
-    return np.where(text < 1, under * (1 - text) + text, text)
+    for trail in p["trails"]:
+        column, head, length = trail[:3]
+        # The part of the screen this trail can be in: its box, bent toward the middle
+        edges = [2 * i * bw / w - 1 for i in (column, column + 1)]
+        tops = [2 * i * bh / h - 1 for i in (max(0, math.ceil(head - length)), math.floor(head) + 1)]
+        if edges[0] >= 1 or tops[1] <= -1:
+            continue
+        near = [e * k for e in edges for k in (1, 1 - BEND[0])]
+        high = [e * k for e in tops for k in (1, 1 - BEND[1])]
+        x0, x1 = max(0, int((min(near) + 1) * w / 2)), min(w, int((max(near) + 1) * w / 2) + 1)
+        y0, y1 = max(0, int((min(high) + 1) * h / 2)), min(h, int((max(high) + 1) * h / 2) + 1)
+        if x0 >= x1 or y0 >= y1:
+            continue
+
+        col, row = np.meshgrid(np.arange(x0, x1, dtype=np.float32), np.arange(y0, y1, dtype=np.float32))
+        x, y = 2 * (col + 0.5) / w - 1, 2 * (row + 0.5) / h - 1
+        line, part = row // scan, (np.mod(row, scan) + 0.5) / scan
+        weak = np.mod(line * (7 * line + 3), 61) / 61        # chance per scan line
+        a, b = _unbend(x, y)
+        # Every scan line starts a little off
+        tone = _trail(p, trail, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5))
+        tone *= 0.75 + 0.95 * pick(col // 2 * 5, row // 2 * 9)
+        tone *= (0.15 + 3.8 * part * (1 - part)) * (0.8 + 0.4 * weak) * (1 - 0.25 * (x * x + y * y))
+        tone = np.minimum(tone, 2) * np.clip(0.5 - _edge(x, y, w / h) * h, 0, 1)
+        under = out[y0:y1, x0:x1]
+        out[y0:y1, x0:x1] = np.where(tone < 1, under + (1 - under) * tone, tone)
+    return out
