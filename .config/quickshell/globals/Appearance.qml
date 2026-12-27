@@ -2,7 +2,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 
 // Window transparency and wallpaper mode. The scripts own the state files
 // (keybinds use them too); this follows the files and runs the scripts.
@@ -21,9 +20,9 @@ Singleton {
     property string wallpaper: ""        // "" until the state file is read
 
     property var design: null
+    // Laptop: moves in Max Power only, plugged in or not. The desktop has no modes.
     readonly property string wallpaperHold: Power.gaming ? "Paused: gaming"
-        : UPower.onBattery ? "Paused: on battery"
-        : Power.mode === "low" ? "Paused: Low Power"
+        : SystemState.hasBattery && Power.mode !== "max" ? "Paused: not in Max Power"
         : ""
     readonly property string wallpaperLabel: wallpaper === "animated" ? (wallpaperHold || "Live")
         : wallpaper === "generated" ? "Still" : "Plain"
