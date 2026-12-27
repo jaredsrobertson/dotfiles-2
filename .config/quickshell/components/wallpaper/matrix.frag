@@ -36,14 +36,6 @@ float pick(vec2 at) {
     return (texture(sheet, (mod(at, 64.0) + 0.5) / vec2(1024.0, 256.0)).b * 255.0 + 0.5) / 256.0;
 }
 
-// Distance to the edge of the glass, screen heights; below 0 inside. Same in tube.frag.
-float edge(vec2 n) {
-    const float CORNER = 0.075;
-    vec2 q = abs(n / (1.0 - vec2(0.045, 0.070) * n.yx * n.yx)) * 0.5 * vec2(size.x / size.y, 1.0);
-    q -= 0.5 * vec2(size.x / size.y, 1.0) - CORNER;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - CORNER;
-}
-
 void main() {
     vec2 px = floor(screen), n = 2.0 * (px + 0.5) / size - 1.0;
     float line = floor(px.y / scan), part = (mod(px.y, scan) + 0.5) / scan;
@@ -64,7 +56,7 @@ void main() {
 
     tone *= 0.75 + 0.95 * pick(floor(px / 2.0) * vec2(5.0, 9.0) + grain);
     tone *= (0.15 + 3.8 * part * (1.0 - part)) * (0.8 + 0.4 * weak) * (1.0 - 0.25 * dot(n, n));
-    tone = min(tone, 2.0) * clamp(0.5 - edge(n) * size.y, 0.0, 1.0);
+    tone = min(tone, 2.0);
 
     // Up to 1 the accent covers the glass more and more, then it turns to foreground
     float cover = min(tone, 1.0);

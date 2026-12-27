@@ -2,6 +2,8 @@ import QtQuick
 
 // Draws a matrix design at one moment: the glass of an old monitor, and on it only
 // the trails of characters, so the empty part of the screen costs next to nothing.
+// The curve pulls the corners inward, so there are characters past every edge: one
+// row, and the columns matrix.py adds. The picture has no border.
 Item {
     id: root
 
@@ -35,17 +37,17 @@ Item {
         ShaderEffect {
             required property var modelData     // matrix.py: column, start, length, span, speed
 
-            readonly property int _first: Math.max(0, Math.ceil(head - len))
-            readonly property int _last: Math.min(root.rows - 1, Math.floor(head))
+            readonly property int _first: Math.max(-1, Math.ceil(head - len))
+            readonly property int _last: Math.min(root.rows, Math.floor(head))
 
-            visible: _last >= _first && origin.x < root.size.x
+            visible: _last >= _first && origin.x < root.size.x + 3 * root.box.x
             x: origin.x / root.pixelRatio
             y: origin.y / root.pixelRatio
             width: area.x / root.pixelRatio
             height: area.y / root.pixelRatio
 
             property real column: modelData[0]
-            property real head: (modelData[1] + modelData[4] * root.t) % modelData[3]
+            property real head: (modelData[1] + modelData[4] * root.t) % modelData[3] - 1
             property real len: modelData[2]
             property real clock: root.t / 8 % 64
             property real scan: Math.max(2, Math.round(root.size.y / 400))

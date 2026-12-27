@@ -1,5 +1,6 @@
 """Matrix: trails of large glowing characters, falling slowly on an old monitor:
-curved glass, round corners, scan lines, grain.
+curved glass, scan lines, grain. The curve pulls the corners inward, so there are
+characters past every edge and no border shows.
 
 sheet.png holds 64 characters, 16 in a row: red = the character, green = its
 glow, blurred beforehand, so the glow costs no extra pass.
@@ -19,16 +20,16 @@ BOX = (0.046, 0.052)     # one character with its glow, screen heights
 USED = 0.60              # share of columns with a trail
 WIDEST = 3.6             # screen shape the trails are enough for
 BEND = (0.045, 0.070)    # how far the corners move in, share of half the screen
-CORNER = 0.075           # radius, screen heights
+PAST = 3                 # columns past each side; one row is enough above and below
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
     bw, bh = (round(h * side) for side in BOX)
     trails = []
-    for column in range(math.ceil(WIDEST * h / bw)):
+    for column in range(-PAST, math.ceil(WIDEST * h / bw) + PAST):
         if r.random() < USED:
             length = r.randint(9, 18)
-            span = math.ceil(h / bh) + length + r.randint(2, 14)     # rows until it comes again
+            span = math.ceil(h / bh) + length + r.randint(3, 14)     # rows until it comes again
             trails.append([column, r.uniform(0, span), length, span, r.uniform(1.3, 3.2)])
     return {"box": [bw, bh], "salt": [r.randrange(64) for _ in range(2)], "trails": trails}
 
@@ -65,20 +66,14 @@ def _unbend(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return a, b
 
 
-def _edge(x: np.ndarray, y: np.ndarray, aspect: float) -> np.ndarray:
-    """Distance to the edge of the glass, screen heights; below 0 inside."""
-    qx = (np.abs(x / (1 - BEND[0] * y * y)) - 1) * aspect / 2 + CORNER
-    qy = (np.abs(y / (1 - BEND[1] * x * x)) - 1) / 2 + CORNER
-    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - CORNER
-
-
-def _trail(p: dict, trail: list, x: np.ndarray, y: np.ndarray, shift: np.ndarray) -> np.ndarray:
+def _trail(p: dict, trail: list, x: np.ndarray, y: np.ndarray, shift: np.ndarray, h: int) -> np.ndarray:
     """One trail at points of the flat picture, px."""
     (bw, bh), salt = p["box"], p["salt"]
     column, head, length = trail[:3]
+    head, last = head - 1, math.ceil(h / bh)                 # comes in from past the top
     row = np.floor(y / bh)
     back = head - row
-    used = (np.floor(x / bw) == column) & (row >= 0) & (back >= 0) & (back <= length)
+    used = (np.floor(x / bw) == column) & (row >= -1) & (row <= last) & (back >= 0) & (back <= length)
 
     out = np.zeros_like(x)
     x, y, row, back, shift = (a[used] for a in (x, y, row, back, shift))
@@ -95,18 +90,13 @@ def _trail(p: dict, trail: list, x: np.ndarray, y: np.ndarray, shift: np.ndarray
 
 
 def _glass(w: int, h: int) -> np.ndarray:
-    """The empty glass: lit in the middle, a glint at the rim."""
+    """The empty glass: lit in the middle."""
     x = (2 * np.arange(w, dtype=np.float32) + 1) / w - 1
     y = ((2 * np.arange(h, dtype=np.float32) + 1) / h - 1)[:, None]
     lit = np.maximum(1 - x * x - y * y, 0)
     grain = np.arange(w, dtype=np.float32) * 0.06711056 + np.arange(h, dtype=np.float32)[:, None] * 0.00583715
     grain = 52.9829189 * (grain - np.floor(grain))
-    out = lit * lit * (0.05 + 0.02 * (grain - np.floor(grain)))
-    side = math.ceil(h * (CORNER + 0.05))                    # the rim is never farther in
-    for rows, cols in ((slice(0, side), slice(None)), (slice(h - side, h), slice(None)),
-                       (slice(side, h - side), slice(0, side)), (slice(side, h - side), slice(w - side, w))):
-        out[rows, cols] += 0.07 * np.maximum(1 - np.abs(_edge(x[cols], y[rows], w / h) + 0.004) / 0.003, 0)
-    return out
+    return lit * lit * (0.05 + 0.02 * (grain - np.floor(grain)))
 
 
 def render(p: dict, w: int, h: int) -> np.ndarray:
@@ -116,12 +106,13 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     for trail in p["trails"]:
         column, head, length = trail[:3]
         # The part of the screen this trail can be in: its box, bent toward the middle
+        # (a bit more past the edges)
         edges = [2 * i * bw / w - 1 for i in (column, column + 1)]
-        tops = [2 * i * bh / h - 1 for i in (max(0, math.ceil(head - length)), math.floor(head) + 1)]
-        if edges[0] >= 1 or tops[1] <= -1:
+        tops = [2 * i * bh / h - 1 for i in (max(-1, math.ceil(head - 1 - length)), math.floor(head))]
+        if tops[0] >= tops[1]:
             continue
-        near = [e * k for e in edges for k in (1, 1 - BEND[0])]
-        high = [e * k for e in tops for k in (1, 1 - BEND[1])]
+        near = [e * k for e in edges for k in (1, 1 - 1.2 * BEND[0])]
+        high = [e * k for e in tops for k in (1, 1 - 1.2 * BEND[1])]
         x0, x1 = max(0, int((min(near) + 1) * w / 2)), min(w, int((max(near) + 1) * w / 2) + 1)
         y0, y1 = max(0, int((min(high) + 1) * h / 2)), min(h, int((max(high) + 1) * h / 2) + 1)
         if x0 >= x1 or y0 >= y1:
@@ -133,10 +124,10 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
         weak = np.mod(line * (7 * line + 3), 61) / 61        # chance per scan line
         a, b = _unbend(x, y)
         # Every scan line starts a little off
-        tone = _trail(p, trail, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5))
+        tone = _trail(p, trail, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5), h)
         tone *= 0.75 + 0.95 * pick(col // 2 * 5, row // 2 * 9)
         tone *= (0.15 + 3.8 * part * (1 - part)) * (0.8 + 0.4 * weak) * (1 - 0.25 * (x * x + y * y))
-        tone = np.minimum(tone, 2) * np.clip(0.5 - _edge(x, y, w / h) * h, 0, 1)
+        tone = np.minimum(tone, 2)
         under = out[y0:y1, x0:x1]
         out[y0:y1, x0:x1] = np.where(tone < 1, under + (1 - under) * tone, tone)
     return out
