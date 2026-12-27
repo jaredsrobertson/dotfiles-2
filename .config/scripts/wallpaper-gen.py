@@ -34,7 +34,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from wallpaper import blobs, contours, dither, galaxy, matrix, planet, solids     # noqa: E402
+from wallpaper import blobs, contours, dither, galaxy, life, matrix, planet, solids     # noqa: E402
 
 # In the order SUPER+W shows them; neighbors differ most
 STYLES = [
@@ -46,6 +46,7 @@ STYLES = [
     (galaxy, {}),
     (contours, {}),
     (planet, {}),
+    (life, {}),
     (dither, {"look": "ribbon"}),
 ]
 

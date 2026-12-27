@@ -21,6 +21,7 @@ Item {
     readonly property bool galaxy: effect === "galaxy"
     readonly property bool matrix: effect === "matrix"
     readonly property bool planet: effect === "planet"
+    readonly property bool life: effect === "life"
 
     // No layers in this window: Qt 6.12 then hands shaders that read an image the
     // wrong texture.
@@ -82,6 +83,17 @@ Item {
         visible: root.planet
         design: root.planet ? root.design : null
         t: root.planet ? root.t : 0
+        pixelRatio: root.pixelRatio
+        bg: root.bg
+        accent: root.accent
+        fg: root.fg
+    }
+
+    LifeView {
+        anchors.fill: parent
+        visible: root.life
+        design: root.life ? root.design : null
+        t: root.life ? root.t : 0
         pixelRatio: root.pixelRatio
         bg: root.bg
         accent: root.accent
