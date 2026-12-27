@@ -9,7 +9,7 @@ ShaderEffect {
     property real pixelRatio: 1
 
     readonly property var _d: design || { h: 1, cell: 1, x: 0, y: 0, arms: 2, wind: 0, bar: 1, sharp: 0,
-                                          clumps: 0, disc: 1, way: 1, roll: 0, phase: [0, 0, 0], salt: 0 }
+                                          clumps: 0, disc: 1, way: 1, roll: 0, tilt: 0, phase: [0, 0, 0], salt: 0 }
     readonly property real _roll: Galaxy.roll(_d, t)
     readonly property var _flares: Galaxy.flares(_d, t, size.y / cell)
 

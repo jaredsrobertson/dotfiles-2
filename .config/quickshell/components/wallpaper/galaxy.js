@@ -9,7 +9,7 @@ const FLARE_TIME = 1.5;                     // seconds one lasts
 
 function wave(t, period, phase) { return Math.sin(2 * Math.PI * (t / period % 1) + phase); }
 
-function tilt(design, t) { return 0.93 + 0.36 * wave(t, TILT, design.phase[0]); }
+function tilt(design, t) { return design.tilt + 0.12 * wave(t, TILT, design.phase[0]); }
 function roll(design, t) { return design.roll + 0.40 * wave(t, ROLL, design.phase[1]); }
 function spin(t) { return 2 * Math.PI * (t / SPIN % 1); }
 

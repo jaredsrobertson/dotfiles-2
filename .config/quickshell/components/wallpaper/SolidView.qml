@@ -12,7 +12,6 @@ ShaderEffect {
     property real k: 1                  // design px -> physical px
     property real pixelRatio: 1
     property real line: 0               // line width in design px
-    property bool wireframe: false      // else low poly
 
     readonly property var solid: design && design.solids[number] || null
     readonly property var _at: solid ? Solids.pose(design, number, t) : { x: 0, y: 0, scale: 1 }
@@ -38,7 +37,7 @@ ShaderEffect {
     property real extent: _r + 2 * _line + 1
     property real halfWidth: _line / 2
     property real radius: _r
-    property real wire: wireframe ? 1 : 0
+    property real wire: solid && solid.wire ? 1 : 0
     property real cell: 1               // dither cell, physical px
     property vector2d origin: Qt.vector2d(_at.x * k, _at.y * k)
     property color bg

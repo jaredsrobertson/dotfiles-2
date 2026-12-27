@@ -1,7 +1,7 @@
 """Galaxy: a tilted spiral in fine dots.
 
 Designs differ in the number of arms, how tight they wind, a bar through the
-center, clumps, size and place. The disc turns, tilts and rolls; single dots
+center, clumps, size, place and tilt: most are seen from near the edge. The disc turns, tilts and rolls; single dots
 blink. The larger sparkles exist only in the moving version, and none is lit at
 t = 0.
 
@@ -28,8 +28,9 @@ def design(r: random.Random, w: int, h: int) -> dict:
         "arms": arms, "wind": r.uniform(2.1, 3.8) if arms == 2 else r.uniform(1.7, 2.9),
         # Arms run straight inside this radius. Only two arms make a bar of it.
         "bar": r.uniform(0.10, 0.20) if arms == 2 and r.random() < 0.5 else 0.02,
-        "sharp": r.random(), "clumps": r.uniform(0.12, 0.34), "disc": r.uniform(0.92, 1.17),
-        "way": r.choice([-1, 1]), "roll": r.uniform(-1, 1),
+        "sharp": r.random(), "clumps": r.uniform(0.12, 0.34), "disc": r.uniform(1.05, 1.35),
+        "way": r.choice([-1, 1]), "roll": r.uniform(-0.7, 0.7),
+        "tilt": r.triangular(1.00, 1.36, 1.34),               # 0 = from above, pi/2 = the edge
         "phase": [r.uniform(0, turn) for _ in range(3)],      # tilt, roll, clumps
         "salt": r.randrange(64),
     }
@@ -43,7 +44,7 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     cell, disc, phase = p["cell"], p["disc"], p["phase"]
     col, row = grid(w, h, cell)
     dx, dy = (col + 0.5) * cell / h - p["x"], (row + 0.5) * cell / h - p["y"]
-    roll, tilt = p["roll"] + 0.40 * math.sin(phase[1]), 0.93 + 0.36 * math.sin(phase[0])
+    roll, tilt = p["roll"] + 0.40 * math.sin(phase[1]), p["tilt"] + 0.12 * math.sin(phase[0])
     qx = math.cos(roll) * dx + math.sin(roll) * dy
     qy = math.cos(roll) * dy - math.sin(roll) * dx
     core = 1 / (1 + 130 * (qx * qx + qy * qy))

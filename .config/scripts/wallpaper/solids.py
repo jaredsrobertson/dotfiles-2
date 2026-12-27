@@ -1,4 +1,5 @@
-"""Solids: 1-3 plain geometric bodies, as wireframe or low poly.
+"""Solids: 1-3 plain geometric bodies, each a wireframe or low poly. A design can
+have one finish or both, one shape or several.
 
 A body is convex, so it is only a list of face planes. Seen straight on (no
 perspective) a plane's depth is linear on screen: the visible face at a pixel
@@ -29,6 +30,7 @@ DITHER = 800         # low poly: dither cells per screen height, whole pixels
 MARGIN = 0.05        # free space around a body's place, x screen height
 LIGHT = (-0.6, -0.7, -0.4)
 MIN_SLOPE = 1e-3     # faces seen exactly edge-on
+SAME_SHAPE = 0.4     # share of designs with one shape only
 
 PHI = (1 + math.sqrt(5)) / 2
 
@@ -87,7 +89,16 @@ def _axis(r: random.Random, flat: float) -> list[float]:
     return [c / size for c in v]
 
 
-def design(r: random.Random, w: int, h: int, style: str) -> dict:
+def _finishes(r: random.Random, n: int) -> list[bool]:
+    """Wireframe or not, per body: all, none or a real mix, equally often."""
+    kind = r.choice(["wire", "poly", "mix"] if n > 1 else ["wire", "poly"])
+    if kind != "mix":
+        return [kind == "wire"] * n
+    wires = r.randrange(1, n)
+    return r.sample([True] * wires + [False] * (n - wires), n)
+
+
+def design(r: random.Random, w: int, h: int) -> dict:
     n = r.choice([1, 2, 2, 3, 3])
     sizes = [[(0.27, 0.34)], [(0.20, 0.27), (0.11, 0.17)],
              [(0.17, 0.22), (0.10, 0.14), (0.09, 0.13)]][n - 1]
@@ -100,8 +111,10 @@ def design(r: random.Random, w: int, h: int, style: str) -> dict:
     scale = min(1, 0.85 * w / room)
     radii, margin, room = [rad * scale for rad in radii], margin * scale, room * scale
 
+    names = list(SHAPES)
+    shapes = [r.choice(names)] * n if r.random() < SAME_SHAPE else r.sample(names, n)
     solids, left = [], 0.0
-    for shape, rad in zip(r.sample(list(SHAPES), n), radii):
+    for shape, wire, rad in zip(shapes, _finishes(r, n), radii):
         column = w * 2 * (rad + margin) / room
         free = [column / 2 - rad - margin, h / 2 - rad - margin]
         center, left = left + column / 2, left + column
@@ -109,7 +122,7 @@ def design(r: random.Random, w: int, h: int, style: str) -> dict:
         solids.append({
             "x": center + free[0] * r.uniform(-0.8, 0.8),
             "y": h / 2 + free[1] * r.uniform(-0.6, 0.6),
-            "r": rad,
+            "r": rad, "wire": wire,
             "faces": faces, "edges": edges,
             "rot": _turn(_axis(r, 1), r.uniform(0, 2 * math.pi)).tolist(),
             # Two turns at once, periods in seconds: tumbling
@@ -121,7 +134,7 @@ def design(r: random.Random, w: int, h: int, style: str) -> dict:
     start = r.uniform(0, 2 * math.pi)
     for i, s in enumerate(solids):
         s["phase"] = (start + i * 2.4) % (2 * math.pi)
-    return {"style": style, "line": h * LINE, "cell": max(1, round(h / DITHER)), "solids": solids}
+    return {"line": h * LINE, "cell": max(1, round(h / DITHER)), "solids": solids}
 
 
 def params(p: dict, w: int, h: int) -> dict:
@@ -169,7 +182,7 @@ def _dither(a: np.ndarray, x: np.ndarray, y: np.ndarray, cell: int) -> np.ndarra
     return np.clip(np.floor(a * TONES + t), 1, TONES) / TONES
 
 
-def _draw(s: dict, wire: bool, half: float, cell: int, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+def _draw(s: dict, half: float, cell: int, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     planes, outline = project(s)
     out = np.max([a * x + b * y + c for a, b, c in outline], 0)  # px outside the outline
     depth = [a * x + b * y + c for a, b, c, _ in planes]
@@ -199,7 +212,7 @@ def _draw(s: dict, wire: bool, half: float, cell: int, x: np.ndarray, y: np.ndar
         return np.clip(width + 0.5 - d, 0, 1)
 
     front = pick(1)
-    if wire:
+    if s["wire"]:
         inside = np.maximum(line(edge(front)), BACK * line(edge(pick(-1))))
         return np.where(out > 0, line(out), inside)
     # Faces stand apart by a gap in the background color
@@ -215,5 +228,5 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
         x0, x1 = max(0, int(s["x"] - reach)), min(w, int(s["x"] + reach) + 1)
         y0, y1 = max(0, int(s["y"] - reach)), min(h, int(s["y"] + reach) + 1)
         y, x = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5   # pixel centers
-        alpha[y0:y1, x0:x1] = _draw(s, p["style"] == "wire", half, p["cell"], x - s["x"], y - s["y"])
+        alpha[y0:y1, x0:x1] = _draw(s, half, p["cell"], x - s["x"], y - s["y"])
     return alpha

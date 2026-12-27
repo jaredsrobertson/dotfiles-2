@@ -40,14 +40,13 @@ from wallpaper import blobs, contours, dither, galaxy, matrix, planet, solids   
 STYLES = [
     (blobs, {}),
     (dither, {"look": "tide"}),
-    (solids, {"style": "wire"}),
+    (solids, {}),
     (dither, {"look": "moon"}),
     (matrix, {}),
-    (contours, {}),
     (galaxy, {}),
-    (solids, {"style": "poly"}),
-    (dither, {"look": "ribbon"}),
+    (contours, {}),
     (planet, {}),
+    (dither, {"look": "ribbon"}),
 ]
 
 

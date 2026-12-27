@@ -103,7 +103,6 @@ Item {
                 k: root.solids ? root.height * root.pixelRatio / root.design.h : 1
                 pixelRatio: root.pixelRatio
                 line: root.solids ? root.design.line : 0
-                wireframe: root.solids && root.design.style === "wire"
                 cell: root.solids ? Math.max(1, Math.round(root.design.cell * k)) : 1
                 bg: root.bg
                 accent: root.accent
