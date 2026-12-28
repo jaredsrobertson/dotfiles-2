@@ -97,7 +97,6 @@ Item {
         pixelRatio: root.pixelRatio
         bg: root.bg
         accent: root.accent
-        fg: root.fg
     }
 
     Rectangle {

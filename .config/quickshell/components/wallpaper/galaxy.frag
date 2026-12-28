@@ -18,7 +18,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 roll;                // cos, sin
     float stretch;            // 1 / cos(tilt)
     float disc;               // radius
-    vec4 arms;                // number, winding, bar radius, sharpness
+    vec4 arms;                // number, winding, bulge radius, sharpness
     vec3 turn;                // direction, angle, clump phase
     float clumps;
     vec4 flareX0, flareY0, flareSize0;      // eight sparkles, in dots
@@ -65,25 +65,28 @@ void main() {
     vec2 at = floor(qt_TexCoord0 * size / cell);
     vec2 d = (at + 0.5) * cell / size.y - center;
     vec2 q = vec2(roll.x * d.x + roll.y * d.y, roll.x * d.y - roll.y * d.x);
-    float core = 1.0 / (1.0 + 130.0 * dot(q, q));
+    float core = 1.0 / (1.0 + 0.6 * dot(q, q) / (arms.z * arms.z));
+    core *= core;
     q.y *= stretch;
     float r = length(q) + 1e-4, tone = 0.0;
 
     if (r < 0.74 * disc) {                                      // too thin for a dot farther out
         float angle = atan(q.y, q.x) * turn.x - turn.y;
-        float arm = 0.5 + 0.5 * cos(arms.x * (angle + arms.y * log(max(r, arms.z))));
+        float arm = 0.5 + 0.5 * cos(arms.x * (angle + arms.y * log(r)));
         arm *= arm;
         arm = mix(arm, arm * arm, arms.w);
+        arm *= smoothstep(0.8, 2.2, r / arms.z);                // none inside the ball
         float clump = 1.0 - clumps + clumps * sin(5.0 * angle + 31.0 * r + turn.z) * sin(3.0 * angle - 23.0 * r);
         float fall = 1.0 - r / disc;
-        float density = fall * fall * fall * (0.06 + 1.3 * arm * clump) + 1.1 * core * core - 0.022;
+        float density = fall * fall * fall * (0.06 + 1.3 * arm * clump) + 1.2 * core - 0.022;
         if (density > 0.0 && density > pick(at)) {
             float chance = pick(at * vec2(5.0, 9.0) + vec2(salt, 17.0));        // one dot in 25 blinks
-            tone = 0.80;
+            tone = 0.80 + 0.7 * core;
             if (chance < 0.04) {
                 float turns = 12.0 + 3.0 * floor(chance * 256.0);
                 tone += 1.1 * pow(0.5 + 0.5 * sin(turns * beat + at.x * 0.7 + at.y * 1.3), 8.0);
             }
+            tone = min(tone, 1.9);
         }
     }
     if (tone == 0.0) tone = stars(at);

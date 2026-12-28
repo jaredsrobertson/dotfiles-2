@@ -70,8 +70,8 @@ void main() {
     vec2 px = floor(qt_TexCoord0 * size), at = floor(px / cell);
     vec2 p = (dots > 0.5 ? (at + 0.5) * cell : px + 0.5) / size.y;
     vec2 q = (p - planet.xy) / planet.z, m = (q - moon.xy) / moon.w;
-    float moonSize = moon.w * planet.z, moonFar = length(m) * moonSize;
-    float onPlanet = cover(length(q) * planet.z, planet.z), onMoon = cover(moonFar, moonSize);
+    float moonSize = moon.w * planet.z;
+    float onPlanet = cover(length(q) * planet.z, planet.z), onMoon = cover(length(m) * moonSize, moonSize);
     if (onPlanet == 0.0 && onMoon == 0.0) {
         fragColor = paint(stars(at));
         return;
@@ -89,12 +89,10 @@ void main() {
     }
     if (onMoon > 0.0) {
         vec3 n = vec3(m, sqrt(max(1.0 - dot(m, m), 0.0)));
-        b = pow(max(dot(n, light), 0.0), 0.7);
+        b = pow(max(0.5 + 0.5 * dot(n, light), 0.0), 1.6);      // soft: a black night side looks like an outline
         if (!front) b *= shadow(moon.xyz + n * moon.w, vec3(0.0), 1.0);
     }
-    // In front, a dark gap keeps the moon clear of the planet
-    if (front) a = mix(a * onPlanet * (1.0 - cover(moonFar, moonSize + 0.007)), b, onMoon);
-    else a = mix(b * onMoon, a, onPlanet);
+    a = front ? mix(a * onPlanet, b, onMoon) : mix(b * onMoon, a, onPlanet);
 
     if (dots > 0.5) {
         a = a > pick(at) ? 0.80 : 0.0;

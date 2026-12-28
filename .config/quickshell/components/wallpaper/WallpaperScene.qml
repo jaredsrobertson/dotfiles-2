@@ -53,8 +53,8 @@ Item {
 
     function _show(d) {
         if (_front === d) return;
+        _t = 0;                         // first: Life counts from the time it is given
         _front = d;
-        _t = 0;
     }
 
     function _fadeTo(opacity) {

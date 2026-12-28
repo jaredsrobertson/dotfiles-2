@@ -130,11 +130,10 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     u, v = (x[box] - mx) / mr, (y[box] - my) / mr
     far = u * u + v * v
     m = (u, v, np.sqrt(np.maximum(1 - far, 0)))
-    b = np.maximum(_dot(light, m), 0) ** 0.7
+    b = np.maximum(0.5 + 0.5 * _dot(light, m), 0) ** 1.6      # soft: a black night side looks like an outline
     far = np.sqrt(far) * mr * radius
     moon = cover(far, mr * radius)
-    if front:                                                # dark gap around the moon
-        a[box] *= 1 - cover(far, mr * radius + 0.007)
+    if front:
         a[box] += (b - a[box]) * moon
     else:
         b *= moon * _shadow((mx + mr * m[0], my + mr * m[1], mz + mr * m[2]), (0, 0, 0), 1, light)

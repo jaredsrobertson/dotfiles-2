@@ -11,9 +11,9 @@
 #                               the colored file; does not show it
 #
 # A design (wallpaper-gen.py, under 1 s) depends only on seed + screen size and
-# is cached. Coloring it (wallpaper-color.py) only swaps the PNG palette,
-# ~10 ms, so theme-switch recolors the current design in its prepare step and
-# cross-fades it in with the rest of the switch.
+# is cached until the generator changes. Coloring it (wallpaper-color.py) only
+# swaps the PNG palette, ~10 ms, so theme-switch recolors the current design in
+# its prepare step and cross-fades it in with the rest of the switch.
 #
 # generated = still, animated = moving. Both are drawn by QuickShell's layer
 # above awww (components/wallpaper), which follows MODE_FILE and DESIGN; awww
@@ -53,7 +53,9 @@ design_path() {
 ensure_design() {
     local out size tmp old
     out=$(design_path)
-    if [[ ! -f "$out" || ! -f "${out%.png}.json" ]]; then
+    # Missing, or drawn by an older version of the generator
+    if [[ ! -f "$out" || ! -f "${out%.png}.json" ||
+          -n "$(find "$SCRIPTS/wallpaper" "$SCRIPTS/wallpaper-gen.py" -name '*.py' -newer "$out" -print -quit)" ]]; then
         mkdir -p "$CACHE"
         size=${out##*-}; size=${size%.png}
         tmp="$out.$$.tmp"

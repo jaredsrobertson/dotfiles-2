@@ -1,6 +1,7 @@
 """Matrix: trails of large glowing characters, falling slowly on an old monitor:
-curved glass, scan lines, grain. The curve pulls the corners inward, so there are
-characters past every edge and no border shows.
+curved glass, scan lines, grain. As many columns as fit are spread from edge to
+edge, so the outer ones touch the sides halfway up and the curve pulls their ends
+inward: no column ever leaves the screen. One row continues past top and bottom.
 
 sheet.png holds 64 characters, 16 in a row: red = the character, green = its
 glow, blurred beforehand, so the glow costs no extra pass.
@@ -20,14 +21,14 @@ BOX = (0.046, 0.052)     # one character with its glow, screen heights
 USED = 0.60              # share of columns with a trail
 WIDEST = 3.6             # screen shape the trails are enough for
 BEND = (0.045, 0.070)    # how far the corners move in, share of half the screen
-PAST = 3                 # columns past each side; one row is enough above and below
 
 
 def design(r: random.Random, w: int, h: int) -> dict:
     bw, bh = (round(h * side) for side in BOX)
     trails = []
-    for column in range(-PAST, math.ceil(WIDEST * h / bw) + PAST):
-        if r.random() < USED:
+    outer = 0, w // bw - 1                                   # always there: they show the curve
+    for column in range(math.ceil(WIDEST * h / bw)):
+        if r.random() < USED or column in outer:
             length = r.randint(9, 18)
             span = math.ceil(h / bh) + length + r.randint(3, 14)     # rows until it comes again
             trails.append([column, r.uniform(0, span), length, span, r.uniform(1.3, 3.2)])
@@ -66,19 +67,24 @@ def _unbend(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return a, b
 
 
-def _trail(p: dict, trail: list, x: np.ndarray, y: np.ndarray, shift: np.ndarray, h: int) -> np.ndarray:
+def _left(column: int, w: int, bw: int) -> float:
+    """Left edge of a column's box, px, on the flat picture."""
+    return (column + 0.5) * w / (w // bw) - bw / 2
+
+
+def _trail(p: dict, trail: list, left: float, x: np.ndarray, y: np.ndarray, shift: np.ndarray, h: int) -> np.ndarray:
     """One trail at points of the flat picture, px."""
     (bw, bh), salt = p["box"], p["salt"]
     column, head, length = trail[:3]
     head, last = head - 1, math.ceil(h / bh)                 # comes in from past the top
     row = np.floor(y / bh)
     back = head - row
-    used = (np.floor(x / bw) == column) & (row >= -1) & (row <= last) & (back >= 0) & (back <= length)
+    used = (x >= left) & (x < left + bw) & (row >= -1) & (row <= last) & (back >= 0) & (back <= length)
 
     out = np.zeros_like(x)
     x, y, row, back, shift = (a[used] for a in (x, y, row, back, shift))
     which = np.floor(64 * pick(np.full_like(row, column * 3 + salt[0]), row * 5 + salt[1])).astype(int)
-    glyph, glow = _sheet(which, np.clip((x + shift) / bw - column, 0, 1), y / bh - row).T
+    glyph, glow = _sheet(which, np.clip((x + shift - left) / bw, 0, 1), y / bh - row).T
 
     fade = (1 - back / length) ** 2
     lead = 1 - _smoothstep(0.9, 1.8, back)
@@ -105,9 +111,12 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
     scan = max(2, int(h / 400 + 0.5))                        # rounds like MatrixView.qml
     for trail in p["trails"]:
         column, head, length = trail[:3]
+        if column >= w // bw:
+            continue
+        left = _left(column, w, bw)
         # The part of the screen this trail can be in: its box, bent toward the middle
         # (a bit more past the edges)
-        edges = [2 * i * bw / w - 1 for i in (column, column + 1)]
+        edges = [2 * i / w - 1 for i in (left, left + bw)]
         tops = [2 * i * bh / h - 1 for i in (max(-1, math.ceil(head - 1 - length)), math.floor(head))]
         if tops[0] >= tops[1]:
             continue
@@ -124,7 +133,7 @@ def render(p: dict, w: int, h: int) -> np.ndarray:
         weak = np.mod(line * (7 * line + 3), 61) / 61        # chance per scan line
         a, b = _unbend(x, y)
         # Every scan line starts a little off
-        tone = _trail(p, trail, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5), h)
+        tone = _trail(p, trail, left, (a + 1) * w / 2, (b + 1) * h / 2, 0.0022 * h * (weak - 0.5), h)
         tone *= 0.75 + 0.95 * pick(col // 2 * 5, row // 2 * 9)
         tone *= (0.15 + 3.8 * part * (1 - part)) * (0.8 + 0.4 * weak) * (1 - 0.25 * (x * x + y * y))
         tone = np.minimum(tone, 2)

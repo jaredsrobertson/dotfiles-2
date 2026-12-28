@@ -31,9 +31,9 @@ function flares(design, t, rows) {
             out.push([0, 0, 0]);
             continue;
         }
-        const radius = 0.05 + 0.45 * design.disc * chance(i, round, 0);
+        const radius = 2 * design.bulge + 0.45 * design.disc * chance(i, round, 0);
         const arm = Math.floor(chance(i, round, 1) * design.arms) / design.arms * 2 * Math.PI;
-        const angle = (arm - design.wind * Math.log(Math.max(radius, design.bar))
+        const angle = (arm - design.wind * Math.log(radius)
                        + 0.3 * (chance(i, round, 2) - 0.5) + spin(t)) * design.way;
         const x = radius * Math.cos(angle), y = radius * Math.sin(angle) * cosTilt;
         out.push([Math.floor((design.x + c * x - s * y) * rows), Math.floor((design.y + s * x + c * y) * rows),

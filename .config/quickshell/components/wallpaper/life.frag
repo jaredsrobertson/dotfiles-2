@@ -10,12 +10,13 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    float hunter;             // 1, else a grazer
-    float look;               // 0 smooth, 1 dots, 2 pixels
-    float cell;               // px per dot or pixel
-    float tone;
+    float kind;               // 0 grazer, 1 swimmer, 2 hunter
+    float cell;               // px per dot
+    float tone;               // 0..1
+    float seen;               // share of its dots, while it comes or goes
     float beat;
-    float split;              // dividing, 0..1
+    float split;              // grazers: dividing, 0..1
+    float bend;               // hunters: curved by a turn
     float radius;             // px
     vec2 corner;              // of this item on the screen, px
     vec2 area;                // its size, px
@@ -24,7 +25,6 @@ layout(std140, binding = 0) uniform buf {
     vec2 body;                // length, wobble
     vec4 bg;
     vec4 accent;
-    vec4 fg;
 };
 layout(binding = 1) uniform sampler2D sheet;     // Sheet.qml
 
@@ -50,36 +50,44 @@ vec2 grazer(vec2 q) {
     return vec2(melt(length(q - vec2(0.0, off)), length(q + vec2(0.0, off)), 0.62 - 0.60 * split * split) - r, core);
 }
 
-vec2 hunt(vec2 q) {
-    float x = q.x / body.x, back = clamp((0.15 - x) / 2.0, 0.0, 1.0);
-    float y = q.y - 0.42 * back * sin(beat - 2.6 * x) * body.y;
-    float wide = x > 0.15 ? 0.50 * sqrt(max(1.0 - (x - 0.15) * (x - 0.15) / 0.72, 0.0))
-                          : 0.49 * pow(0.5 + 0.5 * cos(3.14159265 * min(1.05 * back, 1.0)), 1.15);
-    float d = x > 1.0 ? length(vec2(x - 1.0, y)) : x < -1.85 ? length(vec2(x + 1.85, y)) : 0.8 * (abs(y) - wide - 0.01);
-    return vec2(d, length(vec2((x - 0.55) * body.x, y)) - 0.13);
+// Outline, nucleus, middle of the flagellum
+vec3 swimmer(vec2 q) {
+    float back = max(-body.x - q.x, 0.0), swing = 0.42 * body.y * min(back, 1.0), wave = 2.6 * back - 2.5 * beat;
+    float slope = 2.6 * swing * cos(wave);
+    float lash = q.x < 0.2 - body.x && back < 2.8 ? abs(q.y - swing * sin(wave)) / sqrt(1.0 + slope * slope) : 9.0;
+    return vec3(length(vec2(q.x / body.x, q.y)) - 1.0, length(vec2(q.x - 0.35 * body.x, q.y)) - 0.30, lash);
+}
+
+// Outline and gut of a worm; the wave runs from head to tail
+vec2 worm(vec2 q) {
+    float x = q.x / body.x, s = clamp((1.9 - x) / 3.8, 0.0, 1.0);           // 0 head .. 1 tail
+    float swing = 0.36 * body.y * (0.35 + 0.65 * s), wave = beat + 2.1 * x;
+    float y = q.y - swing * sin(wave) - bend * x * x;
+    float slope = (2.1 * swing * cos(wave) + 2.0 * bend * x) / body.x;
+    float head = min(s / 0.07, 1.0), tail = max(s - 0.35, 0.0) / 0.65;
+    float wide = 0.21 * sqrt(head * (2.0 - head)) * (0.70 + 0.30 * smoothstep(0.0, 0.35, s)) * (1.0 - pow(tail, 1.8));
+    float past = max(abs(x) - 1.9, 0.0) * body.x, across = abs(y) / sqrt(1.0 + slope * slope);
+    return vec2(past > 0.0 ? length(vec2(past, y)) : across - wide, s > 0.10 && s < 0.80 ? across - 0.28 * wide : 9.0);
 }
 
 void main() {
     vec2 at = floor((corner + floor(qt_TexCoord0 * area)) / cell);
     vec2 p = ((at + 0.5) * cell - center) / radius;
     vec2 q = vec2(heading.x * p.x + heading.y * p.y, heading.x * p.y - heading.y * p.x);
-    vec2 d = (hunter > 0.5 ? hunt(q) : grazer(q)) * radius / cell;       // now in dots
-    float r = radius / cell, cover = d.x > 0.0 ? 0.0 : 1.0, t = tone;
 
-    if (look < 0.5) {                                           // grazers: skin brighter than the body
-        cover = clamp(0.5 - d.x, 0.0, 1.0);
-        if (hunter < 0.5) t *= 0.55 + 0.45 * smoothstep(-0.16 * r - 1.0, -0.16 * r + 1.0, d.x);
-        t *= 1.0 - 0.62 * clamp(0.5 - d.y, 0.0, 1.0);
-    } else if (look < 1.5) {
-        float full = hunter > 0.5 ? (d.y < 0.0 ? 0.0 : 1.0 - 0.5 * smoothstep(-0.45 * r, 0.0, d.x))
-                                  : (d.y < 0.0 ? 0.85 : 0.16 + 0.84 * smoothstep(-0.75 * r, 0.0, d.x));
-        if (full * (0.45 + 0.55 * min(t, 1.0)) * clamp(8.0 * t, 0.0, 1.0) < pick(at)) cover = 0.0;
-        t = 0.55 + 0.35 * min(t, 1.0);
+    // How many of the dots are lit: more toward the skin
+    float full = 0.0;
+    if (kind < 0.5) {
+        vec2 d = grazer(q);
+        if (d.x <= 0.0) full = d.y < 0.0 ? 0.85 : 0.16 + 0.84 * smoothstep(-0.75, 0.0, d.x);
+    } else if (kind < 1.5) {
+        vec3 d = swimmer(q);
+        if (d.x <= 0.0) full = d.y < 0.0 ? 0.0 : 0.45 + 0.55 * smoothstep(-0.7, 0.0, d.x);
+        else if (d.z * radius < 0.75 * cell) full = 2.0;                    // a line of dots, no gaps
     } else {
-        if (d.y < 0.25) t *= hunter > 0.5 ? 0.3 : 1.0;
-        else if (hunter < 0.5 && d.x <= -1.3) t *= 0.5;
-        t = floor(8.0 * t + 0.5) / 8.0;
+        vec2 d = worm(q);
+        if (d.x <= 0.0) full = d.y < 0.0 ? 0.30 : 1.0;
     }
-    vec3 color = t <= 1.0 ? mix(bg.rgb, accent.rgb, t) : mix(accent.rgb, fg.rgb, t - 1.0);
-    fragColor = vec4(color, 1.0) * cover * qt_Opacity;
+    float lit = full > 0.0 && full * (0.45 + 0.55 * tone) * seen >= pick(at) ? 1.0 : 0.0;
+    fragColor = vec4(mix(bg.rgb, accent.rgb, 0.55 + 0.35 * tone), 1.0) * lit * qt_Opacity;
 }

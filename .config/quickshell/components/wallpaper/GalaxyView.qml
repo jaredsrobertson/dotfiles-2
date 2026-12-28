@@ -8,7 +8,7 @@ ShaderEffect {
     property real t: 0
     property real pixelRatio: 1
 
-    readonly property var _d: design || { h: 1, cell: 1, x: 0, y: 0, arms: 2, wind: 0, bar: 1, sharp: 0,
+    readonly property var _d: design || { h: 1, cell: 1, x: 0, y: 0, arms: 2, wind: 0, bulge: 1, sharp: 0,
                                           clumps: 0, disc: 1, way: 1, roll: 0, tilt: 0, phase: [0, 0, 0], salt: 0 }
     readonly property real _roll: Galaxy.roll(_d, t)
     readonly property var _flares: Galaxy.flares(_d, t, size.y / cell)
@@ -27,7 +27,7 @@ ShaderEffect {
     property vector2d roll: Qt.vector2d(Math.cos(_roll), Math.sin(_roll))
     property real stretch: 1 / Math.cos(Galaxy.tilt(_d, t))
     property real disc: _d.disc
-    property vector4d arms: Qt.vector4d(_d.arms, _d.wind, _d.bar, _d.sharp)
+    property vector4d arms: Qt.vector4d(_d.arms, _d.wind, _d.bulge, _d.sharp)
     property vector3d turn: Qt.vector3d(_d.way, Galaxy.spin(t), _d.phase[2])
     property real clumps: _d.clumps
     property vector4d flareX0: _four(0, 0)
