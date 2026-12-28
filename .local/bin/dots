@@ -64,12 +64,17 @@ wanted_packages() {
     if is_laptop; then read_list "$DOT_DIR/packages/laptop.txt"; fi
 }
 
-# Wanted packages that are not installed (pacman -T honours "provides").
-missing_packages() {
-    local pkgs
+# Sets `missing` (the caller's local): wanted packages that are not installed.
+# pacman -T honours "provides" and exits 127 when something is missing. Fails
+# when that cannot be told, so an error never looks like "all installed".
+find_missing() {
+    local pkgs out rc=0
+    missing=()
     mapfile -t pkgs < <(wanted_packages)
-    (( ${#pkgs[@]} )) || return 0
-    pacman -T "${pkgs[@]}" 2>/dev/null
+    (( ${#pkgs[@]} )) || { warn "no package list in $DOT_DIR/packages"; return 1; }
+    out="$(pacman -T "${pkgs[@]}")" || rc=$?
+    (( rc == 0 || rc == 127 )) || { warn "pacman could not check the packages (exit $rc)"; return 1; }
+    [[ -z "$out" ]] || mapfile -t missing <<< "$out"
 }
 
 # -----------------------------------------------------------------------------
@@ -80,7 +85,7 @@ cmd_packages() {
     have pacman || die "pacman not found: this setup targets Arch-based systems"
     have paru || die "paru not found: install paru first (it also builds the AUR packages)"
     local missing failing=() failed=() p
-    mapfile -t missing < <(missing_packages)
+    find_missing || return 1
     if (( ${#missing[@]} == 0 )); then
         say "all listed packages are installed"
         return 0
@@ -88,7 +93,10 @@ cmd_packages() {
     say "installing ${#missing[@]}: ${missing[*]}"
     # All at once. If that fails, one at a time: a wrong name or a broken AUR
     # build must not stop the rest.
-    paru -S --needed --noconfirm "${missing[@]}" || mapfile -t failing < <(missing_packages)
+    if ! paru -S --needed --noconfirm "${missing[@]}"; then
+        find_missing || return 1
+        failing=("${missing[@]}")
+    fi
     for p in "${failing[@]}"; do
         paru -S --needed --noconfirm "$p" || failed+=("$p")
     done
@@ -163,16 +171,20 @@ dns_field() { "$DNS" get 2>/dev/null | sed -n "s/^$1=//p"; }
 
 # Is the chosen provider what systemd-resolved really uses?
 dns_verify() {
-    local cur server ok=true
+    local cur server chosen ok=true
     cur="$(dns_field current)"; server="$(dns_field server)"
     say "provider: ${cur:-unknown}"
+    chosen="$(cat "$DNS_CHOICE" 2>/dev/null)"
+    if [[ -n "$chosen" && "$chosen" != "$cur" ]]; then
+        warn "[FAIL] chosen on this machine: $chosen (dots dns $chosen)"; ok=false
+    fi
     if [[ -n "$server" ]]; then
         if grep -q -- "$server" <<< "$(resolvectl dns 2>/dev/null)"; then say "[ok]   $server listed by resolvectl dns"
         else warn "[FAIL] $server not listed by resolvectl dns"; ok=false; fi
         if grep -q '~\.' <<< "$(resolvectl domain 2>/dev/null)"; then say "[ok]   catch-all route (~.) active"
         else warn "[FAIL] catch-all route (~.) not active"; ok=false; fi
     fi
-    if resolvectl query example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
+    if timeout 5 resolvectl query --cache=no example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
     else warn "[FAIL] example.com does not resolve"; ok=false; fi
     $ok || { warn "DNS is NOT reliably as chosen. Inspect: resolvectl status"; return 1; }
 }
@@ -188,7 +200,9 @@ cmd_dns() {
         [[ -x /usr/lib/dotfiles/set-dns ]] || die "root helper missing: run dots system first"
         grep -q "^option=$want	" <<< "$("$DNS" get)" || die "unknown provider '$want' (adguard cloudflare google quad9 auto)"
         "$DNS" set "$want" || die "could not switch to $want"
-        sleep 2     # links come back and register their DNS
+        # Links come back and register their DNS: up to about 10 s
+        local end=$((SECONDS + 10))
+        until dns_verify >/dev/null 2>&1 || (( SECONDS >= end )); do sleep 0.3; done
     fi
     dns_verify
 }
@@ -206,25 +220,31 @@ sddm_session() {
     echo "$s"
 }
 
+# Replace the [Autologin] section of sddm.conf with these lines; the rest stays.
+write_autologin() {
+    local conf=/etc/sddm.conf rest=""
+    if sudo test -f "$conf"; then
+        sudo cp "$conf" "$conf.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up $conf: nothing changed"
+        rest="$(sudo awk '/^[[:space:]]*\[/ { skip = /\[Autologin\]/ } !skip' "$conf")" || die "could not read $conf"
+    fi
+    printf '%s\n' ${rest:+"$rest" ""} "[Autologin]" "$@" | sudo tee "$conf" >/dev/null \
+        || die "could not write $conf"
+}
+
 cmd_autologin() {
-    local gate="$STATE_DIR/lock-on-login" conf=/etc/sddm.conf session stamp
-    stamp="$(date +%Y%m%d-%H%M%S)"
+    local gate="$STATE_DIR/lock-on-login" session
     case "${1:-}" in
         on)
             have hyprlock || die "hyprlock not installed"
-            session="$(sddm_session)"
-            sudo test -f "$conf" && sudo cp "$conf" "$conf.bak-$stamp"
-            printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' "$USER" "$session" \
-                | sudo tee "$conf" >/dev/null || die "could not write $conf"
+            session="$(sddm_session)" || exit 1
+            write_autologin "User=$USER" "Session=$session" "Relogin=false"
             mkdir -p "$STATE_DIR" && touch "$gate"
             say "on: autologin as $USER into '$session'; hyprlock locks at session start"
             say "test before rebooting:  hyprlock   (must show the lock screen and unlock)"
             ;;
         off)
-            session="$(sddm_session)"
-            sudo test -f "$conf" && sudo cp "$conf" "$conf.bak-$stamp"
-            printf '[Autologin]\nSession=%s\n' "$session" | sudo tee "$conf" >/dev/null \
-                || die "could not write $conf"
+            session="$(sddm_session)" || exit 1
+            write_autologin "Session=$session"
             rm -f "$gate"
             say "off: the SDDM greeter is the login screen again"
             ;;
@@ -273,15 +293,23 @@ apply_repo_config() {
 apply_theme() {
     local ts="$HOME/.local/bin/theme-switch"
     [[ -x "$ts" ]] || { say "theme-switch not present yet: skipped"; return 0; }
-    if "$ts" --seed >/dev/null; then say "theme files generated"
-    else warn "theme-switch --seed failed"; fi
+    local colors="${STATE_DIR%/*}/quickshell/resolved-colors.json" before
+    before="$(cat "$colors" 2>/dev/null)"
+    "$ts" --seed >/dev/null || { warn "theme-switch --seed failed"; return 1; }
+    say "theme files generated"
+    # The current theme's colors changed: the seed leaves out what only a real
+    # switch does (wallpaper, open terminals, GTK, login screen).
+    if [[ -n "$before" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" && "$before" != "$(cat "$colors")" ]]; then
+        "$ts" "$(cat "$STATE_DIR/theme")" >/dev/null || { warn "theme-switch failed"; return 1; }
+        say "new theme colors applied"
+    fi
 }
 
 # EasyEffects reads presets from its own data dir. The live file is a link to
 # the tracked one, so a preset edited in the app shows up in `dotfiles status`.
 apply_easyeffects() {
     is_laptop || return 0
-    local src dst_dir="${XDG_DATA_HOME:-$HOME/.local/share}/easyeffects/output" dst name
+    local src dst_dir="${XDG_DATA_HOME:-$HOME/.local/share}/easyeffects/output" dst name rc=0
     for src in "$DOT_DIR/easyeffects/"*.json; do
         [[ -f "$src" ]] || continue
         name="${src##*/}"
@@ -291,13 +319,17 @@ apply_easyeffects() {
             continue
         fi
         if [[ -e "$dst" && ! -L "$dst" ]] && ! cmp -s "$src" "$dst"; then
-            mkdir -p "$STATE_DIR/backup"
-            cp "$dst" "$STATE_DIR/backup/$name.$(date +%Y%m%d-%H%M%S)"
+            if ! mkdir -p "$STATE_DIR/backup" || ! cp "$dst" "$STATE_DIR/backup/$name.$(date +%Y%m%d-%H%M%S)"; then
+                warn "EasyEffects preset '$name' differs from the repo copy and could not be backed up: left alone"
+                rc=1
+                continue
+            fi
             warn "EasyEffects preset '$name' differed from the repo copy: old file saved in $STATE_DIR/backup"
         fi
-        ln -sfn "$src" "$dst"
-        say "linked EasyEffects preset: $name"
+        if ln -sfn "$src" "$dst"; then say "linked EasyEffects preset: $name"
+        else warn "could not link EasyEffects preset '$name'"; rc=1; fi
     done
+    return "$rc"
 }
 
 apply_laptop_tools() {
@@ -325,7 +357,7 @@ apply_update_timer() {
 apply_report_packages() {
     have pacman || return 0
     local missing
-    mapfile -t missing < <(missing_packages)
+    find_missing || return 0
     if (( ${#missing[@]} )); then
         warn "listed but not installed: ${missing[*]}"
         warn "  run: dots packages"
@@ -339,9 +371,10 @@ apply_report_system() {
 }
 
 # Only what is needed: QuickShell follows edits to its own files by itself,
-# but after an update it starts clean.
+# but after an update it starts clean. Nothing pulled: nothing to reload.
 apply_reload() {
-    if [[ "${1:-}" != --keep-shell ]] && systemctl --user is-active --quiet quickshell 2>/dev/null; then
+    [[ "${1:-}" != --keep-shell ]] || return 0
+    if systemctl --user is-active --quiet quickshell 2>/dev/null; then
         systemctl --user restart quickshell && say "restarted quickshell"
     fi
     if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && have hyprctl; then
@@ -351,16 +384,18 @@ apply_reload() {
 
 cmd_apply() {
     section "Apply"
+    local rc=0
     mkdir -p "$STATE_DIR"
     apply_repo_config
-    apply_theme
-    apply_easyeffects
+    apply_theme || rc=1
+    apply_easyeffects || rc=1
     apply_laptop_tools
     systemctl --user daemon-reload 2>/dev/null || true
     apply_update_timer
     apply_report_packages
     apply_report_system
     apply_reload "${1:-}"
+    return "$rc"
 }
 
 # -----------------------------------------------------------------------------
@@ -403,14 +438,15 @@ cmd_update() {
 }
 
 cmd_setup() {
-    cmd_packages || warn "some packages failed; continuing"
-    cmd_system || warn "system package not installed; continuing"
-    cmd_apply
+    local failed=()
+    cmd_packages || failed+=(packages)
+    cmd_system || failed+=(system)
+    cmd_apply || failed+=(apply)
     if [[ -e "$DNS_CHOICE" ]]; then
         section "DNS"
         say "left alone (chosen on this machine: $(cat "$DNS_CHOICE"))"
     else
-        cmd_dns "$DNS_DEFAULT" || warn "DNS setup incomplete"
+        cmd_dns "$DNS_DEFAULT" || failed+=(dns)
     fi
     section "Per machine, once"
     say "gh auth login                 git credentials for GitHub"
@@ -418,6 +454,14 @@ cmd_setup() {
     say "dots autologin on             optional: hyprlock as the login screen"
     say "dots agent [--enable-voice]   optional: local AI agent (also --no-voice)"
     say "music panel                   spotify-connect.py login, then: spotify-connect.py reader"
+
+    section "Result"
+    if (( ${#failed[@]} )); then
+        warn "incomplete, see above: ${failed[*]}"
+        warn "  repeat one with: dots <name>"
+        return 1
+    fi
+    say "complete"
 }
 
 # -----------------------------------------------------------------------------
@@ -449,8 +493,8 @@ cmd_doctor() {
 
     section "Packages"
     if have pacman; then
-        mapfile -t missing < <(missing_packages)
-        if (( ${#missing[@]} )); then bad "not installed: ${missing[*]}"; else say "all listed packages installed"; fi
+        if ! find_missing; then bad "packages not checked"
+        elif (( ${#missing[@]} )); then bad "not installed: ${missing[*]}"; else say "all listed packages installed"; fi
         if system_current; then say "dotfiles-system: $(pacman -Q dotfiles-system | cut -d' ' -f2), matches the repo"
         else bad "dotfiles-system missing or older than the repo (dots system)"; fi
     else
@@ -466,8 +510,8 @@ cmd_doctor() {
             bad "version '${v:-unknown}' is older than $HYPR_MIN: the Lua config will not load"
         fi
         if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-            v="$(hyprctl configerrors 2>/dev/null)"
-            if [[ -z "${v//[[:space:]]/}" || "$v" == "no errors" ]]; then say "config: no errors"
+            if ! v="$(hyprctl configerrors 2>/dev/null)"; then bad "hyprctl does not answer: config not checked"
+            elif [[ -z "${v//[[:space:]]/}" || "$v" == "no errors" ]]; then say "config: no errors"
             else bad "config errors: $v"; fi
         fi
     else
@@ -476,8 +520,9 @@ cmd_doctor() {
 
     section "Session units"
     if systemctl --user is-system-running >/dev/null 2>&1 || [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
-        v="$(systemctl --user list-units --failed --plain --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
-        if [[ -n "${v// /}" ]]; then bad "failed user units: $v"; else say "no failed user units"; fi
+        if ! v="$(systemctl --user list-units --failed --plain --no-legend 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"; then
+            bad "systemctl --user does not answer: units not checked"
+        elif [[ -n "${v// /}" ]]; then bad "failed user units: $v"; else say "no failed user units"; fi
     fi
 
     section "Login"

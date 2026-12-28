@@ -4,7 +4,7 @@ import "../../../globals"
 import "../../../globals/util.js" as Util
 import "../../controls"
 
-// Battery, power mode, idle times, Gaming / Stay awake, GPU restart (laptops
+// Battery, power mode, idle times, Gaming / Stay awake / Preserve (charge limit), GPU restart (laptops
 // with a switchable MUX).
 Column {
     id: battRoot
@@ -35,7 +35,7 @@ Column {
         id: tiles
         width: parent.width
         spacing: Config.gapItem
-        readonly property real cell: (width - spacing) / 2
+        readonly property real cell: Power.canPreserve ? (width - 2 * spacing) / 3 : (width - spacing) / 2
         ToggleTile {
             width: tiles.cell
             active: Power.gaming
@@ -49,6 +49,14 @@ Column {
             glyph: Power.stayAwake ? "󰅶" : "󰾪"
             label: "Awake"
             onClicked: Power.stayAwake = !Power.stayAwake
+        }
+        ToggleTile {
+            visible: Power.canPreserve
+            width: tiles.cell
+            active: Power.preserve
+            glyph: "󱈏"
+            label: "Preserve"
+            onClicked: Power.setPreserve(!Power.preserve)
         }
     }
 

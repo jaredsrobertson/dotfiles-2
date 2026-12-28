@@ -8,10 +8,10 @@
 -- Read on every config load, like transparency.lua, so a reload or a login
 -- always lands in the right mode. power-mode.sh writes the state, then runs
 -- `hyprctl reload` only when the config side changes (to/from Low Power,
--- gaming on/off).
+-- gaming on/off, panel rate).
 --
---   lowPower()   true in Low Power. hosts/laptop.lua picks the panel mode
---                from it (60 Hz vs highest refresh).
+--   panelHz()    laptop panel: 60 in Low Power, 120 in Balanced on battery (when
+--                power-mode.sh found that the panel offers it), else nil = highest
 --   animScale()  animation speed factor; < 1 = faster. Used by appearance.lua.
 --   apply()      Low Power: blur + shadows off (after transparency.lua).
 --                Gaming: tearing for fullscreen windows.
@@ -22,6 +22,7 @@ local M = {}
 
 local MODE_FILE   = (os.getenv("HOME") or "") .. "/.local/state/quickshell/power-mode"
 local GAMING_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/gaming-mode"
+local PANEL_FILE  = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/panel-hz"
 local MODES       = { low = true, balanced = true, max = true }
 
 function M.mode()
@@ -39,8 +40,13 @@ function M.gaming()
     return true
 end
 
-function M.lowPower()
-    return M.mode() == "low"
+function M.panelHz()
+    if M.mode() == "low" then return 60 end
+    local f = io.open(PANEL_FILE, "r")
+    if not f then return nil end
+    local hz = f:read("*n")
+    f:close()
+    return hz
 end
 
 function M.animScale()

@@ -47,6 +47,7 @@ Item {
 
     property int _spotifyGen: 0
     property int _ytGen: 0
+    property int _queueGen: 0
 
     // Open playlist filter
     property string playlistFilter: ""
@@ -259,8 +260,10 @@ Item {
     function loadMore() { if (hasMore && !loadingTracks) loadTracks() }
 
     function loadQueue() {
+        let gen = ++_queueGen;
         queueLoading = true;
         MusicDaemon.request("queue", { limit: 50 }, function(d, err) {
+            if (gen !== root._queueGen) return;
             root.queueLoading = false;
             if (err || !d) return;
             root.fill(queueModel, d.tracks);

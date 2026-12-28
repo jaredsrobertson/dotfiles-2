@@ -296,9 +296,12 @@ await_wallpaper() {
 # cross-fades (same shapes, new colors) within the same commit.
 # ---------------------------------------------------------------------------
 
+# Unchanged files stay as they are: replacing one makes its reader reload.
 commit_staged_files() {
-    mv "$RESOLVED_COLORS.tmp" "$RESOLVED_COLORS"   # QuickShell FileView
-    mv "$HYPR_COLORS.tmp" "$HYPR_COLORS"           # Hyprland inotify reload
+    local f
+    for f in "$RESOLVED_COLORS" "$HYPR_COLORS"; do  # QuickShell FileView, Hyprland inotify
+        if cmp -s "$f.tmp" "$f"; then rm -f "$f.tmp"; else mv "$f.tmp" "$f"; fi
+    done
 }
 
 commit_switch() {
@@ -399,10 +402,10 @@ update_login_screen() {
     sddm_conf=$(mktemp)
     generate_sddm_conf "$sddm_conf"
 
-    sudo -n "$greeter_script" < "$sddm_conf" 2>/dev/null || log_error "sudo update-greeter failed"
+    if sudo -n "$greeter_script" < "$sddm_conf" 2>/dev/null; then log "Updated login screen"
+    else log_error "sudo update-greeter failed"; fi
 
     rm -f "$sddm_conf"
-    log "Updated login screen"
 }
 
 

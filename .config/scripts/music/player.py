@@ -68,6 +68,7 @@ class Player:
         self.remote = None              # Connect device playing elsewhere: {"id", "name", ...}
         self._loading = None            # {"prev": uri, "until": t} after a play request
         self._spotify_queue = []        # uris of the last Spotify queue sent to the panel
+        self._queue_seq = 0
         self._liked = Capped(TRACK_CACHE)   # track uri -> bool (None while asking)
         self._links = Capped(TRACK_CACHE)   # track uri -> {"artists": [...], "album": {...}}
         self._transfer_until = 0        # after a device switch: trust it, poll fast
@@ -352,11 +353,12 @@ class Player:
     # ── commands: queue ──────────────────────────────────────────────────
 
     def queue(self, limit=50):
+        self._queue_seq = seq = self._queue_seq + 1
         backend = self._backend()
         q = backend.queue(limit)
         if q is None:
             return {"tracks": [], "total": 0, "reorder": False}
-        if backend is not self._yt:
+        if backend is not self._yt and seq == self._queue_seq:      # not a late answer
             self._spotify_queue = [t["uri"] for t in q["tracks"]]
         return q
 

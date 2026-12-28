@@ -41,7 +41,7 @@ Only the `dotfiles-system` package (`.config/dotfiles/system/`), installed by pa
 - `/etc/modprobe.d/legion-on-demand.conf`
 - SDDM greeter: `/etc/sddm.conf.d/10-hyprland.conf`, theme `/usr/share/sddm/themes/hypr-greeter/`, and the Hyprland config the greeter runs in (`/var/lib/sddm/.config/hypr/`)
 
-`pacman -R dotfiles-system` removes all of it. Nothing in `$HOME` is ever run as root.
+`pacman -R dotfiles-system` removes these files. Run `dots dns off` and `dots autologin off` first. What the helpers and `dots` wrote later belongs to no package and stays: `/etc/sddm.conf`, `/etc/NetworkManager/conf.d/dotfiles-dns.conf`, the `/etc/resolv.conf` link and the greeter's `theme.conf`. Nothing in `$HOME` is ever run as root.
 
 DNS is one system-wide choice, AdGuard by default: `dots dns <provider>` and the DNS picker on the Wi-Fi page set the same thing (`/usr/lib/dotfiles/set-dns` writes `/etc/systemd/resolved.conf.d/dotfiles-dns.conf`). `auto` hands DNS back to each network, which some public Wi-Fi login pages need. The choice is remembered per machine.
 

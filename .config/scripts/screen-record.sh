@@ -8,35 +8,36 @@
 # =============================================================================
 
 RECORDING_DIR="$HOME/Videos/Recordings"
-PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/gpu-screen-recorder.pid"
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/gpu-screen-recorder.pid"     # pid, then the output file
 
 mkdir -p "$RECORDING_DIR"
 
+# False when nothing was being recorded.
 stop_recording() {
-    if [[ -f "$PIDFILE" ]]; then
-        local pid
-        pid=$(cat "$PIDFILE")
-        if kill -0 "$pid" 2>/dev/null; then
-            kill -INT "$pid"
-            # Wait for the process to finish writing
-            for _ in {1..20}; do
-                kill -0 "$pid" 2>/dev/null || break
-                sleep 0.1
-            done
-            # Escalate if still alive
-            if kill -0 "$pid" 2>/dev/null; then
-                kill -TERM "$pid" 2>/dev/null
-                sleep 1
-                kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
-            fi
-            rm -f "$PIDFILE"
-            notify-send --app-name="Recording" -t 3000 \
-                "󰻃 Recording saved" "$RECORDING_DIR"
-            return 0
+    [[ -f "$PIDFILE" ]] || return 1
+    local pid file clean=false
+    { read -r pid; read -r file; } < "$PIDFILE"
+    if kill -INT "$pid" 2>/dev/null; then
+        # It writes the index of the file now; a long recording needs a while.
+        for _ in {1..100}; do
+            kill -0 "$pid" 2>/dev/null || { clean=true; break; }
+            sleep 0.1
+        done
+        if ! $clean; then
+            kill -TERM "$pid" 2>/dev/null
+            sleep 1
+            kill -KILL "$pid" 2>/dev/null
         fi
-        rm -f "$PIDFILE"
     fi
-    return 1
+    rm -f "$PIDFILE"
+
+    if $clean && [[ -s "$file" ]]; then
+        notify-send --app-name="Recording" -t 3000 "󰻃 Recording saved" "$file"
+    elif [[ -s "$file" ]]; then
+        notify-send --app-name="Recording" -u critical "Recording ended early" "It may not play: $file"
+    else
+        notify-send --app-name="Recording" -u critical "Recording failed" "No file was written"
+    fi
 }
 
 # If already recording, stop regardless of mode
@@ -52,7 +53,7 @@ start() {
     local what="$1" pid; shift
     gpu-screen-recorder "$@" -f 60 -a default_output -o "$FILEPATH" &
     pid=$!
-    echo "$pid" > "$PIDFILE"
+    printf '%s\n' "$pid" "$FILEPATH" > "$PIDFILE"
     disown
     # Bad options or no encoder: it exits at once.
     sleep 0.5

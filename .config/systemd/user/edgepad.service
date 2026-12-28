@@ -6,6 +6,7 @@ Description=edgepad touchpad edge gesture daemon
 Documentation=https://github.com/assembledev/edgepad
 PartOf=graphical-session.target
 After=graphical-session.target
+ConditionPathExists=%h/.local/bin/edgepad
 
 [Service]
 Type=notify

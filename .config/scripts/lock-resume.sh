@@ -19,7 +19,7 @@ wake_on_input() {
     hyprctl eval "hl.config({ misc = { mouse_move_enables_dpms = $1, key_press_enables_dpms = $1 } })" >/dev/null 2>&1
 }
 
-# Start hyprlock; true once it holds the lock. It loads first and locks then,
+# Start hyprlock; true once it holds the lock (or after 4 s), false if it died. It loads first and locks then,
 # so its first frame follows at once.
 start_locker() {
     : > "$LOG"
@@ -30,6 +30,8 @@ start_locker() {
         grep -q "onLockLocked" "$LOG" && { sleep 0.3; return 0; }
         (( i < 20 )) || pgrep -x hyprlock >/dev/null || return 1
     done
+    # Running but silent: not a failure, a second locker beside it would not help.
+    logger -t lock-resume "hyprlock did not report the lock within 4 s"
 }
 
 case "${1:-}" in

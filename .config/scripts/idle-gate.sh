@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# idle-gate.sh — Home/Away idle profiles + charge limit while the screen is off
+# idle-gate.sh — Home/Away idle profiles
 #
 # hypridle.conf has fixed listeners for BOTH profiles; each one runs through
 # this gate, which only lets the matching profile's action through:
@@ -10,15 +10,15 @@
 #   idle-gate.sh dim     <home|away>    brightness.sh dim, remembers it did
 #   idle-gate.sh undim                  restore brightness only if dimmed
 #   idle-gate.sh lock    <home|away>    loginctl lock-session
-#   idle-gate.sh off     <home|away>    lock, then screen off (+ charge limit on
-#                                       AC). Locks again even after `lock`: the
-#                                       profile may have changed since, and the
-#                                       other profile's lock step was skipped
+#   idle-gate.sh off     <home|away>    lock, then screen off. Locks again even
+#                                       after `lock`: the profile may have changed
+#                                       since, and the other profile's lock step
+#                                       was skipped
 #   idle-gate.sh lockoff <home|away>    the same, where it is also the lock step
-#   idle-gate.sh on                     screen on  (+ charge limit off)
+#   idle-gate.sh on                     screen on
 #   idle-gate.sh suspend <home|away>    systemctl suspend
-#   idle-gate.sh sleep                  before suspend: charge limit on AC
-#   idle-gate.sh wake                   after resume:   charge limit off
+#   idle-gate.sh sleep                  before suspend: forget the idle screen-off
+#   idle-gate.sh wake                   after resume: set the saved charge limit again
 #   idle-gate.sh trust                  toggle trust for the current Wi-Fi
 #   idle-gate.sh status                 key=value lines for QuickShell: profile,
 #                                       wifi, trusted, and the current profile's
@@ -31,10 +31,6 @@
 # file — the dotfiles repo is public. Ethernet is never trusted.
 #
 # Desktop (no battery) counts as AC, so a trusted Wi-Fi gives it Home too.
-#
-# Charge limit = Lenovo conservation mode via power-helper (sudo -n). Set when
-# the display goes off while on AC (idle screen-off, lid close, suspend),
-# cleared when it comes back, so overnight charging stops at the cap.
 # =============================================================================
 
 set -u
@@ -45,13 +41,13 @@ RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 DIM_MARK="$RUN_DIR/idle-dimmed"
 OFF_MARK="$RUN_DIR/idle-screen-off"
 
-# AC = a Mains supply online, or no system battery at all (desktop).
+# AC = a charger online (USB = over USB-C), or no system battery at all (desktop).
 # Peripheral batteries (mouse, controller) have scope=Device and don't count.
 on_ac() {
     local s battery=false
     for s in /sys/class/power_supply/*; do
         case "$(cat "$s/type" 2>/dev/null)" in
-            Mains)   [[ "$(cat "$s/online" 2>/dev/null)" == 1 ]] && return 0 ;;
+            Mains|USB) [[ "$(cat "$s/scope" 2>/dev/null)" != Device && "$(cat "$s/online" 2>/dev/null)" == 1 ]] && return 0 ;;
             Battery) [[ "$(cat "$s/scope" 2>/dev/null)" == Device ]] || battery=true ;;
         esac
     done
@@ -72,16 +68,7 @@ profile() { on_ac && trusted && echo home || echo away; }
 
 is() { [[ "$(profile)" == "$1" ]]; }
 
-# Charge limit is an ideapad/Legion feature. Without the control file (any
-# other machine) or the helper, skip the sudo call so it doesn't log a failed
-# auth every idle step.
-charge_limit() {
-    [[ -e /sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode ]] || return 0
-    [[ -x /usr/lib/dotfiles/power-helper ]] || return 0
-    sudo -n /usr/lib/dotfiles/power-helper conservation "$1" >/dev/null 2>&1
-}
-
-screen_off() { "$S/dpms.sh" off; touch "$OFF_MARK"; on_ac && charge_limit 1; }
+screen_off() { "$S/dpms.sh" off; touch "$OFF_MARK"; }
 
 toggle_trust() {
     local u; u="$(wifi_uuid)"
@@ -100,11 +87,11 @@ case "${1:-}" in
     undim)   [[ -e "$DIM_MARK" ]] && { rm -f "$DIM_MARK"; "$S/brightness.sh" restore; } ;;
     lock)    is "${2:-}" && loginctl lock-session ;;
     off|lockoff) is "${2:-}" && { loginctl lock-session; sleep 1; screen_off; } ;;
-    on)      [[ -e "$OFF_MARK" ]] && { rm -f "$OFF_MARK"; "$S/dpms.sh" on; charge_limit 0; } ;;
+    on)      [[ -e "$OFF_MARK" ]] && { rm -f "$OFF_MARK"; "$S/dpms.sh" on; } ;;
     suspend) is "${2:-}" && systemctl suspend ;;
     # The panel is lock-resume.sh's from here: `on` must not light it on wake-up
-    sleep)   rm -f "$OFF_MARK"; on_ac && charge_limit 1 ;;
-    wake)    charge_limit 0 ;;
+    sleep)   rm -f "$OFF_MARK" ;;
+    wake)    "$S/power-mode.sh" charge apply ;;
     trust)   toggle_trust ;;
     status)
         p="$(profile)"

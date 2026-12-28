@@ -38,14 +38,15 @@ end
 -- EDID. Scale is a user preference, so it stays explicit.
 -- The connector name depends on the MUX: eDP-1 on NVIDIA (Discrete), eDP-2 on
 -- Intel (Hybrid). Same panel, so the same rule for both.
+local hz = require("power").panelHz()
 for _, output in ipairs({ "eDP-1", "eDP-2" }) do
     hl.monitor({
         output   = output,
         -- `highrr` = highest refresh at the best resolution. Plain `preferred`
         -- picks the EDID preferred-mode flag, which on this panel is 60Hz.
-        -- Low Power (hypr/power.lua): 60 Hz, named explicitly. "preferred"
-        -- is not 60 Hz on this panel once Intel drives it (Hybrid).
-        mode     = require("power").lowPower() and "2560x1600@60" or "highrr",
+        -- Lower rates (hypr/power.lua) are named explicitly: "preferred" is
+        -- not 60 Hz on this panel once Intel drives it (Hybrid).
+        mode     = hz and ("2560x1600@%d"):format(hz) or "highrr",
         position = "auto",
         scale    = 1.33,
     })

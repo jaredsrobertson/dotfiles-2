@@ -12,10 +12,13 @@ import "util.js" as Util
 //   Power.setMode("low" | "balanced" | "max")
 //   Power.setGaming(true | false)
 //   Power.stayAwake = true          (IdleInhibitor in Bar.qml)
+//   Power.setPreserve(true | false) charge limit; on unless switched off here
 //   Power.restartGpu()              reboot into the other MUX mode
 //   Power.toggleTrust()             trust / untrust the current Wi-Fi (Home idle)
 //
-// Unplug rule: Stay awake off; Gaming off; Max Power -> Balanced.
+// Unplug rule: Stay awake off; Gaming off; Max Power -> Balanced. At once,
+// except during Gaming: then only after unplugGrace, so a cable that is out for
+// a moment changes nothing. Low Power stays.
 // Plug-in rule: Low Power -> Balanced.
 Singleton {
     id: root
@@ -26,10 +29,13 @@ Singleton {
     readonly property int batteryLow: ({ max: 35, balanced: 25 })[mode] || 20
     readonly property int batteryCritical: ({ max: 20, balanced: 15 })[mode] || 10
     property bool gaming: false
+    property bool preserve: false        // charge limit on
+    property bool canPreserve: false     // Lenovo conservation mode present
     property bool stayAwake: false       // session only, not persisted
     property string mux: ""              // hybrid | discrete
     property bool muxSwitchable: false   // LenovoLegionLinux loaded
     property bool busy: false
+    readonly property int unplugGrace: 30000    // ms Gaming outlives the charger
 
     // Idle profile (scripts/idle-gate.sh): "home" = AC + trusted Wi-Fi
     property string idleProfile: "away"
@@ -42,16 +48,31 @@ Singleton {
     readonly property string script: Config.scriptsDir + "/power-mode.sh"
 
     function setMode(m) {
-        if (busy || (m === mode && !gaming)) return;
+        if (busy) return;                    // the current mode again: retry it
+        if (grace.running) { grace.stop(); stayAwake = false; }
         mode = m; gaming = false;            // optimistic; status re-read after
         run([script, m]);
     }
 
     function setGaming(on) {
         if (busy || on === gaming) return;
+        if (!on && grace.running) { unplug(); return; }     // on battery: no reason to wait
         gaming = on;
         if (on) mode = "max";
         run([script, on ? "gaming-on" : "gaming-off"]);
+    }
+
+    function setPreserve(on) {
+        if (busy) return;
+        preserve = on;
+        run([script, "charge", on ? "preserve" : "full"]);
+    }
+
+    function unplug() {
+        grace.stop();
+        stayAwake = false;
+        gaming = false;
+        run([script, "unplugged"]);
     }
 
     function restartGpu() {
@@ -67,6 +88,7 @@ Singleton {
 
     function refresh() { readStatus.running = true; readIdle.running = true; }
 
+    // While a command runs, Process keeps the next one and starts it afterwards.
     function run(cmd) {
         busy = true;
         runner.command = cmd;
@@ -75,6 +97,7 @@ Singleton {
 
     Process {
         id: runner
+        onRunningChanged: if (running) root.busy = true      // the one that waited
         onExited: { root.busy = false; root.refresh(); }
     }
 
@@ -88,6 +111,7 @@ Singleton {
                 let k = p[0], v = p[1];
                 if (k === "mode") root.mode = v;
                 else if (k === "gaming") root.gaming = v === "1";
+                else if (k === "charge_limit") { root.canPreserve = v !== ""; root.preserve = v === "1"; }
                 else if (k === "mux") root.mux = v;
                 else if (k === "mux_switchable") root.muxSwitchable = v === "1";
             }
@@ -117,17 +141,18 @@ Singleton {
         onExited: readIdle.running = true
     }
 
+    Timer { id: grace; interval: root.unplugGrace; onTriggered: root.unplug() }
+
     Connections {
         target: UPower
         function onOnBatteryChanged() {
             if (UPower.onBattery) {
-                root.stayAwake = false;
-                if (root.gaming || root.mode === "max") {
-                    root.gaming = false;
-                    root.run([root.script, "unplugged"]);
-                }
-            } else if (root.mode === "low") {
-                root.setMode("balanced");
+                if (root.gaming) grace.restart();
+                else root.unplug();
+            } else {
+                grace.stop();
+                if (root.mode === "low") root.mode = "balanced";
+                root.run([root.script, "plugged"]);
             }
             readIdle.running = true;
         }
