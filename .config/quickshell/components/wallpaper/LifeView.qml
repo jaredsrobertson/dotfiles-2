@@ -91,7 +91,7 @@ Item {
             function show(pose, a, h) {
                 visible = pose !== null && pose.radius * h > 0.5;
                 if (!visible) return;
-                const half = Life.REACH[a.kind] * pose.radius * h * (a.kind === Life.GRAZER ? 1 : a.gene[2]), ratio = root.pixelRatio;
+                const half = Life.reach(a) * pose.radius * h, ratio = root.pixelRatio;
                 const left = Math.floor(pose.x * h - half), top = Math.floor(pose.y * h - half), side = Math.ceil(2 * half) + 1;
                 z = pose.z;                 // near ones in front
                 x = left / ratio; y = top / ratio; width = side / ratio; height = side / ratio;

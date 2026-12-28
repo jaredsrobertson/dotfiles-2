@@ -39,16 +39,25 @@ float melt(float a, float b, float k) {
     return min(a, b) - 0.25 * h * h * k;
 }
 
-// Distance to the outline (x) and to the nucleus (y). While it divides, a grazer
-// is two circles that move apart.
+// An amoeba: distance to the outline (x) and to the nucleus (y)
+vec2 amoeba(vec2 q, float beat) {
+    float angle = atan(q.y, q.x);
+    float skin = 1.0 + body.y * (sin(3.0 * angle + 0.35 * beat) + 0.5 * sin(2.0 * angle - 0.23 * beat));
+    q.x /= body.x;
+    return vec2(length(q) - skin, length(q - vec2(0.12, 0.0)) - 0.34);
+}
+
+// While it divides, a grazer is two amoebas that part along its length, each slowly
+// getting a shape of its own. At split = 1 they are what life.js divide() makes of
+// them, so nothing jumps.
 vec2 grazer(vec2 q) {
-    float angle = atan(q.y, q.x), off = 0.88 * smoothstep(0.0, 1.0, split);
-    float skin = 1.0 + body.y * (1.0 - split) * (sin(3.0 * angle + 0.35 * beat) + 0.5 * sin(2.0 * angle - 0.23 * beat));
-    q.x /= mix(body.x, 1.0, split);
-    float core = length(vec2(q.x - 0.12, abs(q.y) - off)) - 0.34;
-    if (split == 0.0) return vec2(length(q) - skin, core);
-    float r = mix(skin, 0.88, smoothstep(0.0, 0.5, split));
-    return vec2(melt(length(q - vec2(0.0, off)), length(q + vec2(0.0, off)), 0.62 - 0.60 * split * split) - r, core);
+    if (split == 0.0) return amoeba(q, beat);
+    float part = smoothstep(0.0, 1.0, split), size = 1.0 - 0.12 * part;
+    vec2 off = vec2(part * body.x, 0.0), early = vec2(smoothstep(0.0, 0.75, split) * body.x, 0.0);
+    float front = amoeba((q - off) / size, beat + 4.0 * part).x, back = amoeba((q + off) / size, beat - 4.0 * part).x;
+    // The nucleus parts first
+    float core = melt(amoeba((q - early) / size, beat).y, amoeba((q + early) / size, beat).y, 0.01 + 0.5 * early.x * (1.0 - early.x / body.x));
+    return size * vec2(melt(front, back, 0.01 + 1.7 * part * (1.0 - split)), core);
 }
 
 // Outline and nucleus. Slowly squished, quickly stretched.

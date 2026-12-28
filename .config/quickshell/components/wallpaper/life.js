@@ -11,7 +11,7 @@
 
 const STEP = 0.1;
 const REGROW = [15, 45];            // plankton comes back after
-const SPLIT = 9, FADE = 4, SWALLOW = 1.6;
+const SPLIT = 12, FADE = 4, SWALLOW = 1.6;
 const CHASE = 8, REST = 30;         // hunters: give up after, then pause
 const DRIFT = 0.14;                 // how much offspring differs
 const GRAZER = 0, SWIMMER = 1, HUNTER = 2;      // same numbers as in life.py and life.frag
@@ -22,13 +22,14 @@ const KINDS = [
     { sense: 0.20, food: 0.085, burn: 0.0046, cruise: 0.018, dash: 0.048, turn: 1.6, life: [500, 1000], few: 3, wait: 8, spare: 4, meal: 0.40 },
     { sense: 0.45, burn: 0.0024, cruise: 0.017, dash: 0.066, turn: 1.3, life: [1200, 2400], few: 1, wait: 45, room: 3 },
 ];
-const REACH = [2.1, 1.7, 2.3];      // half the square an animal is drawn in, radii; not grazers: times length
+const REACH = [1.4, 1.7, 2.3];      // half the square an animal is drawn in, lengths
 const SLOTS = 44;                   // animals at once, those fading out included
 
 function clamp(v, low, high) { return v < low ? low : v > high ? high : v; }
 function near(z) { return 0.40 + 1.10 * z; }        // how large things look at a depth
 function dist(ax, ay, bx, by) { return Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
 function radius(a) { return a.gene[0] * near(a.z) * (a.kind === HUNTER ? 1 : 0.8 + 0.25 * clamp(a.energy, 0, 1)); }
+function reach(a) { return a.split ? 2.3 * Math.max(1, a.gene[2]) : REACH[a.kind] * Math.max(1, a.gene[2]); }
 function mouth(a) { return 1.9 * a.gene[2] * radius(a); }        // of a hunter, from its middle
 
 // Random numbers of its own: the same design always lives the same life
@@ -41,7 +42,7 @@ function chance(w) {
 function between(w, low, high) { return low + (high - low) * chance(w); }
 
 function animal(w, kind, x, y, z, gene) {
-    return { kind: kind, x: x, y: y, z: z, angle: between(w, 0, 6.283), gene: gene, energy: 0.5, beat: 0,
+    return { kind: kind, x: x, y: y, z: z, angle: between(w, 0, 6.283), gene: gene, goal: gene, energy: 0.5, beat: 0,
              age: 0, end: between(w, ...KINDS[kind].life), speed: KINDS[kind].cruise,
              seen: 1, gone: 0, split: 0, bend: 0,   // 0..1: faded in, fading out, dividing; curved by a turn
              turn: between(w, -1, 1), aim: z,       // where it drifts to: direction, depth
@@ -99,13 +100,15 @@ function drift(w, p) {
     }
 }
 
-function divide(w, a) {                             // grazers: one becomes two
-    const side = a.angle + Math.PI / 2, off = 0.88 * radius(a), energy = a.energy / 2;
-    const b = animal(w, a.kind, a.x - Math.cos(side) * off, a.y - Math.sin(side) * off, a.z, child(w, a));
-    b.angle = a.angle - 0.7; b.speed = a.speed; b.beat = a.beat; b.aim = clamp(a.z - 0.2, 0, 1);
-    a.x += Math.cos(side) * off; a.y += Math.sin(side) * off;
-    a.angle += 0.7; a.aim = clamp(a.z + 0.2, 0, 1); a.gene = child(w, a); a.age = 0; a.split = 0;
-    a.energy = b.energy = energy;
+// Grazers: one becomes two. Both start out as life.frag drew them last, and turn
+// into themselves from there.
+function divide(w, a) {
+    const off = radius(a) * a.gene[2], x = Math.cos(a.angle) * off, y = Math.sin(a.angle) * off;
+    const b = animal(w, a.kind, a.x - x, a.y - y, a.z, a.gene.slice());
+    b.goal = child(w, a); a.goal = child(w, a);
+    b.angle = a.angle; b.speed = a.speed; b.beat = a.beat - 4; b.aim = clamp(a.z - 0.2, 0, 1); b.turn = -1;
+    a.x += x; a.y += y; a.beat += 4; a.aim = clamp(a.z + 0.2, 0, 1); a.turn = 1;
+    a.age = 0; a.split = 0; a.energy = b.energy = a.energy / 2;
     remember(a); remember(b);
     w.animals.push(b);
 }
@@ -149,7 +152,7 @@ function graze(w, a, prey, hunters) {
     for (const o of prey) {                         // keep some room
         const d = dist(o.x, o.y, a.x, a.y), min = 1.3 * (radius(o) + radius(a));
         if (o === a || d > min || d < 1e-6 || Math.abs(o.z - a.z) > 0.35) continue;
-        const push = (min - d) / d * 0.6 * STEP;
+        const push = (min - d) / d * 0.6 * Math.min(1, a.age / 8) * STEP;       // gently after dividing
         a.x += (a.x - o.x) * push; a.y += (a.y - o.y) * push;
     }
     return kind.cruise;
@@ -202,6 +205,7 @@ function live(w, a, prey, hunters, count) {
         return;
     }
     if (a.gone) { a.gone += STEP / FADE; a.y += 0.004 * STEP; return; }
+    for (let i = 0; i < 4; i++) a.gene[i] += (a.goal[i] - a.gene[i]) * 0.15 * STEP;     // grows into its own
     a.energy -= kind.burn * (0.6 + 0.4 * a.gene[1]) * STEP;
     if (!a.split && (a.energy <= 0 || a.age > a.end)) { a.gone = 1e-6; return; }
 

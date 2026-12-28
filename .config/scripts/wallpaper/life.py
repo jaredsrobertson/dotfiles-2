@@ -20,7 +20,7 @@ GRAZER, SWIMMER, HUNTER = range(3)       # same numbers as in life.js and life.f
 CROWD = (9, 8, 2)
 LIFE = ((600, 1300), (500, 1000), (1200, 2400))     # seconds
 ROOM = ((11, 15), (9, 13))               # prey of each kind the pond can feed
-REACH = (2.1, 1.7, 2.3)                  # half the square an animal is drawn in, radii; not grazers: times length
+REACH = (1.4, 1.7, 2.3)                  # half the square an animal is drawn in, lengths
 # What a kind is like in one design: size, pace, length, wobble
 GENES = (((0.033, 0.044), (0.85, 1.20), (1.00, 1.30), (0.03, 0.10)),
          ((0.015, 0.020), (0.85, 1.20), (1.40, 1.75), (0.80, 1.20)),
@@ -94,7 +94,7 @@ def _draw(out: np.ndarray, p: dict, a: dict) -> None:
     size, _, length, _ = a["gene"]
     radius = size * _near(a["z"]) * (1 if kind == HUNTER else 0.8 + 0.25 * min(a["energy"], 1))
     tone = min(0.45 + 0.85 * a["z"] if kind == HUNTER else 0.18 + 0.70 * a["z"], 1)
-    half = radius * REACH[kind] * (1 if kind == GRAZER else length) * h
+    half = radius * REACH[kind] * max(1, length) * h
     x0, x1 = max(0, int(a["x"] * h - half)), min(w, int(a["x"] * h + half) + 1)
     y0, y1 = max(0, int(a["y"] * h - half)), min(h, int(a["y"] * h + half) + 1)
     if x0 >= x1 or y0 >= y1:
