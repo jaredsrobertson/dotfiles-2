@@ -19,10 +19,10 @@ const GRAZER = 0, SWIMMER = 1, HUNTER = 2;      // same numbers as in life.py an
 // Prey: food = one plankton, meal = what a hunter gets from it, spare = hunters leave the last ones alone.
 const KINDS = [
     { sense: 0.22, food: 0.085, burn: 0.0042, cruise: 0.015, dash: 0.042, turn: 0.9, life: [600, 1300], few: 3, wait: 8, spare: 5, meal: 0.50 },
-    { sense: 0.20, food: 0.085, burn: 0.0046, cruise: 0.024, dash: 0.052, turn: 1.6, life: [500, 1000], few: 3, wait: 8, spare: 4, meal: 0.40 },
+    { sense: 0.20, food: 0.085, burn: 0.0046, cruise: 0.018, dash: 0.048, turn: 1.6, life: [500, 1000], few: 3, wait: 8, spare: 4, meal: 0.40 },
     { sense: 0.45, burn: 0.0024, cruise: 0.017, dash: 0.066, turn: 1.3, life: [1200, 2400], few: 1, wait: 45, room: 3 },
 ];
-const REACH = [2.1, 4.8, 2.3];      // half the square an animal is drawn in, radii; hunters: times length
+const REACH = [2.1, 1.7, 2.3];      // half the square an animal is drawn in, radii; not grazers: times length
 const SLOTS = 44;                   // animals at once, those fading out included
 
 function clamp(v, low, high) { return v < low ? low : v > high ? high : v; }
@@ -70,6 +70,10 @@ function child(w, a) {
     const kind = w.genes[a.kind];
     return a.gene.map((v, i) => clamp(v * (1 + (chance(w) + chance(w) - 1) * DRIFT), 0.65 * kind[i], 1.5 * kind[i]));
 }
+
+// Swimmers squish slowly and stretch quickly; the stretch pushes them. On average 1.
+function stretch(a, beat) { return 1 + Math.min(0.26 * a.gene[3], 0.35) * Math.sin(beat + 0.5 * Math.sin(beat)); }
+function spurt(beat) { return 0.2 + 2.56 * Math.pow(0.5 + 0.5 * Math.cos(beat - 0.5), 3); }
 
 function steer(a, x, y, rate) {                     // toward a point, never on the spot
     const d = Math.atan2(y - a.y, x - a.x) - a.angle;
@@ -230,9 +234,10 @@ function live(w, a, prey, hunters, count) {
     a.speed += (want - a.speed) * 1.2 * STEP;
     const climb = (a.prey ? 0.15 : 0.05) * STEP;
     a.z = clamp(a.z + clamp(a.aim - a.z, -climb, climb), 0, 1);
-    a.x += Math.cos(a.angle) * a.speed * near(a.z) * STEP;
-    a.y += Math.sin(a.angle) * a.speed * near(a.z) * STEP;
-    a.beat += (1.2 + 70 * a.speed) * STEP;
+    const way = a.speed * near(a.z) * (a.kind === SWIMMER ? spurt(a.beat) : 1) * STEP;
+    a.x += Math.cos(a.angle) * way;
+    a.y += Math.sin(a.angle) * way;
+    a.beat += (a.kind === SWIMMER ? 1 + 45 * a.speed : 1.2 + 70 * a.speed) * STEP;
 }
 
 function step(w) {
@@ -264,7 +269,7 @@ function pose(a, k) {
     const z = mix(a.z0, a.z, k), gone = mix(a.gone0, a.gone, k), turn = a.angle - a.angle0;
     const size = a.gene[0] * near(z) * (a.kind === HUNTER ? 1 : 0.8 + 0.25 * clamp(mix(a.energy0, a.energy, k), 0, 1));
     return { x: mix(a.x0, a.x, k), y: mix(a.y0, a.y, k), z: z, angle: a.angle0 + Math.atan2(Math.sin(turn), Math.cos(turn)) * k,
-             beat: mix(a.beat0, a.beat, k), split: mix(a.split0, a.split, k), bend: mix(a.bend0, a.bend, k),
+             beat: mix(a.beat0, a.beat, k), stretch: a.kind === SWIMMER ? stretch(a, mix(a.beat0, a.beat, k)) : 1, split: mix(a.split0, a.split, k), bend: mix(a.bend0, a.bend, k),
              radius: a.eatenBy ? size * (1 - gone) : size,
              tone: Math.min(1, a.kind === HUNTER ? 0.45 + 0.85 * z : 0.18 + 0.70 * z),
              seen: mix(a.seen0, a.seen, k) * (a.eatenBy ? 1 : 1 - gone) };
