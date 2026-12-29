@@ -17,9 +17,7 @@ M.LARGE = 0.75
 local win = hl.dsp.window
 local function run(dispatcher) return hl.dispatch(dispatcher) end
 
-local function osd(icon, text)
-    run(hl.dsp.exec_cmd("quickshell ipc call shell osdText " .. icon .. " '" .. text .. "'"))
-end
+local osd = require("osd")
 
 -- Hyprland refuses to move, size or pin maximized and fullscreen windows,
 -- without a word on screen.

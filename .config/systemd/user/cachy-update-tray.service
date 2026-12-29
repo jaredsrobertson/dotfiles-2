@@ -9,5 +9,5 @@ After=graphical-session.target quickshell.service
 
 [Service]
 Type=simple
-ExecStartPre=/bin/sh -c 'for i in $(seq 100); do busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1'
+ExecStartPre=/usr/bin/gdbus wait --session --timeout 10 org.kde.StatusNotifierWatcher
 ExecStart=/bin/sh -c 'for c in cachy-update arch-update; do command -v "$c" >/dev/null && exec "$c" --tray; done; exit 1'

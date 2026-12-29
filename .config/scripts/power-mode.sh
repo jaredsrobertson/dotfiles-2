@@ -56,23 +56,8 @@ CHARGE_LIMIT=/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode
 # laptop hardware. No system battery, or helper not installed -> skip quietly
 # instead of logging a failed sudo auth per call.
 POWER_HELPER=/usr/lib/dotfiles/power-helper
-has_battery() {
-    local s
-    for s in /sys/class/power_supply/*; do
-        [[ "$(cat "$s/type" 2>/dev/null)" == Battery && "$(cat "$s/scope" 2>/dev/null)" != Device ]] && return 0
-    done
-    return 1
-}
-on_battery() {
-    local s
-    has_battery || return 1
-    for s in /sys/class/power_supply/*; do
-        # USB: charging over USB-C
-        [[ "$(cat "$s/type" 2>/dev/null)" == @(Mains|USB) && "$(cat "$s/scope" 2>/dev/null)" != Device \
-            && "$(cat "$s/online" 2>/dev/null)" == 1 ]] && return 1
-    done
-    return 0
-}
+# shellcheck source=power-source.sh
+source "$HOME/.config/scripts/power-source.sh"
 helper() {
     [[ -x "$POWER_HELPER" ]] && has_battery || return 0
     sudo -n "$POWER_HELPER" "$@" >/dev/null 2>&1 || logger -t power-mode "failed: power-helper $*"

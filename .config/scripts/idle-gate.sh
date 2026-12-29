@@ -41,32 +41,22 @@ RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 DIM_MARK="$RUN_DIR/idle-dimmed"
 OFF_MARK="$RUN_DIR/idle-screen-off"
 
-# AC = a charger online (USB = over USB-C), or no system battery at all (desktop).
-# Peripheral batteries (mouse, controller) have scope=Device and don't count.
-on_ac() {
-    local s battery=false
-    for s in /sys/class/power_supply/*; do
-        case "$(cat "$s/type" 2>/dev/null)" in
-            Mains|USB) [[ "$(cat "$s/scope" 2>/dev/null)" != Device && "$(cat "$s/online" 2>/dev/null)" == 1 ]] && return 0 ;;
-            Battery) [[ "$(cat "$s/scope" 2>/dev/null)" == Device ]] || battery=true ;;
-        esac
-    done
-    ! $battery
-}
+# shellcheck source=power-source.sh
+source "$S/power-source.sh"        # on_battery: never on a desktop
 
 wifi_uuid() {
     nmcli -t -f UUID,TYPE connection show --active 2>/dev/null \
         | awk -F: '$2 == "802-11-wireless" { print $1; exit }'
 }
 
-trusted() {
-    local u; u="$(wifi_uuid)"
+trusted() {  # <uuid>
+    local u="$1"
     [[ -n "$u" && -f "$TRUST_FILE" ]] && grep -qx -- "$u" "$TRUST_FILE"
 }
 
-profile() { on_ac && trusted && echo home || echo away; }
+profile() { ! on_battery && trusted "$1" && echo home || echo away; }  # <uuid>
 
-is() { [[ "$(profile)" == "$1" ]]; }
+is() { [[ "$(profile "$(wifi_uuid)")" == "$1" ]]; }
 
 screen_off() { "$S/dpms.sh" off; touch "$OFF_MARK"; }
 
@@ -94,7 +84,8 @@ case "${1:-}" in
     wake)    "$S/power-mode.sh" charge apply ;;
     trust)   toggle_trust ;;
     status)
-        p="$(profile)"
+        uuid="$(wifi_uuid)"
+        p="$(profile "$uuid")"
         echo "profile=$p"
         # timeout of the listener whose action is `idle-gate.sh <step> <profile>`
         awk -v p="$p" '
@@ -102,8 +93,8 @@ case "${1:-}" in
             /idle-gate\.sh (lock|lockoff) / && $NF == p { print "lock=" t }
             /idle-gate\.sh suspend /        && $NF == p { print "suspend=" t }
         ' "$HOME/.config/hypr/hypridle.conf" 2>/dev/null
-        [[ -n "$(wifi_uuid)" ]] && echo "wifi=1" || echo "wifi=0"
-        trusted && echo "trusted=1" || echo "trusted=0"
+        [[ -n "$uuid" ]] && echo "wifi=1" || echo "wifi=0"
+        trusted "$uuid" && echo "trusted=1" || echo "trusted=0"
         ;;
     *) echo "usage: idle-gate.sh dim|lock|off|lockoff|suspend <home|away> | undim|on|sleep|wake|trust|status" >&2; exit 2 ;;
 esac

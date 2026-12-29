@@ -1,10 +1,11 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
-// Window transparency and wallpaper mode. The scripts own the state files
-// (keybinds use them too); this follows the files and runs the scripts.
+// Window transparency (hypr/transparency.lua) and wallpaper mode (wallpaper.sh).
+// Those own the state files, and the keybinds use them too; this follows the files.
 //
 //   Appearance.transparency         solid | blur | glass
 //   Appearance.wallpaper            solid | generated (still frame) | animated
@@ -32,8 +33,7 @@ Singleton {
 
     function cycleTransparency() {
         transparency = _next[transparency] || "blur";      // shown at once
-        transparencyProc.command = [Config.scriptsDir + "/transparency-toggle.sh", "global", transparency];
-        transparencyProc.running = true;
+        Hyprland.dispatch("function() require('transparency').set('" + transparency + "') end");
     }
 
     function cycleWallpaper() { _setWallpaper(_nextWallpaper[wallpaper]) }
@@ -55,7 +55,6 @@ Singleton {
     // mid-write) keeps the previous value. The reload after each script run
     // covers a file that did not exist when the watch was set up.
     FileView {
-        id: transparencyFile
         path: Config.stateDir + "/transparency-mode"
         blockLoading: true
         watchChanges: true
@@ -63,7 +62,6 @@ Singleton {
         onFileChanged: reload()
         onLoaded: { let v = text().trim(); if (v) root.transparency = v; }
     }
-    Process { id: transparencyProc; onExited: transparencyFile.reload() }
 
     FileView {
         id: wallpaperFile

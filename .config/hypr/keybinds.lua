@@ -47,6 +47,7 @@ local function qs(name) return hl.dsp.global("shell:" .. name) end
 
 -- Actions with more than one step (windows.lua)
 local windows = require("windows")
+local transparency = require("transparency")
 
 local DIRECTIONS = { "left", "right", "up", "down" }
 
@@ -138,7 +139,7 @@ end
 
 bind(MOD .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), "Next / previous workspace", nil, "Super + Scroll")
 bind(MOD .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
-bind(MOD .. " + D",          exec(S .. "empty-workspace.sh"),                    "Next empty workspace")
+bind(MOD .. " + D",          hl.dsp.focus({ workspace = "empty" }),          "First empty workspace")
 bind(MOD .. " + TAB",        exec(S .. "overview.sh"),                           "Overview")
 bind(MOD .. " + S",          hl.dsp.workspace.toggle_special("magic"),           "Scratchpad")
 bind(MOD .. " + SHIFT + S",  hl.dsp.window.move({ workspace = "special:magic" }), "Move to scratchpad")
@@ -150,8 +151,8 @@ bind(MOD .. " + T",         exec(BIN .. "theme-switch next"),            "Next t
 bind(MOD .. " + SHIFT + T", qs("themes"),                          "Theme picker")
 bind(MOD .. " + W",         exec(S .. "wallpaper.sh new"),               "New wallpaper design")
 bind(MOD .. " + SHIFT + W", qs("wallpaperCycle"),                        "Wallpaper: solid / still / animated")
-bind(MOD .. " + G",         exec(S .. "transparency-toggle.sh global"),  "Cycle transparency (all)")
-bind(MOD .. " + SHIFT + G", exec(S .. "transparency-toggle.sh window"),  "Cycle transparency (window)")
+bind(MOD .. " + G",         transparency.cycle,                      "Cycle transparency (all)")
+bind(MOD .. " + SHIFT + G", transparency.cycleWindow,                "Cycle transparency (window)")
 
 -- =============================================================================
 section("Capture")

@@ -40,7 +40,7 @@ hl.on("hyprland.start", function()
     -- One ordered chain:
     --   1. hand Hyprland's environment (WAYLAND_DISPLAY, QT_*, cursor, …) to
     --      systemd + dbus
-    --   2. wait for the login lock, if there is one
+    --   2. wait for the login lock, if there is one, then open the terminal
     --   3. wallpaper daemon, then (first login only) generate the theme files:
     --      theme-switch paints the wallpaper, so awww must be up first
     --   4. start the other units
@@ -49,18 +49,16 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([==[sh -c '
         dbus-update-activation-environment --systemd --all
         ~/.config/scripts/login-lock.sh wait
+        $2 &
         systemctl --user start awww-daemon
         [ -f "$1/quickshell/theme-wallpaper.png" ] && [ -f ~/.config/hypr/theme/colors.lua ] \
             || ~/.local/bin/theme-switch "$(cat "$1/dotfiles/theme" 2>/dev/null || echo tokyo-night)"
-        shift
+        shift 2
         systemctl --user start --no-block "$@"
         ~/.config/scripts/voice-agent.sh
-    ' sh ]==] .. STATE .. " " .. table.concat(units, " ") .. " >/dev/null 2>&1")
+    ' sh ]==] .. STATE .. " '" .. app("kitty --title boot-terminal") .. "' " .. table.concat(units, " ") .. " >/dev/null 2>&1")
 
     -- Power mode: re-apply the saved mode's system side (ppd profile,
     -- nvidia-powerd, scx). The Hyprland side is read with the config.
     hl.exec_cmd(S .. "power-mode.sh restore")
-
-    -- Session window
-    hl.exec_cmd(S .. "login-lock.sh wait; " .. app("kitty --title boot-terminal"))
 end)
