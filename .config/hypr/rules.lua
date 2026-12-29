@@ -17,6 +17,8 @@ local SHARE = require("windows").LARGE
 local LARGE = frac(SHARE, SHARE)    -- overlay-sized windows (also SUPER+X)
 local FULL  = frac(0.985, 0.97)     -- scratchpads: the screen minus a small gap
 
+local PORTAL = "^(xdg-desktop-portal-gtk)$"
+
 -- Suppress maximize requests from all apps
 hl.window_rule({
     name  = "suppress-maximize-events",
@@ -75,6 +77,23 @@ hl.window_rule({
 -- -----------------------------------------------------------------------------
 -- Sized, centered windows
 -- -----------------------------------------------------------------------------
+
+-- File picker (open / save) of every app. Floating keeps it above the app.
+hl.window_rule({
+    name   = "file-picker",
+    match  = { class = PORTAL },
+    float  = true,
+    size   = frac(0.5, 0.6),
+    center = true,
+})
+
+-- On the AI scratchpad it also keeps the focus until closed: a click on Claude
+-- would raise Claude, which covers the whole screen, above it.
+hl.window_rule({
+    name  = "file-picker-ai",
+    match = { class = PORTAL, workspace = "special:ai" },
+    stay_focused = true,
+})
 
 -- Terminal opened at login (autostart.lua)
 hl.window_rule({
