@@ -2,10 +2,9 @@ import QtQuick
 import Quickshell
 import "../../../globals"
 import "../../controls"
-import ".."
 
-// Control center: connections, quick toggles, levels, tray apps, recent
-// notifications, and the way to the calendar and battery pages.
+// Control center: connections, quick toggles, levels, recent notifications,
+// and the way to the calendar and battery pages.
 Column {
     id: allRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
@@ -135,8 +134,6 @@ Column {
             ToggleSwitch { checked: Sound.micOn; onToggled: Sound.setMic(!Sound.micOn) }
         }
     }
-
-    TrayIcons {}
 
     // --- Recent notifications ----------------------------------------------
     Column {

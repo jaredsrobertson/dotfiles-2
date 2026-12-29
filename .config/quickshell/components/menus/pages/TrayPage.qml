@@ -4,17 +4,17 @@ import Quickshell.Widgets
 import Quickshell.Services.SystemTray
 import "../../../globals"
 import "../../controls"
+import ".."
 
-// Menu of one tray app, drawn in this panel (DBusMenu through QsMenuOpener).
-// Opened from the control center's tray icons (TrayIcons.qml) and the bar's
-// update icon; back leads to the control center.
+// Tray apps as icons, or the menu of one of them, drawn in this panel (DBusMenu
+// through QsMenuOpener). The bar's update icon opens straight to its menu.
 Column {
     id: trayRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
     spacing: Config.gapItem
 
     property bool pageActive: false
-    property var selectedItem: null       // SystemTrayItem
+    property var selectedItem: null       // SystemTrayItem; null = icons
     property var menuStack: []            // submenu chain (QsMenuEntry), innermost last
 
     readonly property var currentMenu: menuStack.length > 0
@@ -38,15 +38,26 @@ Column {
         }
     }
 
-    // Back arrow: up one submenu level, or out to the control center.
+    // Back arrow: up one submenu level, or out to the icons.
     function back() {
         if (menuStack.length > 0) menuStack = menuStack.slice(0, -1);
         else leave();
     }
-    function leave() {
+    function showIcons() {
         menuStack = [];
         selectedItem = null;
-        if (pageActive) ShellBus.call("openMenu", "all");
+    }
+    function leave() {
+        showIcons();
+        closeIfEmpty();
+    }
+    function closeIfEmpty() {
+        if (pageActive && !selectedItem && TrayApps.items.length === 0) ShellBus.call("closeMenu", "");
+    }
+
+    Connections {
+        target: TrayApps
+        function onItemsChanged() { trayRoot.closeIfEmpty() }
     }
 
     // The selected item's app may quit while its menu is open.
@@ -62,6 +73,11 @@ Column {
     }
 
     QsMenuOpener { id: opener; menu: trayRoot.currentMenu }
+
+    TrayIcons {
+        visible: trayRoot.selectedItem === null
+        onMenuRequested: item => trayRoot.showItem(item)
+    }
 
     Column {
         id: menuView

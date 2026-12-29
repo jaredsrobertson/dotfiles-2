@@ -1,30 +1,25 @@
 import QtQuick
 import Quickshell.Widgets
-import Quickshell.Services.SystemTray
 import "../../globals"
-import "../../globals/util.js" as Util
 import "../controls"
 
-// Tray apps as a row of icons (control center). Left-click = the app's own
-// action, right-click = its menu (tray page), middle-click = secondary action.
+// Tray apps as icons (tray page). Left-click = the app's own action,
+// right-click = its menu, middle-click = secondary action.
 Flow {
     id: root
 
-    // Shown on the bar instead (CachyUpdate.qml)
-    readonly property var pinnedIds: ["cachy-update", "arch-update"]
-    readonly property var items: Util.arr(SystemTray.items.values).filter(i =>
-        i.status !== Status.Passive && pinnedIds.indexOf((i.id || "").toLowerCase()) < 0)
+    signal menuRequested(var item)
 
     width: parent ? parent.width : 0
     spacing: Config.gapTight
-    visible: items.length > 0
 
     Repeater {
-        model: root.items
+        model: TrayApps.items
 
         Rectangle {
             id: icon
             required property var modelData
+            z: ma.containsMouse ? 1 : 0      // tooltip above the other icons
             width: Config.inputHeight; height: Config.inputHeight
             radius: Config.radiusControl
             color: ma.containsMouse ? Theme.hoverBg : "transparent"
@@ -34,11 +29,18 @@ Flow {
                 anchors.centerIn: parent
                 source: icon.modelData.icon
                 implicitSize: Config.iconLg
+                visible: icon.modelData.icon !== ""
+            }
+            Glyph {
+                anchors.centerIn: parent
+                visible: icon.modelData.icon === ""
+                text: "󰀻"
+                size: Config.iconLg
             }
             Tooltip {
                 text: icon.modelData.tooltipTitle || icon.modelData.title || icon.modelData.id || ""
                 shown: ma.containsMouse
-                side: "above"; align: "start"
+                side: icon.x < root.width / 2 ? "right" : "left"    // the page clips above and below
             }
             MouseArea {
                 id: ma
@@ -49,7 +51,7 @@ Flow {
                 onClicked: function(mouse) {
                     let item = icon.modelData;
                     if (mouse.button === Qt.MiddleButton) item.secondaryActivate();
-                    else if (mouse.button === Qt.RightButton || item.onlyMenu) ShellBus.call("openTrayItem", item.id);
+                    else if (mouse.button === Qt.RightButton || item.onlyMenu) root.menuRequested(item);
                     else item.activate();
                 }
             }

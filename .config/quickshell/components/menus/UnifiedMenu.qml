@@ -6,7 +6,7 @@ import "../../globals"
 import "../controls"
 
 // Control-center menu: one right-aligned panel under the bar whose pages
-// (pcinfo, wifi, agent, battery, all, calendar, tray) morph into each other.
+// (tray, pcinfo, wifi, agent, battery, all, calendar) morph into each other.
 // "all" is the control center (clock icon). A page opened from it gets a back
 // arrow, and Escape goes back before it closes.
 //
@@ -31,13 +31,13 @@ PanelWindow {
 
     // The page was reached from the control center
     property bool drilled: false
-    readonly property bool showBack: drilled && currentPage !== "all" && currentPage !== "tray"
+    readonly property bool showBack: drilled && currentPage !== "all"
 
     // Set by shell IPC (openTrayItem): consumed when the tray page is ready.
     property string pendingItemId: ""
 
     // Pages a machine has no use for are dropped (no battery, no voice agent).
-    readonly property var pageOrder: ["pcinfo", "wifi", "agent", "battery", "all", "calendar", "tray"]
+    readonly property var pageOrder: ["tray", "pcinfo", "wifi", "agent", "battery", "all", "calendar"]
         .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available))
     readonly property int currentIndex: pageOrder.indexOf(currentPage)
 
@@ -57,8 +57,9 @@ PanelWindow {
     function setPage(page) {
         if (currentPage === page || pageOrder.indexOf(page) < 0) return;
         switching = true;
-        drilled = page !== "all" && (drilled || currentPage === "all");
+        drilled = page !== "all" && page !== "tray" && (drilled || currentPage === "all");
         switchTimer.restart();
+        if (page === "tray" && pageItem(page)) pageItem(page).showIcons();
         currentPage = page;
         flick.contentY = 0;
     }
@@ -73,7 +74,7 @@ PanelWindow {
 
     function step(delta) {
         let page = pageOrder[currentIndex + delta];
-        if (page && page !== "tray") ShellBus.call("openMenu", page);   // tray needs an app
+        if (page && (page !== "tray" || TrayApps.items.length > 0)) ShellBus.call("openMenu", page);
     }
 
     function pageItem(page) {

@@ -50,13 +50,17 @@ PanelWindow {
     }
 
     // RIGHT: system, network, agent, battery, clock (= control center).
-    // Updates, muted and stay awake show up only while they apply.
+    // Tray, updates, muted and stay awake show up only while they apply.
     Row {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
         spacing: 0
         rightPadding: Config.gapTight
+
+        Tray {
+            anchors.verticalCenter: parent.verticalCenter
+        }
 
         CachyUpdate {
             anchors.verticalCenter: parent.verticalCenter
