@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../../../../globals"
+import "../../../../globals/util.js" as Util
 import "../../../controls"
 
 // Wi-Fi + primary connection (Net = NetworkManager via Quickshell.Networking).
@@ -17,9 +18,10 @@ Column {
     readonly property bool wifiUp: Net.wifiUp
     readonly property bool anyUp: ethUp || wifiUp
 
-    onActiveChanged: Net.setScanning(active)
-    Component.onCompleted: Net.setScanning(active)
-    Component.onDestruction: Net.setScanning(false)
+    function _watch(on) { Net.setScanning(on); Net.measuring = on; }
+    onActiveChanged: _watch(active)
+    Component.onCompleted: _watch(active)
+    Component.onDestruction: _watch(false)
 
     // Primary connection + Wi-Fi radio. Glyphs match the bar.
     ListRow {
@@ -27,8 +29,8 @@ Column {
         glyph: root.wifiUp ? "󰤨" : (root.ethUp ? "󰖟" : "󰖪")
         glyphColor: root.anyUp ? Theme.accent : Theme.red
         label: root.wifiUp ? Net.ssid : (root.ethUp ? "Ethernet" : (Net.radioOn ? "Not connected" : "Wi-Fi off"))
-        sublabel: !root.anyUp ? "" : [Net.ip, "󰁅 " + SystemState.formatSpeed(SystemState.netDownSpeed),
-                                      "󰁝 " + SystemState.formatSpeed(SystemState.netUpSpeed)].filter(t => t !== "").join("   ")
+        sublabel: !root.anyUp ? "" : [Net.ip, "󰁅 " + Util.speed(Net.downSpeed),
+                                      "󰁝 " + Util.speed(Net.upSpeed)].filter(t => t !== "").join("   ")
         ToggleSwitch {
             visible: Net.wifi !== null
             checked: Net.radioOn

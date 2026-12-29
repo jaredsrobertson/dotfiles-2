@@ -48,7 +48,7 @@ PanelWindow {
         design: Appearance.design
         mode: Appearance.wallpaper
         running: Appearance.wallpaper === "animated" && Appearance.wallpaperHold === ""
-                 && !root.covered
+                 && !root.covered && !SystemState.sessionLocked
         pixelRatio: root.devicePixelRatio
     }
 }

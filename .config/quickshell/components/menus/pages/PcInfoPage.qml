@@ -5,7 +5,7 @@ import "../../controls"
 
 // CPU / GPU / memory / disk, the busiest programs, anything that needs
 // attention, and system details. SystemMonitors polls sysinfo.sh every 3 s
-// while the menu is open; GPU, programs and checks only on this page.
+// while this page is shown.
 Column {
     id: pcRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding

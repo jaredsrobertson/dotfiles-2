@@ -68,7 +68,6 @@ upower
 brightnessctl
 ddcutil
 i2c-tools
-inotify-tools
 solaar
 cachy-update            # update check: timer, bar icon, `cachy-update`
 efibootmgr

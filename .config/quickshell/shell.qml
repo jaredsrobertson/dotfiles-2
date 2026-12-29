@@ -90,8 +90,7 @@ ShellRoot {
 
     SystemMonitors {
         id: monitors
-        menuActive: ui.menuVisible
-        gpuActive: ui.menuVisible && ui.menuPage === "pcinfo"
+        active: ui.menuVisible && ui.menuPage === "pcinfo"
     }
 
     // =========================================================================
@@ -239,7 +238,6 @@ ShellRoot {
 
         function refreshBrightness(): void   { monitors.refreshBrightness() }
         function refreshPowerProfile(): void { Power.refresh() }
-        function refreshPcInfo(): void       { monitors.refreshPcInfo() }
-        function refreshAll(): void          { monitors.refreshAll() }
+        function sessionLocked(locked: bool): void { SystemState.sessionLocked = locked }
     }
 }

@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Services.UPower
 import "util.js" as Util
 
@@ -19,10 +20,6 @@ QtObject {
 
     // --- Brightness ---
     property int brightness: 50
-
-    // --- Network speed of the primary link (Net.device, via sysinfo.sh) ---
-    property real netDownSpeed: 0     // bytes/sec (calculated from delta)
-    property real netUpSpeed: 0       // bytes/sec (calculated from delta)
 
     // --- Battery (UPower, live) ---
     // Level and state: the display device (UPower's summary of all batteries).
@@ -75,26 +72,15 @@ QtObject {
     property string cpuModel: ""
     property string gpuModel: ""
 
-    // --- Calendar (live date tracking) ---
-    property int todayDate: new Date().getDate()
-    property int todayMonth: new Date().getMonth() + 1
-    property int todayYear: new Date().getFullYear()
+    // --- Session lock (hypridle.conf reports it over IPC) ---
+    property bool sessionLocked: false
+    // A suspend locks the session. The clock below does not count while asleep and
+    // would show the old time for up to a minute: start it again.
+    onSessionLockedChanged: if (!sessionLocked) { clock.enabled = false; clock.enabled = true; }
 
-    function refreshToday() {
-        let now = new Date();
-        todayDate = now.getDate();
-        todayMonth = now.getMonth() + 1;
-        todayYear = now.getFullYear();
-    }
-
-    // --- Helper: format bytes/sec to human-readable speed ---
-    function formatSpeed(bytesPerSec) {
-        if (bytesPerSec < 1024)
-            return bytesPerSec.toFixed(0) + " B/s";
-        if (bytesPerSec < 1024 * 1024)
-            return (bytesPerSec / 1024).toFixed(1) + " KB/s";
-        if (bytesPerSec < 1024 * 1024 * 1024)
-            return (bytesPerSec / (1024 * 1024)).toFixed(1) + " MB/s";
-        return (bytesPerSec / (1024 * 1024 * 1024)).toFixed(2) + " GB/s";
-    }
+    // --- Time and date, once a minute (default: every second) ---
+    readonly property SystemClock clock: SystemClock { precision: SystemClock.Minutes }
+    readonly property int todayDate: clock.date.getDate()
+    readonly property int todayMonth: clock.date.getMonth() + 1
+    readonly property int todayYear: clock.date.getFullYear()
 }

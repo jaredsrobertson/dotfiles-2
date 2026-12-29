@@ -8,7 +8,8 @@ import "util.js" as Util
 // Network state from NetworkManager over D-Bus (Quickshell.Networking):
 // devices, connection state, Wi-Fi networks, radio switch, connect/forget.
 // Only the IPv4 address comes from `ip` (the service doesn't expose it),
-// re-read when the primary device or its connection changes.
+// re-read when the primary device or its connection changes. Speeds are byte
+// counters read from sysfs, only while `measuring` (the Wi-Fi page is shown).
 //
 // Primary link: connected ethernet wins, else Wi-Fi (if the machine has it).
 Singleton {
@@ -71,4 +72,33 @@ Singleton {
         }
     }
     Component.onCompleted: ipDebounce.restart()
+
+    // Speed of the primary device, bytes per second
+    property bool measuring: false
+    property real downSpeed: 0
+    property real upSpeed: 0
+    property var _last: null             // { rx, tx, at } of the reading before
+
+    function _counter(file) { file.reload(); file.waitForJob(); return parseFloat(file.text()); }
+    function _measure() {
+        let now = { rx: _counter(rxFile), tx: _counter(txFile), at: Date.now() / 1000 };
+        if (isNaN(now.rx) || isNaN(now.tx)) { _last = null; return; }
+        if (_last && now.at > _last.at && now.rx >= _last.rx && now.tx >= _last.tx) {
+            downSpeed = (now.rx - _last.rx) / (now.at - _last.at);
+            upSpeed = (now.tx - _last.tx) / (now.at - _last.at);
+        }
+        _last = now;
+    }
+    function _resetSpeed() { _last = null; downSpeed = 0; upSpeed = 0; }
+
+    readonly property string _counters: measuring && device !== "" ? "/sys/class/net/" + device + "/statistics/" : ""
+    on_CountersChanged: _resetSpeed()
+    FileView { id: rxFile; path: root._counters !== "" ? root._counters + "rx_bytes" : ""; printErrors: false }
+    FileView { id: txFile; path: root._counters !== "" ? root._counters + "tx_bytes" : ""; printErrors: false }
+    Timer {
+        interval: 2000
+        running: root._counters !== ""
+        repeat: true; triggeredOnStart: true
+        onTriggered: root._measure()
+    }
 }

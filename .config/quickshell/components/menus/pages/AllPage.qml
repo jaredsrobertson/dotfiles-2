@@ -174,7 +174,7 @@ Column {
             TextLink {
                 anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDate(new Date(SystemState.todayYear, SystemState.todayMonth - 1, SystemState.todayDate), "dddd, MMMM d")
+                text: Qt.formatDate(SystemState.clock.date, "dddd, MMMM d")
                 onClicked: ShellBus.call("openMenu", "calendar")
             }
             TextLink {

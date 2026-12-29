@@ -14,6 +14,14 @@ function kv(line) {
     return i < 0 ? null : [line.slice(0, i), line.slice(i + 1).trim()];
 }
 
+// Bytes per second -> "1.2 MB/s".
+function speed(bytes) {
+    const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+    let i = 0;
+    while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+    return bytes.toFixed(i === 0 ? 0 : i === 3 ? 2 : 1) + " " + units[i];
+}
+
 // Seconds -> "3:07" (track times).
 function clock(seconds) {
     if (!(seconds > 0)) return "0:00";
