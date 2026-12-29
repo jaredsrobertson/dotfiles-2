@@ -33,6 +33,7 @@
     "bright_cyan":   "#8ec07c",
     "bright_white":  "#ebdbb2"
   },
+  "glyphs": ["accent", "orange", "cyan", "bright_magenta"],
   "apps": {
     "codium_theme": "Gruvbox Dark Medium",
     "gtk_theme":    "adw-gtk3-dark",

@@ -78,9 +78,8 @@ ttf-jetbrains-mono-nerd
 papirus-icon-theme
 bibata-cursor-theme     # AUR; cursor named in the theme files
 adw-gtk-theme           # provides the adw-gtk3 / adw-gtk3-dark themes
-qt6ct
-kvantum
-breeze                  # BreezeDark colors for Qt apps (qt6ct.conf, kdeglobals)
+qt6ct-kde               # AUR; qt6ct that reads KDE color schemes
+breeze                  # Qt widget style (qt6ct.conf)
 
 # --- Apps ---
 dolphin

@@ -33,6 +33,7 @@
     "bright_cyan":   "#7ad6bb",
     "bright_white":  "#dce4cc"
   },
+  "glyphs": ["accent", "orange", "bright_yellow", "magenta"],
   "apps": {
     "codium_theme": "Everforest Dark",
     "gtk_theme":    "adw-gtk3-dark",

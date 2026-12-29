@@ -10,45 +10,46 @@
     "display": {
         "separator": "▐ "
     },
+    // Key colors: kitty slots 17-20, filled by theme-switch ("glyphs" in the theme file)
     "modules": [
     "break",
 
         {
             "type": "os",
             "key": "󰣇 ",
-            "keyColor": "blue",  // = color3
+            "keyColor": "38;5;17",
         },
         {
             "type": "kernel",
             "key": "󰞸 ",
-            "keyColor": "blue",
+            "keyColor": "38;5;17",
         },
         {
             "type": "wm",
             "format": "{1}",
             "key": " ",
-            "keyColor": "cyan",
+            "keyColor": "38;5;18",
         },
         {
             "type": "packages",
             "format": "pacman",
             "key": "󰆧 ",
-            "keyColor": "cyan",  
+            "keyColor": "38;5;18",
         },
         {
             "type": "shell",
             "key": " ",
-            "keyColor": "green",
+            "keyColor": "38;5;19",
         },
         {
             "type": "terminal",
             "key": " ",
-            "keyColor": "green",
+            "keyColor": "38;5;19",
         },
         {
             "type": "uptime",
             "key": " ",
-            "keyColor": "magenta",
+            "keyColor": "38;5;20",
         },
 
         "break",

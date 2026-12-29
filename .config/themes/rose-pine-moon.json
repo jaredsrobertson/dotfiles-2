@@ -33,6 +33,7 @@
     "bright_cyan":   "#ea9a97",
     "bright_white":  "#e0def4"
   },
+  "glyphs": ["accent", "yellow", "green", "blue"],
   "apps": {
     "codium_theme": "Rosé Pine Moon",
     "gtk_theme":    "adw-gtk3-dark",

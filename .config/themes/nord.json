@@ -32,6 +32,7 @@
     "bright_cyan":   "#8fbcbb",
     "bright_white":  "#eceff4"
   },
+  "glyphs": ["accent", "yellow", "green", "magenta"],
   "apps": {
     "codium_theme": "Nord",
     "gtk_theme":    "adw-gtk3-dark",

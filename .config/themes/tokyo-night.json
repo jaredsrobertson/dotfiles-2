@@ -32,6 +32,7 @@
     "bright_cyan":   "#a4daff",
     "bright_white":  "#c0caf5"
   },
+  "glyphs": ["accent", "orange", "green", "bright_cyan"],
   "apps": {
     "codium_theme": "Tokyo Night",
     "gtk_theme":    "adw-gtk3-dark",

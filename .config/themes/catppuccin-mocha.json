@@ -32,6 +32,7 @@
     "bright_cyan":   "#6bd7ca",
     "bright_white":  "#bac2de"
   },
+  "glyphs": ["accent", "yellow", "cyan", "bright_blue"],
   "apps": {
     "codium_theme": "Catppuccin Mocha",
     "gtk_theme":    "adw-gtk3-dark",
