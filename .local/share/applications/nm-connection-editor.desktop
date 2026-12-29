@@ -1,0 +1,9 @@
+# Replaces the package's entry: full adw-gtk3 look instead of theme-switch's small GTK theme
+[Desktop Entry]
+Type=Application
+Name=Advanced Network Configuration
+Comment=Manage and change your network connection settings
+Icon=preferences-system-network
+Exec=env GTK_THEME=adw-gtk3-dark nm-connection-editor
+StartupNotify=true
+Categories=GNOME;GTK;Settings;X-GNOME-NetworkSettings;X-GNOME-Utilities;

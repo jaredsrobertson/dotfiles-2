@@ -332,6 +332,42 @@ apply_easyeffects() {
     return "$rc"
 }
 
+# Zen takes its colors from the GTK theme that theme-switch sets; these files
+# map them. Linked into the profile Zen opens by default, once Zen has made one.
+apply_zen() {
+    local base ini="" profile src dst rc=0
+    for base in "$HOME/.config/zen" "$HOME/.zen"; do
+        [[ ! -f "$base/profiles.ini" ]] || { ini="$base/profiles.ini"; break; }
+    done
+    [[ -n "$ini" ]] || { say "no Zen profile yet: start Zen once, then run dots apply"; return 0; }
+    # [Install…] names the profile this installation opens. Older files only
+    # mark one with Default=1.
+    profile="$(awk '
+        { sub(/\r$/, "") }
+        /^\[/        { section = $0; path = ""; next }
+        /^Path=/     { path = substr($0, 6) }
+        /^Default=/  { v = substr($0, 9)
+                       if (section ~ /^\[Install/) { if (install == "") install = v }
+                       else if (v == "1") marked = section }
+        path != "" && section == marked { old = path }
+        END { print (install != "" ? install : old) }' "$ini")"
+    [[ "$profile" == /* ]] || profile="$base/$profile"
+    [[ "$profile" != "$base/" && -d "$profile" ]] || { warn "Zen's default profile not found (see $ini)"; return 1; }
+
+    mkdir -p "$profile/chrome"
+    for src in "$DOT_DIR/zen/"*; do
+        dst="$profile/chrome/${src##*/}"
+        [[ "$src" != */user.js ]] || dst="$profile/user.js"
+        [[ "$(readlink -f "$dst")" != "$(readlink -f "$src")" ]] || continue
+        if [[ -e "$dst" && ! -L "$dst" ]]; then
+            warn "Zen has its own ${dst##*/}: left alone, merge $src by hand"
+            rc=1
+        elif ln -sfn "$src" "$dst"; then say "linked Zen ${dst##*/} (restart Zen)"
+        else warn "could not link $dst"; rc=1; fi
+    done
+    return "$rc"
+}
+
 apply_laptop_tools() {
     is_laptop || return 0
     if [[ -f "$HOME/.config/systemd/user/edgepad.service" && ! -x "$HOME/.local/bin/edgepad" ]]; then
@@ -389,6 +425,7 @@ cmd_apply() {
     apply_repo_config
     apply_theme || rc=1
     apply_easyeffects || rc=1
+    apply_zen || rc=1
     apply_laptop_tools
     systemctl --user daemon-reload 2>/dev/null || true
     apply_update_timer

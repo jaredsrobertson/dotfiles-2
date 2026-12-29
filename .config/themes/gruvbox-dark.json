@@ -36,7 +36,6 @@
   "glyphs": ["accent", "orange", "cyan", "bright_magenta"],
   "apps": {
     "codium_theme": "Gruvbox Dark Medium",
-    "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",
     "cursor_theme": "Bibata-Modern-Classic"
   }

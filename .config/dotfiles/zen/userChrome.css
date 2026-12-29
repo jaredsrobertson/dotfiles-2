@@ -1,0 +1,16 @@
+/* Zen's own windows. CSS system colors follow the GTK theme, so an open Zen
+   recolors when theme-switch sets a new one. Linked by `dots apply`. */
+:root, #main-window, #browser, #zen-browser-background,
+#zen-toolbar-background, .zen-browser-generic-background {
+  --zen-primary-color: AccentColor !important;
+  --zen-main-browser-background: Window !important;
+  --zen-main-browser-background-toolbar: Window !important;
+  --zen-branding-dark: Field !important;
+  --zen-colors-tertiary: Field !important;
+  --zen-colors-input-bg: Field !important;
+  --zen-urlbar-background: Menu !important;
+  --arrowpanel-background: Menu !important;
+  --arrowpanel-color: MenuText !important;
+  --toolbox-textcolor: WindowText !important;
+  --toolbar-text-color: WindowText !important;
+}

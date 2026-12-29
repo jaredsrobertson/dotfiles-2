@@ -1,0 +1,13 @@
+/* Zen's built-in pages (settings, new tab, errors), not websites. Field, Window
+   and Menu are fixed stand-in colors in here; the -moz- ones are the real ones. */
+@-moz-document url-prefix("about:") {
+  :root {
+    --zen-primary-color: AccentColor !important;
+    --zen-branding-dark: -moz-Dialog !important;
+    --background-color-canvas: -moz-Dialog !important;
+    --background-color-box: -moz-headerbar !important;
+    --in-content-page-background: -moz-Dialog !important;
+    --newtab-background-color: -moz-Dialog !important;
+    --text-color: -moz-DialogText !important;
+  }
+}

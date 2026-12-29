@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/jaredsrobertson/dotfiles-2/main/.co
 |---|---|---|
 | `dots setup` | fresh machine: packages, system, apply, dns | asks |
 | `dots update` | pull (refuses over local changes), then apply | no |
-| `dots apply` | per-user steps: repo settings, theme files, laptop preset link, reload | no |
+| `dots apply` | per-user steps: repo settings, theme files, links for Zen and the laptop preset, reload | no |
 | `dots packages` | install `packages/base.txt` (+ `laptop.txt`) with paru | paru asks |
 | `dots system` | build + install the `dotfiles-system` package | pacman asks |
 | `dots dns [provider]` | system DNS for every network: show it, or switch (`adguard`, `cloudflare`, `google`, `quad9`, `auto`; `on` = AdGuard, `off` = auto) | helper |

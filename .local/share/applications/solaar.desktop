@@ -1,0 +1,11 @@
+# Replaces the package's entry: full adw-gtk3 look instead of theme-switch's small GTK theme
+[Desktop Entry]
+Type=Application
+Name=Solaar
+Comment=Logitech Unifying Receiver peripherals manager
+Icon=solaar
+Exec=env GTK_THEME=adw-gtk3-dark solaar
+StartupNotify=true
+Keywords=logitech;unifying;receiver;mouse;keyboard;
+Categories=Utility;GTK;
+X-GNOME-UsesNotifications=true

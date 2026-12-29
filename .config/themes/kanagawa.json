@@ -36,7 +36,6 @@
   "glyphs": ["accent", "orange", "magenta", "bright_green"],
   "apps": {
     "codium_theme": "Kanagawa Wave",
-    "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",
     "cursor_theme": "Bibata-Modern-Classic"
   }

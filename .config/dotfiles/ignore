@@ -10,6 +10,7 @@
 .config/drift/config.toml
 .local/share/color-schemes/Dotfiles-*.colors
 .config/qt6ct/qt6ct.conf
+.local/share/themes/Dotfiles-*/
 
 # Editor state
 .config/micro/backups/

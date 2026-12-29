@@ -36,7 +36,6 @@
   "glyphs": ["accent", "orange", "green", "bright_magenta"],
   "apps": {
     "codium_theme": "Default Dark Modern",
-    "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",
     "cursor_theme": "Bibata-Modern-Classic"
   }

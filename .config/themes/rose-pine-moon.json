@@ -36,7 +36,6 @@
   "glyphs": ["accent", "yellow", "green", "blue"],
   "apps": {
     "codium_theme": "Rosé Pine Moon",
-    "gtk_theme":    "adw-gtk3-dark",
     "icon_theme":   "Papirus-Dark",
     "cursor_theme": "Bibata-Modern-Classic"
   }
