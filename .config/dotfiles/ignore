@@ -8,7 +8,8 @@
 .config/hypr/theme/
 .config/kitty/current-theme.conf
 .config/drift/config.toml
-.local/share/color-schemes/Dotfiles.colors
+.local/share/color-schemes/Dotfiles-*.colors
+.config/qt6ct/qt6ct.conf
 
 # Editor state
 .config/micro/backups/
