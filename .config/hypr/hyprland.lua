@@ -16,7 +16,7 @@ local HOST = require("hw").isLaptop() and "laptop" or "desktop"
 -- Order matters.
 require("env")
 require("session")       -- uwsm detection; keybinds/autostart use .app()
-require("appearance")    -- resolves the palette first
+require("appearance")    -- sets the theme colors first
 require("transparency")  -- after appearance: overrides its opacity/blur base
 require("hosts." .. HOST)
 

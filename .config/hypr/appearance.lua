@@ -10,7 +10,7 @@
 -- (required right after this file), which applies the persisted mode.
 -- =============================================================================
 
-local C = require("palette")
+require("palette").apply()     -- theme colors
 
 hl.config({
     general = {
@@ -78,9 +78,6 @@ hl.config({
     misc = {
         disable_hyprland_logo      = true,
         disable_splash_rendering   = true,
-        -- Shown before the wallpaper daemon paints (login -> desktop). Theme
-        -- bg instead of the default near-black shortens the visible blackout.
-        background_color           = C.bg,
         -- VRR only for fullscreen apps (games, video). Always-on VRR made
         -- animation frame pacing uneven: workspace swipes stuttered at
         -- 50-80 FPS on the 240 Hz panel, smooth with VRR off (tested 2026-12-15).
@@ -108,21 +105,10 @@ hl.config({
     },
 
     group = {
-        col = {
-            border_active   = C.accent,
-            border_inactive = "rgba(00000040)",
-        },
-
         groupbar = {
-            enabled     = true,
             height      = 14,
             font_family = "JetBrainsMono Nerd Font",
             font_size   = 9,
-            text_color  = C.fg,
-            col = {
-                active   = C.accent,
-                inactive = C.surface2,
-            },
         },
     },
 

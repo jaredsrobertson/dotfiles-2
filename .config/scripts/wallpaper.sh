@@ -9,6 +9,7 @@
 #   wallpaper.sh color BG ACCENT FG
 #                               color the design (rendered on a miss), print
 #                               the colored file; does not show it
+#   wallpaper.sh solid-png BG   write the one-color picture, print its file
 #
 # A design (wallpaper-gen.py, under 1 s) depends only on seed + screen size and
 # is cached until the generator changes. Coloring it (wallpaper-color.py) only
@@ -26,7 +27,7 @@ SEED_FILE="$STATE_DIR/wallpaper-seed"
 CACHE="$STATE_DIR/wallpaper-designs"
 CACHE_KEEP=12
 DESIGN="$STATE_DIR/wallpaper-design.json"      # current design's numbers (QuickShell)
-SOLID="$STATE_DIR/theme-wallpaper-solid.png"   # written by theme-switch
+SOLID="$STATE_DIR/theme-wallpaper-solid.png"
 LINK="$STATE_DIR/theme-wallpaper.png"          # hyprlock + awww restore
 COLORS="$STATE_DIR/resolved-colors.json"
 SCRIPTS="$HOME/.config/scripts"
@@ -89,6 +90,15 @@ color() {  # BG ACCENT FG
     echo "$out"
 }
 
+# Drawn when needed: the theme may have changed since the last time.
+solid_png() {  # BG
+    python3 "$SCRIPTS/wallpaper-color.py" --solid "$1" "$SOLID.tmp"
+    mv "$SOLID.tmp" "$SOLID"
+    echo "$SOLID"
+}
+
+theme_colors() { jq -r '"\(.desktop // .bg) \(.accent) \(.fg)"' "$COLORS"; }
+
 mode() { cat "$MODE_FILE" 2>/dev/null || echo solid; }
 
 # Renamed into place: QuickShell must never read it half written
@@ -106,13 +116,17 @@ show() {  # PATH MODE
 
 show_generated() {  # MODE
     local bg accent fg
-    read -r bg accent fg < <(jq -r '"\(.desktop // .bg) \(.accent) \(.fg)"' "$COLORS")
+    read -r bg accent fg < <(theme_colors)
     show "$(color "$bg" "$accent" "$fg")" "$1"
 }
 
 set_mode() {  # MODE
     case "$1" in
-        solid) [[ -f "$SOLID" ]] && show "$SOLID" solid ;;
+        solid)
+            local bg
+            read -r bg _ < <(theme_colors)
+            show "$(solid_png "$bg")" solid
+            ;;
         *)
             # Still <-> animated: the picture is already up
             if [[ "$(mode)" != solid && -f "$DESIGN" && "$(readlink "$LINK")" == *-generated-?.png ]]; then
@@ -138,8 +152,9 @@ case "${1:-}" in
     solid|generated|animated) lock; set_mode "$1" ;;
     design-path) design_path ;;
     color)       color "$2" "$3" "$4" ;;
+    solid-png)   solid_png "$2" ;;
     *)
-        echo "usage: wallpaper.sh new | solid | generated | animated | design-path | color BG ACCENT FG" >&2
+        echo "usage: wallpaper.sh new | solid | generated | animated | design-path | color BG ACCENT FG | solid-png BG" >&2
         exit 2
         ;;
 esac

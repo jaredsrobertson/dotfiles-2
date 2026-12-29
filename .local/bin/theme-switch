@@ -16,7 +16,7 @@
 #                             # (run by `dots system` after installing it)
 # =============================================================================
 # shellcheck disable=SC2154  # color and app variables come from the jq eval below
-set -euo pipefail
+set -eEuo pipefail
 
 THEME_DIR="$HOME/.config/themes"
 # Current theme id. State, so not in ~/.config (autostart.lua reads it too).
@@ -27,7 +27,6 @@ STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/theme"
 # and `set -u` aborts the whole script if it is still unbound at that point.
 STATE_DIR="$HOME/.local/state/quickshell"
 
-WALLPAPER_SOLID="$STATE_DIR/theme-wallpaper-solid.png"
 WALLPAPER_LINK="$STATE_DIR/theme-wallpaper.png"
 # Generated wallpaper: seed, design cache and coloring live there
 WALLPAPER_SCRIPT="$HOME/.config/scripts/wallpaper.sh"
@@ -37,14 +36,6 @@ RESOLVED_COLORS="$STATE_DIR/resolved-colors.json"
 HYPR_COLORS="$HOME/.config/hypr/theme/colors.lua"
 
 WALLPAPER_MODE_FILE="$STATE_DIR/wallpaper-mode"
-LOG_FILE="$STATE_DIR/theme-switch.log"
-
-# Solid-fill wallpaper dimensions. The generated wallpaper is rendered at the
-# monitor's own resolution (wallpaper.sh). The solid fill is a flat color, so
-# its pixel size is cosmetically irrelevant — awww fits it to any panel — and
-# these constants are only a generous default canvas.
-MONITOR_W=2560
-MONITOR_H=1600
 
 # Theme ids in cycle order: the "order" key of each theme JSON (themes
 # without one go last, by id). Adding a theme = adding one JSON file.
@@ -55,19 +46,18 @@ mapfile -t THEMES < <(jq -rs 'sort_by(.order // 999, .id) | .[].id' "$THEME_DIR"
 THEME_INDEX="$STATE_DIR/themes-index.json"
 
 # ---------------------------------------------------------------------------
-# Logging
+# Logging: journalctl -t theme-switch
 # ---------------------------------------------------------------------------
 
-log() {
-    local ts
-    ts=$(date '+%Y-%m-%d %H:%M:%S')
-    echo "[$ts] $*" >> "$LOG_FILE"
-}
+log() { logger -t theme-switch -- "$*" || true; }
 
 log_error() {
     log "ERROR: $*"
     echo "Error: $*" >&2
 }
+
+# `set -e` ends the script without a word: say where
+trap 'log "ERROR: stopped at line $LINENO ($BASH_COMMAND)"' ERR
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -111,12 +101,10 @@ generate_resolved_colors() {
   "magenta": "$magenta", "cyan": "$cyan", "orange": "$orange"
 }
 RESOLVEDEOF
-    log "Generated resolved-colors.json (staged)"
 }
 
 generate_hyprland_colors() {
-    # STAGED: Hyprland reloads on its own when colors.lua changes (inotify),
-    # so the rename happens in commit_switch, not here.
+    # STAGED: read by hypr/palette.lua, which commit_switch calls.
     mkdir -p "$HOME/.config/hypr/theme"
 
     cat > "$HYPR_COLORS.tmp" << HYPREOF
@@ -140,8 +128,6 @@ return {
     orange    = "rgb(${orange:1})",
 }
 HYPREOF
-
-    log "Generated colors.lua (staged)"
 }
 
 # The background path is written here as an absolute path: hyprlock does not
@@ -158,13 +144,11 @@ generate_hyprlock_colors() {
 \$lock_red = rgb(${red:1})
 \$lock_warn = rgb(${warning:1})
 LOCKEOF
-    log "Generated hyprlock-colors.conf"
 }
 
 generate_theme_index() {
     jq -cs 'sort_by(.order // 999, .id) | map({id, name, variant, colors})' "$THEME_DIR"/*.json \
         > "$THEME_INDEX.tmp" && mv "$THEME_INDEX.tmp" "$THEME_INDEX"
-    log "Generated themes-index.json"
 }
 
 generate_kitty_theme() {
@@ -213,7 +197,6 @@ active_tab_background   $accent
 inactive_tab_foreground $fg
 inactive_tab_background $surface2
 KITTYEOF
-    log "Generated kitty current-theme.conf"
 }
 
 # mix <var> <color> <base> <percent>: set <var> to <color> laid over <base>.
@@ -248,7 +231,6 @@ bright  = "$fg"
 palette = [${palette%, }]
 dim     = [${dim%, }]
 DRIFTEOF
-    log "Generated drift config.toml"
 }
 
 # KDE color scheme for Dolphin (kdeglobals) and other Qt apps (qt6ct.conf).
@@ -292,7 +274,6 @@ ForegroundPositive=$green
 
     mkdir -p "$dir"
     printf '%s' "$out" > "$dir/Dotfiles.colors"
-    log "Generated KDE color scheme"
 }
 
 generate_sddm_conf() {
@@ -309,7 +290,6 @@ surface2=$surface2
 red=$red
 fontFamily=JetBrainsMono Nerd Font
 SDDMEOF
-    log "Generated SDDM theme.conf"
 }
 
 # ---------------------------------------------------------------------------
@@ -317,18 +297,6 @@ SDDMEOF
 # Uses 'desktop' color for canvas/solid backgrounds so app windows (using 'bg')
 # visually pop against the desktop surface.
 # ---------------------------------------------------------------------------
-
-write_solid_png() {
-    # Flat-color PNG for hyprlock (via WALLPAPER_LINK), wallpaper.sh and
-    # awww's restore cache. Off the critical path: `awww clear` paints first.
-    local tmp="${WALLPAPER_SOLID%.png}.tmp.png"
-    python3 -c "
-from PIL import Image
-bg = '${WP_COLOR}'
-rgb = tuple(int(bg[i:i+2], 16) for i in (1, 3, 5))
-Image.new('RGB', (${MONITOR_W}, ${MONITOR_H}), rgb).save('${tmp}')
-" && mv "$tmp" "$WALLPAPER_SOLID" || log_error "Failed to generate solid wallpaper"
-}
 
 prepare_wallpapers() {
     # Desktop color for wallpaper canvas — falls back to bg if not defined
@@ -341,8 +309,6 @@ prepare_wallpapers() {
         systemctl --user start awww-daemon &>/dev/null || log_error "awww-daemon did not start"
     fi
 
-    write_solid_png &
-
     # Generated wallpaper: the current design in the new colors. Coloring
     # is a palette swap (~10 ms), so it runs in the background while the
     # configs are generated and the commit waits for it (await_wallpaper).
@@ -354,10 +320,10 @@ prepare_wallpapers() {
     GEN_FAST=false
     if [[ "$WP_MODE" != "solid" ]]; then
         GEN_OUT=$(mktemp)
-        [[ -f "$("$WALLPAPER_SCRIPT" design-path)" ]] && GEN_FAST=true
         "$WALLPAPER_SCRIPT" color "$WP_COLOR" "$accent" "$fg" > "$GEN_OUT" &
         GEN_PID=$!
-        log "Coloring wallpaper (design cached: $GEN_FAST)"
+        # A missing design takes far longer to render than this look
+        if [[ -f "$("$WALLPAPER_SCRIPT" design-path)" ]]; then GEN_FAST=true; fi
     fi
 }
 
@@ -384,9 +350,14 @@ await_wallpaper() {
 # Unchanged files stay as they are: replacing one makes its reader reload.
 commit_staged_files() {
     local f
-    for f in "$RESOLVED_COLORS" "$HYPR_COLORS"; do  # QuickShell FileView, Hyprland inotify
+    for f in "$RESOLVED_COLORS" "$HYPR_COLORS"; do  # QuickShell follows the first
         if cmp -s "$f.tmp" "$f"; then rm -f "$f.tmp"; else mv "$f.tmp" "$f"; fi
     done
+}
+
+# Only the colors: a config reload would rebuild binds, rules and monitors too.
+recolor_hyprland() {
+    [[ "$(hyprctl eval 'require("palette").apply()' 2>&1)" == ok ]] || hyprctl reload &>/dev/null || true
 }
 
 commit_switch() {
@@ -401,8 +372,7 @@ commit_switch() {
     fi
     pkill -SIGUSR1 -x kitty 2>/dev/null || true
     commit_staged_files
-
-    log "Committed switch"
+    recolor_hyprland &
 }
 
 finish_wallpaper() {
@@ -425,7 +395,6 @@ finish_wallpaper() {
         # The retired "image" mode becomes "generated"
         # Otherwise not written: the mode may have been changed meanwhile.
         [[ "$WP_MODE" == generated || "$WP_MODE" == animated ]] || echo "generated" > "$WALLPAPER_MODE_FILE"
-        log "Cross-faded generated wallpaper"
         return
     fi
     if [[ "$WP_MODE" != "solid" ]]; then
@@ -434,11 +403,15 @@ finish_wallpaper() {
         log_error "Generated wallpaper failed, fell back to solid"
     fi
 
-    # Solid: the clear is the final state. `awww clear` is not cached by
-    # awww, so the solid PNG is sent at the end of the run (SYNC_SOLID) to
-    # keep `awww restore` on next login on this color.
-    ln -sf "$WALLPAPER_SOLID" "$WALLPAPER_LINK"
-    SYNC_SOLID=true
+    # Solid: already on screen (`awww clear`). The picture of the same color is
+    # for hyprlock and the next login.
+    local solid
+    if solid=$("$WALLPAPER_SCRIPT" solid-png "$WP_COLOR"); then
+        ln -sf "$solid" "$WALLPAPER_LINK"
+        awww img "$solid" --transition-type none &>/dev/null || true
+    else
+        log_error "Solid wallpaper picture failed"
+    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -446,10 +419,6 @@ finish_wallpaper() {
 # ---------------------------------------------------------------------------
 
 reload_applications() {
-    # No `hyprctl reload`: writing theme/colors.lua (tmp+mv in
-    # generate_hyprland_colors) already reloads Hyprland via its inotify
-    # watcher (verified 2026-12-11). An explicit reload was a second one.
-
     # Four dconf round-trips; nothing downstream depends on them, so run them
     # off the critical path (the script's final `wait` reaps this).
     {
@@ -473,8 +442,6 @@ reload_applications() {
             log_error "Failed to update VSCodium settings"
         fi
     fi
-
-    log "Reloaded applications"
 }
 
 update_login_screen() {
@@ -487,8 +454,7 @@ update_login_screen() {
     sddm_conf=$(mktemp)
     generate_sddm_conf "$sddm_conf"
 
-    if sudo -n "$greeter_script" < "$sddm_conf" 2>/dev/null; then log "Updated login screen"
-    else log_error "sudo update-greeter failed"; fi
+    sudo -n "$greeter_script" < "$sddm_conf" 2>/dev/null || log_error "sudo update-greeter failed"
 
     rm -f "$sddm_conf"
 }
@@ -606,7 +572,6 @@ if [[ "$SEED" == true ]]; then
     generate_drift_config
     generate_kde_colors
     commit_staged_files
-    log "Seeded config files for $THEME_NAME (no wallpaper/sudo/ipc)"
     echo "Seeded config files for: $THEME_NAME"
     exit 0
 fi
@@ -618,7 +583,6 @@ if [[ "$GREETER" == true ]]; then
 fi
 
 echo "Switching to: $THEME_NAME"
-log "--- Switching to: $THEME_NAME ($THEME_ID) ---"
 
 # ---------------------------------------------------------------------------
 # Execute — generate all configs, apply wallpaper, reload apps
@@ -629,15 +593,11 @@ echo "$TARGET" > "$STATE_FILE"
 
 # 2. Prepare — nothing visible changes yet. Wallpaper first: its coloring
 #    runs in the background while the config files are written.
-SYNC_SOLID=false
 prepare_wallpapers
-generate_theme_index
 generate_resolved_colors
 generate_hyprland_colors
 generate_hyprlock_colors
 generate_kitty_theme
-generate_drift_config
-generate_kde_colors
 await_wallpaper
 
 # 3. Commit — wallpaper, kitty, QuickShell, Hyprland at once
@@ -646,7 +606,11 @@ commit_switch
 # 4. Wallpaper link + mode (and the slow path's fade-in)
 finish_wallpaper
 
-# 5. GTK + VSCodium (own timing)
+# 5. What nobody is looking at: theme picker's list, apps that read their
+#    colors at start, GTK, VSCodium
+generate_theme_index
+generate_drift_config
+generate_kde_colors
 reload_applications
 
 # 6. Update login screen
@@ -655,14 +619,8 @@ update_login_screen &
 # Transparency needs no restore: hypr/transparency.lua re-applies the
 # persisted mode on every config load.
 
-# Reap everything (wallpaper, solid PNG, greeter); nothing visible waits on this
+# Reap everything (wallpaper, Hyprland, greeter); nothing visible waits on this
 wait
 
-# Solid mode: send the finished PNG so awww's restore cache matches.
-# Same color as the clear, so no visible change.
-if [[ "$SYNC_SOLID" == true && -f "$WALLPAPER_SOLID" ]]; then
-    awww img "$WALLPAPER_SOLID" --transition-type none &>/dev/null || true
-fi
-
-log "Done: $THEME_NAME applied"
+log "Applied $THEME_NAME"
 echo "Done: $THEME_NAME applied."
