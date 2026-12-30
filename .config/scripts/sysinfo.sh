@@ -10,9 +10,10 @@
 #                                  usage and VRAM
 #   sysinfo.sh health              failed=<unit> per failed service, reboot=0|1
 #                                  (the running kernel's modules were replaced),
-#                                  boot_speed: from the start of the kernel until
-#                                  systemd is done, so without firmware and boot
-#                                  menu (missing while the boot still runs)
+#                                  boot_speed: from power-on until systemd is
+#                                  done, boot menu included = the total of
+#                                  systemd-analyze (missing while the boot still
+#                                  runs)
 #
 # All but `static` run only while the system page is open: nvidia-smi alone takes
 # 100-200 ms. A runtime-suspended NVIDIA GPU (Hybrid laptop) is not touched:
@@ -75,9 +76,14 @@ if [[ "${1:-}" == health ]]; then
         systemctl "$scope" list-units --failed --plain --no-legend 2>/dev/null | awk '{ print "failed=" $1 }'
     done
     [[ -d "/usr/lib/modules/$(uname -r)" ]] && echo "reboot=0" || echo "reboot=1"
-    # Microseconds on a clock that starts with the kernel; 0 = not done yet
-    systemctl show -p FinishTimestampMonotonic --value 2>/dev/null \
-        | awk '$1 > 0 { printf "boot_speed=%.1f s\n", $1 / 1000000 }'
+    # Microseconds: Finish counts from the start of the kernel, Firmware is the
+    # time before it, boot loader included (0 = the firmware does not report it)
+    systemctl show -p FirmwareTimestampMonotonic -p FinishTimestampMonotonic 2>/dev/null \
+        | awk -F= '{ t[$1] = $2 }
+            END {
+                done = t["FinishTimestampMonotonic"]
+                if (done > 0) printf "boot_speed=%.1f s\n", (t["FirmwareTimestampMonotonic"] + done) / 1000000
+            }'
     exit 0
 fi
 
