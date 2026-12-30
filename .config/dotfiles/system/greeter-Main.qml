@@ -121,13 +121,6 @@ Rectangle {
             Keys.onReturnPressed: root.login()
             Keys.onEnterPressed: root.login()
             Keys.onEscapePressed: text = ""
-
-            Line {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: password.text === ""
-                text: "Password"
-                color: root.mix(0.6)
-            }
         }
     }
 

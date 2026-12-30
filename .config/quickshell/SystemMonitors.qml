@@ -40,7 +40,6 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 let rest = root.assign(text, {
-                    kernel: ["kernel", "str"],
                     boot_speed: ["bootSpeed", "str"], cpu_model: ["cpuModel", "str"],
                     gpu_model: ["gpuModel", "str"], backlight: ["hasBacklight", "bool"]
                 });
@@ -93,11 +92,11 @@ Item {
         onTriggered: cpuTemp.reload()
     }
 
-    // --- System page, every 3 s: load, busiest programs; once: failed units, pending restart ---
+    // --- System page, every 3 s: load; once: failed units, pending restart ---
     onActiveChanged: if (active) { cpuTemp.reload(); health.running = true; }
     Timer {
         interval: 3000; running: root.active; repeat: true; triggeredOnStart: true
-        onTriggered: { pcInfo.running = true; apps.running = true; }
+        onTriggered: pcInfo.running = true
     }
 
     Process {
@@ -106,22 +105,11 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: root.assign(text, {
                 cpu_usage: ["cpuUsage", "int"],
-                gpu_asleep: ["gpuAsleep", "bool"], gpu_usage: ["gpuUsage", "int"],
+                gpu_suspended: ["gpuSuspended", "bool"], gpu_usage: ["gpuUsage", "int"],
                 gpu_temp: ["gpuTemp", "int"], gpu_mem_used: ["gpuMemUsed", "int"],
                 gpu_mem_total: ["gpuMemTotal", "int"], ram_used: ["ramUsed", "int"],
                 ram_total: ["ramTotal", "int"], disk_used: ["diskUsed", "int"],
                 disk_total: ["diskTotal", "int"], uptime: ["uptime", "str"]
-            })
-        }
-    }
-
-    Process {
-        id: apps
-        command: [Config.scriptsDir + "/sysinfo.sh", "apps"]
-        stdout: StdioCollector {
-            onStreamFinished: SystemState.topApps = text.split("\n").filter(l => l !== "").map(l => {
-                let f = l.split("\t");
-                return { name: f[0], cpu: parseInt(f[1]) || 0, mem: parseInt(f[2]) || 0 };
             })
         }
     }

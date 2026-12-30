@@ -1,7 +1,7 @@
 import QtQuick
 import "../../globals"
 
-// Label / value line (details lists).  InfoRow { label: "Kernel"; value: k }
+// Label / value line (details lists).  InfoRow { label: "Uptime"; value: t }
 Item {
     id: root
     property string label: ""

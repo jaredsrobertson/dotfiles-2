@@ -3,9 +3,8 @@ import Quickshell
 import "../../../globals"
 import "../../controls"
 
-// CPU / GPU / memory / disk, the busiest programs, anything that needs
-// attention, and system details. SystemMonitors polls sysinfo.sh every 3 s
-// while this page is shown.
+// CPU / GPU / memory / disk, anything that needs attention, and uptime.
+// SystemMonitors polls sysinfo.sh every 3 s while this page is shown.
 Column {
     id: pcRoot
     width: parent ? parent.width : Config.menuWidth - 2 * Config.menuPadding
@@ -45,21 +44,21 @@ Column {
         spacing: Config.gapItem
 
         Meter {
-            glyph: "󰻠"; label: "CPU"
+            glyph: "󰻠"; label: SystemState.cpuModel || "CPU"
             extraText: SystemState.cpuTemp + "°C"
             level: pcRoot.high(SystemState.cpuTemp, 75, 90)
             valueText: SystemState.cpuUsage + "%"
             value: SystemState.cpuUsage
         }
         Meter {
-            glyph: "󰢮"; label: "GPU"
-            extraText: SystemState.gpuAsleep ? "" : SystemState.gpuTemp + "°C"
-            level: SystemState.gpuAsleep ? 0 : pcRoot.high(SystemState.gpuTemp, 70, 85)
-            valueText: SystemState.gpuAsleep ? "Asleep" : SystemState.gpuUsage + "%"
-            value: SystemState.gpuAsleep ? 0 : SystemState.gpuUsage
+            glyph: "󰢮"; label: SystemState.gpuModel || "GPU"
+            extraText: SystemState.gpuSuspended ? "" : SystemState.gpuTemp + "°C"
+            level: SystemState.gpuSuspended ? 0 : pcRoot.high(SystemState.gpuTemp, 70, 85)
+            valueText: SystemState.gpuSuspended ? "Suspended" : SystemState.gpuUsage + "%"
+            value: SystemState.gpuSuspended ? 0 : SystemState.gpuUsage
         }
         Meter {
-            visible: !SystemState.gpuAsleep && SystemState.gpuMemTotal > 0
+            visible: !SystemState.gpuSuspended && SystemState.gpuMemTotal > 0
             glyph: "󰍛"; label: "VRAM"
             valueText: pcRoot.gb(SystemState.gpuMemUsed) + " / " + pcRoot.gb(SystemState.gpuMemTotal) + " GB"
             value: SystemState.gpuMemTotal > 0 ? 100 * SystemState.gpuMemUsed / SystemState.gpuMemTotal : 0
@@ -78,50 +77,11 @@ Column {
         }
     }
 
-    // --- Busiest programs (all processes of a name together) -------------------
-    Column {
-        width: parent.width
-        visible: SystemState.topApps.length > 0
-        Separator { gap: 0 }
-        Item { width: 1; height: Config.gapItem }
-        Repeater {
-            model: SystemState.topApps
-            Item {
-                required property var modelData      // { name, cpu, mem }
-                width: parent.width; height: Config.controlSm
-                Label {
-                    anchors.left: parent.left; anchors.leftMargin: Config.rowPadding
-                    anchors.right: cpu.left; anchors.rightMargin: Config.gapItem
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.name
-                }
-                Label {
-                    id: cpu
-                    anchors.right: mem.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.cpu + "%"
-                }
-                Label {
-                    id: mem
-                    anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Config.tileHeight + Config.gapBlock
-                    horizontalAlignment: Text.AlignRight
-                    text: pcRoot.gb(modelData.mem) + " GB"
-                    color: Theme.fgAlpha(Config.alphaSecondary)
-                }
-            }
-        }
-    }
-
     // --- Details -----------------------------------------------------------------
     Column {
         width: parent.width
         Separator { gap: 0 }
         Item { width: 1; height: Config.gapItem }
-        InfoRow { label: "CPU"; value: SystemState.cpuModel.replace(/^\d+th Gen | \d+-Core Processor$/g, "") }
-        InfoRow { label: "GPU"; value: SystemState.gpuModel; visible: value !== "" }
-        InfoRow { label: "Kernel"; value: SystemState.kernel }
         InfoRow { label: "Uptime"; value: SystemState.uptime }
         InfoRow { label: "Boot"; value: SystemState.bootSpeed; visible: value !== "" }
     }

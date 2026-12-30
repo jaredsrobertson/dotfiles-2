@@ -2,21 +2,18 @@
 # =============================================================================
 # sysinfo.sh — system info for QuickShell (SystemMonitors.qml), key=value lines
 #
-#   sysinfo.sh static              once at startup: kernel, boot time,
-#                                  CPU / GPU model, backlight=0|1, and the sysfs
+#   sysinfo.sh static              once at startup: boot time, short
+#                                  CPU / GPU names, backlight=0|1, and the sysfs
 #                                  paths QML reads by itself: cpu_temp_file,
 #                                  backlight_dir (empty: none)
 #   sysinfo.sh poll                CPU usage, memory, disk, uptime, GPU temp,
 #                                  usage and VRAM
-#   sysinfo.sh apps                the 4 busiest programs, one per line:
-#                                  name <tab> CPU % of the machine <tab> MiB.
-#                                  Takes 0.5 s: CPU is measured, not since start
 #   sysinfo.sh health              failed=<unit> per failed service, reboot=0|1
 #                                  (the running kernel's modules were replaced)
 #
 # All but `static` run only while the system page is open: nvidia-smi alone takes
 # 100-200 ms. A runtime-suspended NVIDIA GPU (Hybrid laptop) is not touched:
-# gpu_asleep=1 instead, since hwmon / nvidia-smi would wake it.
+# gpu_suspended=1 instead, since hwmon / nvidia-smi would wake it.
 # =============================================================================
 
 HERE="$(dirname "${BASH_SOURCE[0]}")"
@@ -39,31 +36,35 @@ cpu_temp_file() {
     [[ -r "$file" ]] && echo "$file"
 }
 
+# "Intel i7-13700HX", "AMD Ryzen 7 9800X3D"
+cpu_name() {
+    sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 \
+        | sed -E 's/\((R|TM)\)//g; s/  +/ /g; s/^[0-9]+th Gen //; s/^Intel Core /Intel /; s/ [0-9]+-Core Processor.*//'
+}
+
+# "RTX 4070 8GB". Only nvidia-smi knows the memory size, and it wakes a suspended
+# GPU: asked once per GPU, then kept.
+gpu_name() {
+    local cache="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/gpu-memory" name known="" mib=""
+    name="$(sed -n 's/^Model:[[:space:]]*//p' /proc/driver/nvidia/gpus/*/information 2>/dev/null \
+        | head -n1 | sed 's/^NVIDIA //; s/^GeForce //; s/ Laptop GPU$//')"
+    [[ -n "$name" ]] || return 0
+    [[ -r "$cache" ]] && IFS=$'\t' read -r known mib < "$cache"
+    if [[ "$known" != "$name" || ! "$mib" =~ ^[0-9]+$ ]]; then
+        mib="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1)"
+        [[ "$mib" =~ ^[0-9]+$ ]] || { echo "$name"; return 0; }
+        mkdir -p "${cache%/*}" && printf '%s\t%s\n' "$name" "$mib" > "$cache"
+    fi
+    echo "$name $(( (mib + 512) / 1024 ))GB"
+}
+
 if [[ "${1:-}" == static ]]; then
-    echo "kernel=$(uname -r)"
     echo "boot_speed=$(systemd-analyze 2>/dev/null | sed -n '1s/.*= //p')"
-    echo "cpu_model=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 \
-        | sed 's/(R)//g; s/(TM)//g; s/  */ /g')"
-    echo "gpu_model=$(sed -n 's/^Model:[[:space:]]*//p' /proc/driver/nvidia/gpus/*/information 2>/dev/null \
-        | head -n1 | sed 's/NVIDIA GeForce //')"
+    echo "cpu_model=$(cpu_name)"
+    echo "gpu_model=$(gpu_name)"
     "$HERE/brightness.sh" has && echo "backlight=1" || echo "backlight=0"
     echo "backlight_dir=$("$HERE/brightness.sh" device)"
     echo "cpu_temp_file=$(cpu_temp_file)"
-    exit 0
-fi
-
-if [[ "${1:-}" == apps ]]; then
-    # Second round only: the first shows averages since each process started.
-    # Clean environment: a personal toprc would change the columns.
-    env -i PATH="$PATH" HOME=/nonexistent LC_ALL=C top -b -n 2 -d 0.5 -w 512 \
-        | awk -v cores="$(nproc)" -v ram="$(awk '/^MemTotal/ { print $2 / 1024 }' /proc/meminfo)" '
-            /^ *PID/ { round++; next }
-            round == 2 && $1 ~ /^[0-9]+$/ && $12 != "top" {
-                name = $12; for (i = 13; i <= NF; i++) name = name " " $i
-                cpu[name] += $9; mem[name] += $10
-            }
-            END { for (n in cpu) printf "%s\t%.0f\t%.0f\t%.2f\n", n, cpu[n] / cores, mem[n] * ram / 100, cpu[n] }' \
-        | sort -t "$(printf '\t')" -k4,4gr -k3,3gr | head -n 4 | cut -f1-3
     exit 0
 fi
 
@@ -75,7 +76,7 @@ if [[ "${1:-}" == health ]]; then
     exit 0
 fi
 
-[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | apps | health | poll" >&2; exit 2; }
+[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | health | poll" >&2; exit 2; }
 
 PREV_STAT="${XDG_RUNTIME_DIR:-/tmp}/sysinfo-cpu-prev"
 
@@ -109,9 +110,9 @@ for _pci in /sys/bus/pci/devices/*; do
     break
 done
 if [[ "$_nv_status" == "suspended" ]]; then
-    echo "gpu_asleep=1"
+    echo "gpu_suspended=1"
 elif command -v nvidia-smi &>/dev/null; then
-    echo "gpu_asleep=0"
+    echo "gpu_suspended=0"
     # Nvidia path (desktop 3080 Ti, laptop 4070).
     # Temp from hwmon (instant), util+VRAM from nvidia-smi (no sysfs equiv).
     for _hwmon in /sys/class/hwmon/hwmon*/; do
