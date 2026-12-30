@@ -6,6 +6,7 @@
 #                                  names, backlight=0|1, and the sysfs
 #                                  paths QML reads by itself: cpu_temp_file,
 #                                  backlight_dir (empty: none)
+#   sysinfo.sh cpu | gpu           only that name (fastfetch, in every new shell)
 #   sysinfo.sh poll                CPU usage, memory, disk, uptime, GPU temp,
 #                                  usage and VRAM
 #   sysinfo.sh health              failed=<unit> per failed service, reboot=0|1
@@ -15,7 +16,7 @@
 #                                  systemd-analyze (missing while the boot still
 #                                  runs)
 #
-# All but `static` run only while the system page is open: nvidia-smi alone takes
+# `poll` and `health` run only while the system page is open: nvidia-smi alone takes
 # 100-200 ms. A runtime-suspended NVIDIA GPU (Hybrid laptop) is not touched:
 # gpu_suspended=1 instead, since hwmon / nvidia-smi would wake it.
 # =============================================================================
@@ -62,6 +63,11 @@ gpu_name() {
     echo "$name $(( (mib + 512) / 1024 ))GB"
 }
 
+case "${1:-}" in
+    cpu) cpu_name; exit 0 ;;
+    gpu) gpu_name; exit 0 ;;
+esac
+
 if [[ "${1:-}" == static ]]; then
     echo "cpu_model=$(cpu_name)"
     echo "gpu_model=$(gpu_name)"
@@ -87,7 +93,7 @@ if [[ "${1:-}" == health ]]; then
     exit 0
 fi
 
-[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | health | poll" >&2; exit 2; }
+[[ "${1:-}" == poll ]] || { echo "usage: sysinfo.sh static | cpu | gpu | health | poll" >&2; exit 2; }
 
 PREV_STAT="${XDG_RUNTIME_DIR:-/tmp}/sysinfo-cpu-prev"
 
