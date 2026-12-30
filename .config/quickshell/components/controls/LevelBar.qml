@@ -9,6 +9,7 @@ import "../../globals"
 //   moved(v)      on every drag pixel, for instant feedback
 //   committed(v)  after `commitMs` of stillness (0 = on every move)
 // Glyph click = glyphClicked (mute). muted dims the fill.
+// Fill and number glide to a new value; glide: false = jump there.
 Rectangle {
     id: root
 
@@ -16,6 +17,7 @@ Rectangle {
     property real value: 0             // 0-100
     property bool muted: false
     property bool interactive: true
+    property bool glide: true
     property int commitMs: 0
     property int minPct: 0
 
@@ -25,6 +27,14 @@ Rectangle {
 
     property int _pending: -1
 
+    // The level on screen. Follows the pointer 1:1 while dragging. Otherwise it
+    // keeps its speed when the value moves on, so a held key is one motion.
+    property real _level: value
+    Behavior on _level {
+        enabled: root.glide && !ma.pressed
+        SmoothedAnimation { velocity: -1; duration: Config.animNormal }
+    }
+
     width: parent ? parent.width : 0
     height: Config.levelHeight
     radius: Config.radiusCard
@@ -33,12 +43,10 @@ Rectangle {
 
     Rectangle {
         // Never narrower than its own corners, or it would leave the bar's shape
-        width: root.value > 0 ? Math.max(2 * radius, root.width * Math.min(root.value, 100) / 100) : 0
+        width: root._level > 0 ? Math.max(2 * radius, root.width * Math.min(root._level, 100) / 100) : 0
         height: parent.height
         radius: root.radius
         color: root.muted ? Theme.hoverBg : Theme.fillBg
-        // Follows the pointer 1:1 while dragging; eases otherwise.
-        Behavior on width { enabled: !ma.pressed; Anim { duration: Config.animFast } }
         Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
     }
 
@@ -80,7 +88,7 @@ Rectangle {
     Label {
         anchors.right: parent.right; anchors.rightMargin: Config.gapBlock
         anchors.verticalCenter: parent.verticalCenter
-        text: root.muted ? "Muted" : Math.round(root.value)
+        text: root.muted ? "Muted" : Math.round(root._level)
         size: Config.textSmall
     }
 }

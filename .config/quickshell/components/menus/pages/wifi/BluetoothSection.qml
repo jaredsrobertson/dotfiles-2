@@ -68,7 +68,7 @@ Column {
     // Devices (collapsible) — paired + discovered + scan, like "Networks"
     CollapsibleHeader {
         visible: Bt.powered
-        label: "Other devices"
+        label: "Devices"
         expanded: root.devicesExpanded
         onToggled: root.devicesExpanded = !root.devicesExpanded
     }

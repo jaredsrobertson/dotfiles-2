@@ -20,11 +20,7 @@
 #   idle-gate.sh sleep                  before suspend: forget the idle screen-off
 #   idle-gate.sh wake                   after resume: set the saved charge limit again
 #   idle-gate.sh trust                  toggle trust for the current Wi-Fi
-#   idle-gate.sh status                 key=value lines for QuickShell: profile,
-#                                       wifi, trusted, and the current profile's
-#                                       lock / suspend times in seconds, read
-#                                       from hypridle.conf (the one place they
-#                                       are set)
+#   idle-gate.sh status                 key=value lines for QuickShell: wifi, trusted
 #
 # Trusted networks: NetworkManager connection UUIDs (not names, so a fake
 # network with your SSID doesn't count), one per line, in a local untracked
@@ -85,14 +81,6 @@ case "${1:-}" in
     trust)   toggle_trust ;;
     status)
         uuid="$(wifi_uuid)"
-        p="$(profile "$uuid")"
-        echo "profile=$p"
-        # timeout of the listener whose action is `idle-gate.sh <step> <profile>`
-        awk -v p="$p" '
-            $1 == "timeout" { t = $3 }
-            /idle-gate\.sh (lock|lockoff) / && $NF == p { print "lock=" t }
-            /idle-gate\.sh suspend /        && $NF == p { print "suspend=" t }
-        ' "$HOME/.config/hypr/hypridle.conf" 2>/dev/null
         [[ -n "$uuid" ]] && echo "wifi=1" || echo "wifi=0"
         trusted "$uuid" && echo "trusted=1" || echo "trusted=0"
         ;;

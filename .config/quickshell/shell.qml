@@ -81,7 +81,7 @@ ShellRoot {
         active: ui.musicDetached
         MusicWindow {}
     }
-    Osd { id: osd; suppressed: ui.menuVisible }
+    Osd { id: osd; suppressed: ui.menuVisible && ui.menuPage === "all" }
     NotificationPopups {}
 
     // =========================================================================

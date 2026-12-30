@@ -89,6 +89,7 @@ QtObject {
     readonly property int overlayPadding: 24   // centered overlays
     readonly property int panelBottom: 16      // footer distance from panel bottom
     readonly property int rowPadding: 8        // row content inset
+    readonly property int rowTextInset: rowPadding + iconMd + 2 * gapTight   // ListRow label after its glyph
 
     // =========================================================================
     // Control heights
@@ -106,6 +107,8 @@ QtObject {
     readonly property int buttonRound: 28      // IconButton
     readonly property int switchWidth: 36
     readonly property int switchHeight: 20
+    readonly property int switchWidthSm: 26    // switch of a sub-setting
+    readonly property int switchHeightSm: 14
     readonly property int footerFilterWidth: 260
 
     // =========================================================================

@@ -38,12 +38,25 @@ Column {
         }
     }
 
+    // Belongs to the row above: small, in line with its text.
     // Trusted = Home idle times while plugged in (idle-gate.sh)
-    ListRow {
+    Item {
         visible: root.wifiUp && Power.onWifi
-        label: "Trusted network"
-        onClicked: Power.toggleTrust()
-        ToggleSwitch { checked: Power.wifiTrusted; onToggled: Power.toggleTrust() }
+        width: parent.width; height: Config.controlSm
+        Label {
+            anchors.left: parent.left; anchors.leftMargin: Config.rowTextInset
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Trusted network"
+            size: Config.textMeta
+            color: Theme.fgAlpha(Config.alphaSecondary)
+        }
+        ToggleSwitch {
+            anchors.right: parent.right; anchors.rightMargin: Config.rowPadding
+            anchors.verticalCenter: parent.verticalCenter
+            small: true
+            checked: Power.wifiTrusted
+            onToggled: Power.toggleTrust()
+        }
     }
 
     // =========================================================================
@@ -53,7 +66,7 @@ Column {
 
     CollapsibleHeader {
         visible: Net.wifi !== null
-        label: "Other networks"
+        label: "Networks"
         expanded: root.scanListExpanded
         onToggled: root.scanListExpanded = !root.scanListExpanded
     }

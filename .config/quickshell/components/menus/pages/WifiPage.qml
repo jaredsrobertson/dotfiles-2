@@ -22,8 +22,8 @@ Column {
         spacing: Config.gapTight
         visible: Net.online
 
-        DnsControl { active: wifiRoot.pageActive }
         SpeedTest {}
+        DnsControl { active: wifiRoot.pageActive }
     }
 
     Separator { gap: Config.gapTight }

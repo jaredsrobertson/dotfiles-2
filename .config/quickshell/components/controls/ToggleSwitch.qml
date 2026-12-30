@@ -1,14 +1,16 @@
 import QtQuick
 import "../../globals"
 
-// On/off switch.  ToggleSwitch { checked: Bt.powered; onToggled: Bt.setPowered(!Bt.powered) }
+// On/off switch. small: for a setting that belongs to the row above.
+//   ToggleSwitch { checked: Bt.powered; onToggled: Bt.setPowered(!Bt.powered) }
 Rectangle {
     id: root
     property bool checked: false
+    property bool small: false
     signal toggled()
 
-    width: Config.switchWidth
-    height: Config.switchHeight
+    width: small ? Config.switchWidthSm : Config.switchWidth
+    height: small ? Config.switchHeightSm : Config.switchHeight
     radius: height / 2
     color: checked ? Theme.accent : Theme.trackColor
     Behavior on color { enabled: !SystemState.themeSwitching; ColorAnim {} }
@@ -22,5 +24,5 @@ Rectangle {
         Behavior on x { Anim { duration: Config.animFast } }
     }
 
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggled() }
+    MouseArea { anchors.fill: parent; anchors.margins: root.small ? -Config.gapTight : 0; cursorShape: Qt.PointingHandCursor; onClicked: root.toggled() }
 }
