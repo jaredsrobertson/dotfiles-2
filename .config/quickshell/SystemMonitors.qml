@@ -40,8 +40,8 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 let rest = root.assign(text, {
-                    boot_speed: ["bootSpeed", "str"], cpu_model: ["cpuModel", "str"],
-                    gpu_model: ["gpuModel", "str"], backlight: ["hasBacklight", "bool"]
+                    cpu_model: ["cpuModel", "str"], gpu_model: ["gpuModel", "str"],
+                    backlight: ["hasBacklight", "bool"]
                 });
                 root.cpuTempFile = rest.cpu_temp_file || "";
                 root.backlightDir = rest.backlight_dir || "";
@@ -92,7 +92,7 @@ Item {
         onTriggered: cpuTemp.reload()
     }
 
-    // --- System page, every 3 s: load; once: failed units, pending restart ---
+    // --- System page, every 3 s: load; once: failed units, pending restart, boot time ---
     onActiveChanged: if (active) { cpuTemp.reload(); health.running = true; }
     Timer {
         interval: 3000; running: root.active; repeat: true; triggeredOnStart: true
@@ -125,6 +125,7 @@ Item {
                     if (!p) continue;
                     if (p[0] === "failed") failed.push(p[1]);
                     else if (p[0] === "reboot") reboot = p[1] === "1";
+                    else if (p[0] === "boot_speed") SystemState.bootSpeed = p[1];
                 }
                 SystemState.failedUnits = failed;
                 SystemState.rebootNeeded = reboot;

@@ -2,14 +2,17 @@
 # =============================================================================
 # sysinfo.sh — system info for QuickShell (SystemMonitors.qml), key=value lines
 #
-#   sysinfo.sh static              once at startup: boot time, short
-#                                  CPU / GPU names, backlight=0|1, and the sysfs
+#   sysinfo.sh static              once at startup: short CPU / GPU
+#                                  names, backlight=0|1, and the sysfs
 #                                  paths QML reads by itself: cpu_temp_file,
 #                                  backlight_dir (empty: none)
 #   sysinfo.sh poll                CPU usage, memory, disk, uptime, GPU temp,
 #                                  usage and VRAM
 #   sysinfo.sh health              failed=<unit> per failed service, reboot=0|1
-#                                  (the running kernel's modules were replaced)
+#                                  (the running kernel's modules were replaced),
+#                                  boot_speed: from the start of the kernel until
+#                                  systemd is done, so without firmware and boot
+#                                  menu (missing while the boot still runs)
 #
 # All but `static` run only while the system page is open: nvidia-smi alone takes
 # 100-200 ms. A runtime-suspended NVIDIA GPU (Hybrid laptop) is not touched:
@@ -59,7 +62,6 @@ gpu_name() {
 }
 
 if [[ "${1:-}" == static ]]; then
-    echo "boot_speed=$(systemd-analyze 2>/dev/null | sed -n '1s/.*= //p')"
     echo "cpu_model=$(cpu_name)"
     echo "gpu_model=$(gpu_name)"
     "$HERE/brightness.sh" has && echo "backlight=1" || echo "backlight=0"
@@ -73,6 +75,9 @@ if [[ "${1:-}" == health ]]; then
         systemctl "$scope" list-units --failed --plain --no-legend 2>/dev/null | awk '{ print "failed=" $1 }'
     done
     [[ -d "/usr/lib/modules/$(uname -r)" ]] && echo "reboot=0" || echo "reboot=1"
+    # Microseconds on a clock that starts with the kernel; 0 = not done yet
+    systemctl show -p FinishTimestampMonotonic --value 2>/dev/null \
+        | awk '$1 > 0 { printf "boot_speed=%.1f s\n", $1 / 1000000 }'
     exit 0
 fi
 

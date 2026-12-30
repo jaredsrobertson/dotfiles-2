@@ -66,7 +66,7 @@ QtObject {
     property var failedUnits: []    // names, system and user
     property bool rebootNeeded: false
     property string uptime: ""
-    property string bootSpeed: ""
+    property string bootSpeed: ""   // Linux only, without firmware and boot menu
     property string cpuModel: ""    // "Intel i7-13700HX"
     property string gpuModel: ""    // "RTX 4070 8GB"
 

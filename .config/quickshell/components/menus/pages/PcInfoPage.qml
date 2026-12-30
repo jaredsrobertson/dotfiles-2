@@ -3,7 +3,7 @@ import Quickshell
 import "../../../globals"
 import "../../controls"
 
-// CPU / GPU / memory / disk, anything that needs attention, and uptime.
+// CPU / GPU / memory / disk, anything that needs attention, boot time and uptime.
 // SystemMonitors polls sysinfo.sh every 3 s while this page is shown.
 Column {
     id: pcRoot
@@ -82,7 +82,14 @@ Column {
         width: parent.width
         Separator { gap: 0 }
         Item { width: 1; height: Config.gapItem }
-        InfoRow { label: "Uptime"; value: SystemState.uptime }
-        InfoRow { label: "Boot"; value: SystemState.bootSpeed; visible: value !== "" }
+        InfoRow {
+            visible: value !== ""
+            label: "Boot"; value: SystemState.bootSpeed
+            size: Config.textMeta; valueColor: Theme.fgAlpha(Config.alphaSecondary)
+        }
+        InfoRow {
+            label: "Uptime"; value: SystemState.uptime
+            size: Config.textMeta; valueColor: Theme.fgAlpha(Config.alphaSecondary)
+        }
     }
 }
