@@ -39,6 +39,7 @@ Only the `dotfiles-system` package (`.config/dotfiles/system/`), installed by pa
 - `/usr/lib/dotfiles/power-helper`, `update-greeter`, `boot-windows`, `set-dns`: four helpers that accept fixed arguments only
 - `/etc/sudoers.d/dotfiles`: passwordless rule for those four, group `wheel`
 - `/etc/modprobe.d/legion-on-demand.conf`
+- `mt7925-bluetooth.service` with its helper `unload-mt7925-bt`: at shutdown, unloads the driver of a MediaTek MT7925 Bluetooth chip, which can hang over a reboot. Does nothing on machines without that chip
 - SDDM greeter: `/etc/sddm.conf.d/10-hyprland.conf`, theme `/usr/share/sddm/themes/hypr-greeter/`, and the Hyprland config the greeter runs in (`/var/lib/sddm/.config/hypr/`)
 
 `pacman -R dotfiles-system` removes these files. Run `dots dns off` and `dots autologin off` first. What the helpers and `dots` wrote later belongs to no package and stays: `/etc/sddm.conf`, `/etc/NetworkManager/conf.d/dotfiles-dns.conf`, the `/etc/resolv.conf` link and the greeter's `theme.conf`. Nothing in `$HOME` is ever run as root.

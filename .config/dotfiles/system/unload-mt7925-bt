@@ -1,0 +1,31 @@
+#!/bin/bash
+# =============================================================================
+# unload-mt7925-bt — shut the MediaTek MT7925 Bluetooth radio down cleanly
+#
+# Run by mt7925-bluetooth.service at shutdown and reboot. A reboot leaves this
+# chip running; its next setup then times out, and sometimes it hangs until
+# the PC is unplugged. Unloading the driver switches it off first.
+#
+# Does nothing without that chip, or when it did not come up in this session:
+# unloading a hung chip can block the shutdown.
+# =============================================================================
+set -u
+shopt -s nullglob
+PATH=/usr/sbin:/usr/bin
+
+usb_id="13d3:3602"
+
+hci=""
+for dev in /sys/bus/usb/drivers/btusb/*/bluetooth/hci[0-9]*; do
+    usb="${dev%/bluetooth/*}/.."
+    [[ "$(<"$usb/idVendor"):$(<"$usb/idProduct")" == "$usb_id" ]] && hci="${dev##*/}"
+done
+[[ -n "$hci" ]] || { echo "no MT7925 controller, nothing to do"; exit 0; }
+
+# The kernel lists a controller here only after its setup succeeded.
+if ! timeout 2 btmgmt info </dev/null 2>/dev/null | grep -q "^$hci:.*Primary controller"; then
+    echo "$hci did not come up, driver left loaded"
+    exit 0
+fi
+
+modprobe -r btusb btmtk && echo "$hci: driver unloaded"

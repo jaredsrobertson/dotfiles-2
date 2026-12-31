@@ -1,0 +1,11 @@
+# Units stop in reverse order: Before= makes this one stop after bluetoothd.
+[Unit]
+Description=Unload MT7925 Bluetooth at shutdown
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/lib/dotfiles/unload-mt7925-bt
+TimeoutStopSec=5

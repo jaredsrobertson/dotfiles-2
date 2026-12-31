@@ -4,34 +4,41 @@
 # anyway; the number is for `pacman -Q`).
 pkgname=dotfiles-system
 pkgver=1
-pkgrel=7
+pkgrel=8
 pkgdesc="Root helpers, sudoers rule, SDDM greeter and system config for the dotfiles"
 arch=(any)
 url="https://github.com/jaredsrobertson/dotfiles-2"
 license=(MIT)
-depends=(sudo efibootmgr sddm)
+depends=(sudo efibootmgr sddm bluez-utils)
 source=(power-helper update-greeter boot-windows set-dns dotfiles.sudoers legion-on-demand.conf
-        sddm-hyprland.conf greeter-Main.qml greeter-metadata.desktop greeter-hyprland.lua hw.lua)
-sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP)
+        sddm-hyprland.conf greeter-Main.qml greeter-metadata.desktop greeter-hyprland.lua hw.lua
+        unload-mt7925-bt mt7925-bluetooth.service)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP SKIP)
 
 build() {
     # A broken sudoers file can lock sudo: refuse to package one.
     visudo -cf "$srcdir/dotfiles.sudoers" >/dev/null
     local f
-    for f in power-helper update-greeter boot-windows set-dns; do
+    for f in power-helper update-greeter boot-windows set-dns unload-mt7925-bt; do
         bash -n "$srcdir/$f"
     done
 }
 
 package() {
     install -Dm755 -t "$pkgdir/usr/lib/dotfiles" \
-        "$srcdir/power-helper" "$srcdir/update-greeter" "$srcdir/boot-windows" "$srcdir/set-dns"
+        "$srcdir/power-helper" "$srcdir/update-greeter" "$srcdir/boot-windows" "$srcdir/set-dns" \
+        "$srcdir/unload-mt7925-bt"
 
     # /etc/sudoers.d is 0750 on Arch; match it so pacman does not warn.
     install -dm750 "$pkgdir/etc/sudoers.d"
     install -m440 "$srcdir/dotfiles.sudoers" "$pkgdir/etc/sudoers.d/dotfiles"
 
     install -Dm644 "$srcdir/legion-on-demand.conf" "$pkgdir/etc/modprobe.d/legion-on-demand.conf"
+
+    # On by default; its helper does nothing on machines without the chip.
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system" "$srcdir/mt7925-bluetooth.service"
+    install -dm755 "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+    ln -s ../mt7925-bluetooth.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/"
 
     # SDDM greeter: config drop-in, theme, and the Hyprland config it runs in.
     # theme.conf (the colors) is written into the theme directory later by
