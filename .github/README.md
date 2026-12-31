@@ -61,4 +61,4 @@ State lives in `~/.local/state/dotfiles/`, never in the repo.
 
 ## Related
 
-`computer-agent`: the local AI agent, its own repository. This repo holds only its settings (`.config/computer-agent/config.toml`), a keybind and the bar indicator.
+`computer-agent`: the local AI agent, its own repository. This repo holds only its settings (`.config/computer-agent/config.toml`), a keybind and the bar's AI page (voice, model, link to the chat page).

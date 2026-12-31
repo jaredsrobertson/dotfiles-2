@@ -23,7 +23,9 @@ Column {
         visible: Net.online
 
         SpeedTest {}
-        DnsControl { active: wifiRoot.pageActive }
+        // One provider for every network. "Auto" hands DNS back to each network,
+        // which some public Wi-Fi login pages need.
+        ScriptPicker { label: "DNS"; script: "dns.sh"; active: wifiRoot.pageActive }
     }
 
     Separator { gap: Config.gapTight }

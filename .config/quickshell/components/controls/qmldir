@@ -29,3 +29,4 @@ Meter 1.0 Meter.qml
 ToggleTile 1.0 ToggleTile.qml
 DeviceRow 1.0 DeviceRow.qml
 TextLink 1.0 TextLink.qml
+ScriptPicker 1.0 ScriptPicker.qml

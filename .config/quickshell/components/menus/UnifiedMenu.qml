@@ -36,7 +36,7 @@ PanelWindow {
     // Set by shell IPC (openTrayItem): consumed when the tray page is ready.
     property string pendingItemId: ""
 
-    // Pages a machine has no use for are dropped (no battery, no voice agent;
+    // Pages a machine has no use for are dropped (no battery, no AI agent;
     // sound is the desktop's, see Volume.qml).
     readonly property var pageOrder: ["tray", "pcinfo", "wifi", "sound", "agent", "battery", "all", "calendar"]
         .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available)

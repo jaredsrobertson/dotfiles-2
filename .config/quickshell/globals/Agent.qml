@@ -3,9 +3,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// computer-agent's voice loop (optional; systemd user unit agent-voice).
+// computer-agent (optional) and its voice loop (systemd user unit agent-voice).
 //
-//   available   this machine opted in: the marker file exists (the agent's
+//   available   the agent is set up here: it has a local.toml, or voice
+//   voice       this machine opted in to voice: the marker file exists (the agent's
 //               install.sh --enable-voice)
 //   enabled     the user's switch. Kept in the marker ("off"), so it holds
 //               over a reboot: hypr/autostart.lua reads it too
@@ -16,7 +17,9 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property bool available: false
+    readonly property bool available: configured || voice
+    property bool configured: false
+    property bool voice: false
     property bool enabled: false
     property bool running: false
     property string state: "idle"
@@ -25,7 +28,7 @@ Singleton {
     readonly property bool paused: state.startsWith("paused")
     // Robot; a microphone only while it records what you say
     readonly property string glyph: state === "recording" ? "󰍬"
-        : available && !enabled || paused ? "󱚧" : "󰚩"
+        : voice && !enabled || paused ? "󱚧" : "󰚩"
     readonly property string label: !enabled ? "Off"
         : !running ? "Not running"
         : ({ listening: "Listening", recording: "Recording", thinking: "Thinking", speaking: "Speaking",
@@ -47,8 +50,21 @@ Singleton {
             "journalctl", "--user", "-u", "agent-voice", "-f", "-o", "cat", "-n", "100"]);
     }
 
-    function refresh() { check.running = true }
-    onAvailableChanged: if (available) refresh()
+    // llama-swap's chat page, in the browser of SUPER+B
+    function openChat() {
+        Config.launchApp(["env", "MOZ_APP_REMOTINGNAME=zen-default", "zen-browser",
+            "http://127.0.0.1:9292/ui/#/playground"]);
+    }
+
+    function refresh() { if (voice) check.running = true }
+    onVoiceChanged: refresh()
+
+    FileView {
+        path: Config.configDir + "/computer-agent/local.toml"
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.configured = true
+    }
 
     FileView {
         id: marker
@@ -57,8 +73,8 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { root.enabled = text().trim() !== "off"; root.available = true }
-        onLoadFailed: root.available = false
+        onLoaded: { root.enabled = text().trim() !== "off"; root.voice = true }
+        onLoadFailed: root.voice = false
     }
 
     Process { id: unit; onExited: root.refresh() }

@@ -1,44 +1,47 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../../../../globals"
-import "../../../../globals/util.js" as Util
-import "../../../controls"
+import "../../globals"
+import "../../globals/util.js" as Util
 
-// DNS provider of the system: one choice for every network (scripts/dns.sh).
-// The script owns the list of providers; this shows what it reports and
-// passes the choice back. "Auto" hands DNS back to each network, which some
-// public Wi-Fi login pages need. Looked up when the page becomes active.
+// One choice out of a list that a script owns (scripts/dns.sh, ai-model.sh):
+// shows what `<script> get` reports, passes the choice back with
+// `<script> set <id>`. Looked up when the page becomes active.
+//   get prints   current=<id>
+//                option=<id>[<TAB><label>[<TAB><detail>]]   one per choice
+//   ScriptPicker { label: "DNS"; script: "dns.sh"; active: page.pageActive }
 Column {
     id: root
     width: parent ? parent.width : 0
     spacing: 0
 
+    property string label: ""
+    property string script: ""          // file name in scripts/
     property bool active: true
     onActiveChanged: if (active) read.running = true
     Component.onCompleted: if (active) read.running = true
 
-    property string current: "auto"
+    property string current: ""
     property var options: []            // [{ id, label, detail }]
     property bool changing: false
     property bool expanded: false
 
-    readonly property string script: Config.scriptsDir + "/dns.sh"
+    readonly property string _path: Config.scriptsDir + "/" + script
     readonly property string currentLabel: {
         let o = options.find(o => o.id === current);
-        return o ? o.label : "";
+        return o ? o.label : current;
     }
 
     function choose(id) {
         if (changing || id === current) return;
         changing = true;
         current = id;                   // shown at once; re-read after the switch
-        write.command = [script, "set", id];
+        write.command = [_path, "set", id];
         write.running = true;
     }
 
     CollapsibleHeader {
-        label: "DNS"
+        label: root.label
         trailing: root.currentLabel
         trailingColor: root.changing ? Theme.accent : Theme.fgAlpha(Config.alphaSecondary)
         expanded: root.expanded
@@ -66,7 +69,7 @@ Column {
 
     Process {
         id: read
-        command: [root.script, "get"]
+        command: [root._path, "get"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let options = [];
