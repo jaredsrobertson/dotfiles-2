@@ -29,3 +29,18 @@ hl.monitor({
     position = "auto",
     scale    = 1,
 })
+
+-- What Gaming mode does on the laptop, always on here. No toggle:
+--   full power      power-mode.sh restore, at login
+--   free GPU        llama-swap unloads an idle model by itself
+--   tearing         only for fullscreen games that ask for it (VSync off), so
+--                   video and everything else stays in sync
+--   no idle         while a window is fullscreen: controller input does not
+--                   count as activity
+hl.config({ general = { allow_tearing = true } })
+
+hl.window_rule({
+    name  = "fullscreen-no-idle",
+    match = { class = ".*" },
+    idle_inhibit = "fullscreen",
+})

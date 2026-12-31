@@ -39,9 +39,9 @@ Column {
     }
 
     // Belongs to the row above: small, in line with its text.
-    // Trusted = Home idle times while plugged in (idle-gate.sh)
+    // Trusted = Home idle times while plugged in (idle-gate.sh). A desktop always has them.
     Item {
-        visible: root.wifiUp && Power.onWifi
+        visible: root.wifiUp && Power.onWifi && SystemState.hasBattery
         width: parent.width; height: Config.controlSm
         Label {
             anchors.left: parent.left; anchors.leftMargin: Config.rowTextInset

@@ -87,13 +87,13 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        // Stay awake / Gaming indicator (opens the battery page)
+        // Stay awake / Gaming indicator (opens the page with its toggle)
         BarButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: Power.stayAwake || Power.gaming
             glyph: Power.gaming ? "󰊴" : "󰅶"
             glyphColor: Theme.accent
-            menuPage: "battery"
+            menuPage: SystemState.hasBattery ? "battery" : "all"
         }
 
         Battery {

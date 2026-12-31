@@ -6,6 +6,7 @@
 # this gate, which only lets the matching profile's action through:
 #   Away (default):            dim 5 min, lock 7, screen off 15, suspend 30
 #   Home (AC + trusted Wi-Fi): dim 55 min, lock + screen off 60, suspend 2 h
+#   Desktop (no battery):      Home on every network, and never suspends
 #
 #   idle-gate.sh dim     <home|away>    brightness.sh dim, remembers it did
 #   idle-gate.sh undim                  restore brightness only if dimmed
@@ -25,8 +26,6 @@
 # Trusted networks: NetworkManager connection UUIDs (not names, so a fake
 # network with your SSID doesn't count), one per line, in a local untracked
 # file — the dotfiles repo is public. Ethernet is never trusted.
-#
-# Desktop (no battery) counts as AC, so a trusted Wi-Fi gives it Home too.
 # =============================================================================
 
 set -u
@@ -38,7 +37,7 @@ DIM_MARK="$RUN_DIR/idle-dimmed"
 OFF_MARK="$RUN_DIR/idle-screen-off"
 
 # shellcheck source=power-source.sh
-source "$S/power-source.sh"        # on_battery: never on a desktop
+source "$S/power-source.sh"        # has_battery, on_battery
 
 wifi_uuid() {
     nmcli -t -f UUID,TYPE connection show --active 2>/dev/null \
@@ -50,9 +49,12 @@ trusted() {  # <uuid>
     [[ -n "$u" && -f "$TRUST_FILE" ]] && grep -qx -- "$u" "$TRUST_FILE"
 }
 
-profile() { ! on_battery && trusted "$1" && echo home || echo away; }  # <uuid>
+profile() {
+    has_battery || { echo home; return; }
+    ! on_battery && trusted "$(wifi_uuid)" && echo home || echo away
+}
 
-is() { [[ "$(profile "$(wifi_uuid)")" == "$1" ]]; }
+is() { [[ "$(profile)" == "$1" ]]; }
 
 screen_off() { "$S/dpms.sh" off; touch "$OFF_MARK"; }
 
@@ -74,7 +76,7 @@ case "${1:-}" in
     lock)    is "${2:-}" && loginctl lock-session ;;
     off|lockoff) is "${2:-}" && { loginctl lock-session; sleep 1; screen_off; } ;;
     on)      [[ -e "$OFF_MARK" ]] && { rm -f "$OFF_MARK"; "$S/dpms.sh" on; } ;;
-    suspend) is "${2:-}" && systemctl suspend ;;
+    suspend) has_battery && is "${2:-}" && systemctl suspend ;;
     # The panel is lock-resume.sh's from here: `on` must not light it on wake-up
     sleep)   rm -f "$OFF_MARK" ;;
     wake)    "$S/power-mode.sh" charge apply ;;

@@ -27,6 +27,10 @@
 #   | panel / blur / anim   | 60 Hz, off, faster (hypr/power.lua)           |
 # Balanced on battery: panel at 120 Hz, if it offers that.
 #
+# Desktop (no system battery): no modes and no Gaming. `restore` sets the
+# performance profile at login, `status` reports Max Power, the rest is refused.
+# What Gaming does on a laptop is always on there: hypr/hosts/desktop.lua.
+#
 # Root steps go through /usr/lib/dotfiles/power-helper (dotfiles-system
 # package, passwordless sudo rule). They run on laptops only; everything else
 # works without them.
@@ -62,6 +66,18 @@ helper() {
     [[ -x "$POWER_HELPER" ]] && has_battery || return 0
     sudo -n "$POWER_HELPER" "$@" >/dev/null 2>&1 || logger -t power-mode "failed: power-helper $*"
 }
+
+# Desktop: always full power (see above).
+if ! has_battery; then
+    case "${1:-}" in
+        restore) powerprofilesctl set performance 2>/dev/null \
+                     || { logger -t power-mode "failed: powerprofilesctl set performance"; exit 1; } ;;
+        status)  printf '%s\n' mode=max gaming=0 ;;
+        charge)  ;;        # after resume (idle-gate.sh wake): no battery
+        *)       echo "power-mode.sh: always full power on a desktop, nothing to switch" >&2; exit 2 ;;
+    esac
+    exit 0
+fi
 
 current_mode() {
     local m
