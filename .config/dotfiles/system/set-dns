@@ -11,8 +11,11 @@
 #
 # A provider is written as a systemd-resolved drop-in with the catch-all
 # route (Domains=~.): every lookup on every network goes to it, ahead of the
-# DNS a network hands out, with no fallback. "auto" removes the drop-in: each
-# network's own DNS applies again (some login pages of public Wi-Fi need it).
+# DNS a network hands out, with no fallback. Lookups are encrypted (DNS over
+# TLS, certificate checked) and never sent in the clear: a network that blocks
+# port 853 has no DNS until "auto" is chosen. LLMNR, which any device nearby can
+# answer, is off. "auto" removes the drop-in: each network's own DNS applies
+# again, unencrypted (some login pages of public Wi-Fi need it).
 #
 # Exit: 0 done, 2 bad arguments, 3 systemd-resolved not running, 4 write failed.
 # =============================================================================
@@ -23,18 +26,18 @@ DROPIN=/etc/systemd/resolved.conf.d/dotfiles-dns.conf
 NM_DROPIN=/etc/NetworkManager/conf.d/dotfiles-dns.conf
 STUB=/run/systemd/resolve/stub-resolv.conf
 
-# id|label|IPv4 servers|IPv6 servers
-PROVIDERS='auto|Auto (network)||
-adguard|AdGuard|94.140.14.14 94.140.15.15|2a10:50c0::ad1:ff 2a10:50c0::ad2:ff
-cloudflare|Cloudflare|1.1.1.1 1.0.0.1|2606:4700:4700::1111 2606:4700:4700::1001
-google|Google|8.8.8.8 8.8.4.4|2001:4860:4860::8888 2001:4860:4860::8844
-quad9|Quad9|9.9.9.9 149.112.112.112|2620:fe::fe 2620:fe::9'
+# id|label|IPv4 servers|IPv6 servers|name on their TLS certificate
+PROVIDERS='auto|Auto (network)|||
+adguard|AdGuard|94.140.14.14 94.140.15.15|2a10:50c0::ad1:ff 2a10:50c0::ad2:ff|dns.adguard-dns.com
+cloudflare|Cloudflare|1.1.1.1 1.0.0.1|2606:4700:4700::1111 2606:4700:4700::1001|one.one.one.one
+google|Google|8.8.8.8 8.8.4.4|2001:4860:4860::8888 2001:4860:4860::8844|dns.google
+quad9|Quad9|9.9.9.9 149.112.112.112|2620:fe::fe 2620:fe::9|dns.quad9.net'
 
-# Sets V4 and V6 for a known id; fails for anything else.
+# Sets V4, V6 and TLS for a known id; fails for anything else.
 lookup() {
-    local id v4 v6
-    while IFS='|' read -r id _ v4 v6; do
-        [[ "$id" == "$1" ]] && { V4="$v4"; V6="$v6"; return 0; }
+    local id v4 v6 tls
+    while IFS='|' read -r id _ v4 v6 tls; do
+        [[ "$id" == "$1" ]] && { V4="$v4"; V6="$v6"; TLS="$tls"; return 0; }
     done <<< "$PROVIDERS"
     return 1
 }
@@ -83,13 +86,16 @@ if [[ -e "$STUB" && "$(readlink -f /etc/resolv.conf)" != "$(readlink -f "$STUB")
     ln -sf "$STUB" /etc/resolv.conf || exit 4
 fi
 
+read -ra servers <<< "$V4 $V6"
 install -Dm644 /dev/stdin "$DROPIN" <<CONF || exit 4
 # provider: $1
 # Written by /usr/lib/dotfiles/set-dns; "set-dns auto" removes it.
 [Resolve]
-DNS=$V4 $V6
+DNS=${servers[*]/%/#$TLS}
 Domains=~.
 FallbackDNS=
+DNSOverTLS=yes
+LLMNR=no
 CONF
 
 systemctl restart systemd-resolved

@@ -183,6 +183,8 @@ dns_verify() {
         else warn "[FAIL] $server not listed by resolvectl dns"; ok=false; fi
         if grep -q '~\.' <<< "$(resolvectl domain 2>/dev/null)"; then say "[ok]   catch-all route (~.) active"
         else warn "[FAIL] catch-all route (~.) not active"; ok=false; fi
+        if grep -q -- '+DNSOverTLS' <<< "$(resolvectl status --no-pager 2>/dev/null | grep -m1 Protocols:)"; then say "[ok]   lookups encrypted (DNS over TLS)"
+        else warn "[FAIL] lookups not encrypted (dots dns $cur writes the setting)"; ok=false; fi
     fi
     if timeout 5 resolvectl query --cache=no example.com >/dev/null 2>&1; then say "[ok]   example.com resolves"
     else warn "[FAIL] example.com does not resolve"; ok=false; fi

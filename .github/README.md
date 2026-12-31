@@ -44,7 +44,7 @@ Only the `dotfiles-system` package (`.config/dotfiles/system/`), installed by pa
 
 `pacman -R dotfiles-system` removes these files. Run `dots dns off` and `dots autologin off` first. What the helpers and `dots` wrote later belongs to no package and stays: `/etc/sddm.conf`, `/etc/NetworkManager/conf.d/dotfiles-dns.conf`, the `/etc/resolv.conf` link and the greeter's `theme.conf`. Nothing in `$HOME` is ever run as root.
 
-DNS is one system-wide choice, AdGuard by default: `dots dns <provider>` and the DNS picker on the Wi-Fi page set the same thing (`/usr/lib/dotfiles/set-dns` writes `/etc/systemd/resolved.conf.d/dotfiles-dns.conf`). `auto` hands DNS back to each network, which some public Wi-Fi login pages need. The choice is remembered per machine.
+DNS is one system-wide choice, AdGuard by default: `dots dns <provider>` and the DNS picker on the Wi-Fi page set the same thing (`/usr/lib/dotfiles/set-dns` writes `/etc/systemd/resolved.conf.d/dotfiles-dns.conf`). Lookups are encrypted (DNS over TLS) and never fall back to plain DNS, so a network that blocks port 853 has no DNS until `auto` is chosen. `auto` hands DNS back to each network, unencrypted, which some public Wi-Fi login pages need too. The choice is remembered per machine.
 
 ## Layout
 
