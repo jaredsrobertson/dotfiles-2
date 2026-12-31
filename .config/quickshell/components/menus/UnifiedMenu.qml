@@ -6,7 +6,7 @@ import "../../globals"
 import "../controls"
 
 // Control-center menu: one right-aligned panel under the bar whose pages
-// (tray, pcinfo, wifi, agent, battery, all, calendar) morph into each other.
+// (tray, pcinfo, wifi, sound, agent, battery, all, calendar) morph into each other.
 // "all" is the control center (clock icon). A page opened from it gets a back
 // arrow, and Escape goes back before it closes.
 //
@@ -36,14 +36,17 @@ PanelWindow {
     // Set by shell IPC (openTrayItem): consumed when the tray page is ready.
     property string pendingItemId: ""
 
-    // Pages a machine has no use for are dropped (no battery, no voice agent).
-    readonly property var pageOrder: ["tray", "pcinfo", "wifi", "agent", "battery", "all", "calendar"]
-        .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available))
+    // Pages a machine has no use for are dropped (no battery, no voice agent;
+    // sound is the desktop's, see Volume.qml).
+    readonly property var pageOrder: ["tray", "pcinfo", "wifi", "sound", "agent", "battery", "all", "calendar"]
+        .filter(p => (p !== "battery" || SystemState.hasBattery) && (p !== "agent" || Agent.available)
+                  && (p !== "sound" || !SystemState.isLaptop))
     readonly property int currentIndex: pageOrder.indexOf(currentPage)
 
     readonly property var pageSources: ({
         "tray": "pages/TrayPage.qml",
         "pcinfo": "pages/PcInfoPage.qml", "wifi": "pages/WifiPage.qml",
+        "sound": "pages/SoundPage.qml",
         "agent": "pages/AgentPage.qml",
         "battery": "pages/BatteryPage.qml", "calendar": "pages/CalendarPage.qml",
         "all": "pages/AllPage.qml"

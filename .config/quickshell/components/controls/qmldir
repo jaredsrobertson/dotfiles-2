@@ -14,6 +14,8 @@ ToggleSwitch 1.0 ToggleSwitch.qml
 ActionButton 1.0 ActionButton.qml
 SearchField 1.0 SearchField.qml
 VolumeControl 1.0 VolumeControl.qml
+OutputList 1.0 OutputList.qml
+MicrophoneRow 1.0 MicrophoneRow.qml
 BrightnessControl 1.0 BrightnessControl.qml
 PowerProfileChips 1.0 PowerProfileChips.qml
 SmoothScroll 1.0 SmoothScroll.qml

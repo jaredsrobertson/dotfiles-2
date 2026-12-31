@@ -49,7 +49,7 @@ PanelWindow {
         anchors.centerIn: parent
     }
 
-    // RIGHT: system, network, agent, battery, clock (= control center).
+    // RIGHT: system, network, volume (desktop), agent, battery, clock (= control center).
     // Tray, updates, muted and stay awake show up only while they apply.
     Row {
         anchors.right: parent.right
@@ -66,10 +66,10 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        // Only while muted; click = unmute
+        // Only while muted; click = unmute. On a desktop, Volume shows it.
         BarButton {
             anchors.verticalCenter: parent.verticalCenter
-            visible: Sound.muted
+            visible: Sound.muted && SystemState.isLaptop
             glyph: "󰝟"
             glyphColor: Theme.red
             onClicked: Sound.toggleMute()
@@ -80,6 +80,10 @@ PanelWindow {
         }
 
         Network {
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Volume {
             anchors.verticalCenter: parent.verticalCenter
         }
 

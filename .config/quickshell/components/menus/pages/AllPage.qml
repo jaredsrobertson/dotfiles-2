@@ -111,28 +111,12 @@ Column {
         }
         Collapsible {
             expanded: allRoot.outputsOpen
-            spacing: Config.gapHair
-            Repeater {
-                model: Sound.sinks
-                ListRow {
-                    required property var modelData
-                    glyph: "󰓃"
-                    label: Sound.label(modelData)
-                    current: modelData === Sound.sink
-                    onClicked: Sound.setDefaultSink(modelData)
-                }
-            }
+            OutputList {}
         }
 
         BrightnessControl {}
 
-        // Microphone: on = full level, off = muted
-        ListRow {
-            glyph: Sound.micOn ? "󰍬" : "󰍭"
-            label: "Microphone"
-            onClicked: Sound.setMic(!Sound.micOn)
-            ToggleSwitch { checked: Sound.micOn; onToggled: Sound.setMic(!Sound.micOn) }
-        }
+        MicrophoneRow {}
     }
 
     // --- Recent notifications ----------------------------------------------

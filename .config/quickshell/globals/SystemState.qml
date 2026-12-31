@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import "util.js" as Util
 
@@ -12,6 +13,15 @@ QtObject {
     // --- Hardware capabilities: gate `visible:` so one config fits each machine ---
     readonly property bool hasBattery: battery !== null
     property bool hasBacklight: false        // SystemMonitors (brightness.sh has)
+    // Same rule as hypr/hw.lua. The chassis type is known at once; UPower's
+    // devices come later, so hasBattery alone is briefly false on a laptop.
+    readonly property bool isLaptop: hasBattery
+        || [8, 9, 10, 11, 14, 30, 31, 32].includes(parseInt(_chassis.text()))
+    readonly property FileView _chassis: FileView {
+        path: "/sys/class/dmi/id/chassis_type"
+        blockLoading: true
+        printErrors: false
+    }
 
     // --- Theme switch in progress (~300 ms) ---
     // Set by SystemMonitors when resolved-colors.json changes. Every color

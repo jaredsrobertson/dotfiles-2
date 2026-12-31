@@ -13,11 +13,13 @@ import "../controls"
 // to $XDG_RUNTIME_DIR/quickshell-osd-brightness; idle dim/restore and the menu
 // slider do not, so only key presses show it.
 // Text: showText(icon, text), hotkey feedback without a level.
-// No level while the control center is open: its own controls show it.
+// No level while the control center is open: its own controls show it. The sound
+// page has the volume only.
 PanelWindow {
     id: root
 
     property bool suppressed: false    // levels only, never text
+    property bool volumeSuppressed: false
 
     property bool shown: false
     property string kind: ""           // what the level is: volume, brightness; text = none
@@ -66,6 +68,7 @@ PanelWindow {
     function _volume() {
         if (!Sound._sinkOk) return;
         if (Sound.sink !== _sink) { _sink = Sound.sink; return; }   // new device: baseline only
+        if (volumeSuppressed) return;
         show("volume", Sound.muted ? "󰝟" : "󰕾", Sound.volume, Sound.muted);
     }
     Component.onCompleted: _sink = Sound._sinkOk ? Sound.sink : null
