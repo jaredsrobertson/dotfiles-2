@@ -70,7 +70,7 @@ Item {
             if (!isNaN(pct)) SystemState.brightness = pct;
         }
     }
-    // A monitor over DDC cannot be followed: asked when the menu opens.
+    // A monitor over DDC cannot be followed: read once at startup (a read takes 0.5 s).
     function refreshBrightness() { if (SystemState.hasBacklight && backlightDir === "") brightness.running = true }
     Process {
         id: brightness

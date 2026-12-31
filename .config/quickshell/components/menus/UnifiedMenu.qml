@@ -88,7 +88,6 @@ PanelWindow {
     onShownChanged: {
         if (shown) {
             if (currentIndex < 0) currentPage = "all";
-            ShellBus.call("refreshBrightness", "");
             keys.forceActiveFocus();
             settleTimer.restart();
         } else {

@@ -236,7 +236,6 @@ ShellRoot {
         // Local agent (computer-agent) status for the bar indicator.
         function agentState(state: string): void { Agent.state = state }
 
-        function refreshBrightness(): void   { monitors.refreshBrightness() }
         function refreshPowerProfile(): void { Power.refresh() }
         function sessionLocked(locked: bool): void { SystemState.sessionLocked = locked }
     }
