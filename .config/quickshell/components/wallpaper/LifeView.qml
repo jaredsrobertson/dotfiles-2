@@ -15,7 +15,7 @@ Item {
     property color bg
     property color accent
 
-    // Dots are whole physical pixels, on any screen
+    // Side of a dot, whole physical pixels on any screen; its place can be between them
     readonly property real _cell: design ? Math.max(1, Math.round(design.cell * height * pixelRatio / design.h)) : 1
     property var _pond: null
     property real _seen: 0              // t at the last frame
@@ -57,8 +57,8 @@ Item {
                 item.opacity = (0.18 + 0.60 * p.z) * p.seen;
             }
             if (p.wait > 0) continue;
-            item.x = Math.floor((p.x0 + (p.x - p.x0) * k) * h / cell) * cell / pixelRatio;
-            item.y = Math.floor((p.y0 + (p.y - p.y0) * k) * h / cell) * cell / pixelRatio;
+            item.x = Life.curve(p.x1, p.x0, p.x, k) * height;
+            item.y = Life.curve(p.y1, p.y0, p.y, k) * height;
         }
 
         for (let i = 0; i < animals.count; i++) {
@@ -78,6 +78,7 @@ Item {
             property real side: 0       // px
             width: side / root.pixelRatio
             height: width
+            antialiasing: true          // glides between pixels
             color: root.accent
         }
     }
@@ -96,10 +97,11 @@ Item {
                 z = pose.z;                 // near ones in front
                 x = left / ratio; y = top / ratio; width = side / ratio; height = side / ratio;
                 kind = a.kind;
-                tone = pose.tone; seen = pose.seen; beat = pose.beat; split = pose.split; stretch = pose.stretch; bend = pose.bend; radius = pose.radius * h;
+                tone = pose.tone; seen = pose.seen; beat = pose.beat; split = pose.split; stretch = pose.stretch; bend = pose.bend; trail = pose.trail; depth = pose.z; radius = pose.radius * h;
                 corner = Qt.vector2d(left, top);
                 area = Qt.vector2d(side, side);
                 center = Qt.vector2d(pose.x * h, pose.y * h);
+                anchor = Qt.vector2d((pose.x + a.ox) * h, (pose.y + a.oy) * h);
                 heading = Qt.vector2d(Math.cos(pose.angle), Math.sin(pose.angle));
                 body = Qt.vector2d(a.gene[2], a.gene[3]);
             }
@@ -113,10 +115,13 @@ Item {
             property real split: 0
             property real stretch: 1
             property real bend: 0
+            property real trail: 0
+            property real depth: 0
             property real radius: 1
             property vector2d corner
             property vector2d area
             property vector2d center
+            property vector2d anchor
             property vector2d heading
             property vector2d body
             property color bg: root.bg

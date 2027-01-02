@@ -58,12 +58,23 @@ def _smoothstep(low: float, high: float, x: np.ndarray) -> np.ndarray:
     return s * s * (3 - 2 * s)
 
 
+def _inside(d: np.ndarray, soft: float) -> np.ndarray:
+    """1 inside (d below 0), over a width of `soft`."""
+    return np.clip(0.5 - d / soft, 0, 1)
+
+
 def _grazer(x: np.ndarray, y: np.ndarray, a: dict) -> tuple[np.ndarray, np.ndarray]:
     """Distance to the outline and to the nucleus, in radii. Never dividing here."""
     _, _, length, wobble = a["gene"]
-    angle = np.arctan2(y, x)
-    skin = 1 + wobble * (np.sin(3 * angle + 0.35 * a["beat"]) + 0.5 * np.sin(2 * angle - 0.23 * a["beat"]))
-    return np.hypot(x / length, y) - skin, np.hypot(x / length - 0.12, y) - 0.34
+    beat = a["beat"]
+    crawl = 0.32 * beat
+    x = x / (length * (1 + 0.05 * math.sin(crawl)))
+    r = np.hypot(x, y)
+    c, s = x / np.maximum(r, 1e-4), y / np.maximum(r, 1e-4)
+    bulge = 0.5 + 0.5 * np.cos(2.1 * np.arccos(0.94 * c) - crawl + 1.5 * s + 0.8 * math.sin(0.11 * beat) * c)
+    skin = 0.90 + (0.11 + 1.5 * wobble) * bulge * bulge * (0.65 + 0.35 * c) + 0.6 * wobble * s * c * math.sin(0.19 * beat)
+    core_x, core_y = 0.02 - 0.13 * math.sin(crawl - 0.9), 0.13 * math.sin(0.5 * crawl + 0.6)
+    return r - skin, np.hypot((x - core_x) * (1 + 0.12 * math.sin(crawl)), y - core_y) - 0.34
 
 
 def _swimmer(x: np.ndarray, y: np.ndarray, a: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -100,23 +111,37 @@ def _draw(out: np.ndarray, p: dict, a: dict) -> None:
     if x0 >= x1 or y0 >= y1:
         return
 
-    col, row = np.meshgrid(np.arange(x0, x1, dtype=np.float32) // cell, np.arange(y0, y1, dtype=np.float32) // cell)
-    x, y = (col + 0.5) * cell / h - a["x"], (row + 0.5) * cell / h - a["y"]
-    c, s = math.cos(a["angle"]) / radius, math.sin(a["angle"]) / radius
-    x, y = c * x + s * y, c * y - s * x
+    px, py = np.meshgrid(np.arange(x0, x1, dtype=np.float32) + 0.5, np.arange(y0, y1, dtype=np.float32) + 0.5)
+    px, py = px - a["x"] * h, py - a["y"] * h
+    c, s = math.cos(a["angle"]) / (radius * h), math.sin(a["angle"]) / (radius * h)
+    x, y = c * px + s * py, c * py - s * px
 
     # How many of the dots are lit: prey more toward the skin, hunters less
     if kind == GRAZER:
         d, core = _grazer(x, y, a)
-        full = np.where(core < 0, 0.85, 0.16 + 0.84 * _smoothstep(-0.75, 0, d))
+        skin, core = 0.16 + 0.84 * _smoothstep(-0.75, 0, d), _inside(core, 0.08)
+        full = skin + (0.85 - skin) * core
     elif kind == SWIMMER:
         d, core = _swimmer(x, y, a)
-        full = np.where(core < 0, 0, 0.45 + 0.55 * _smoothstep(-0.7, 0, d))
+        full = (0.45 + 0.55 * _smoothstep(-0.7, 0, d)) * (1 - _inside(core, 0.11))
     else:
         d = _hunter(x, y, a)
         full = 0.85 - 0.45 * _smoothstep(-0.20, 0, d)
-    lit = (d <= 0) & (full * (0.45 + 0.55 * tone) >= pick(col, row))
-    out[y0:y1, x0:x1][lit] = 0.55 + 0.35 * tone
+    haze = (0.22 if kind == HUNTER else 0.55) * (1 - a["z"]) ** 2          # far ones have no sharp edge
+    full = full * _smoothstep(0, 1, _inside(d, haze + 1 / (radius * h))) * (0.45 + 0.55 * tone)
+
+    # The dots are counted from the animal, not from the screen: a pixel takes its
+    # share of the up to four under it
+    wide = max(1 / cell, 0.5)
+    low_x, low_y = px / cell - 0.5 * wide, py / cell - 0.5 * wide
+    col, row = np.floor(low_x), np.floor(low_y)
+    kx, ky = (np.clip((low + wide - first - 1) / wide, 0, 1) for low, first in ((low_x, col), (low_y, row)))
+    cover = np.zeros_like(full)
+    for i, j, share in ((0, 0, (1 - kx) * (1 - ky)), (1, 0, kx * (1 - ky)), (0, 1, (1 - kx) * ky), (1, 1, kx * ky)):
+        cover += share * _smoothstep(-0.06, 0.06, full - pick(col + i, row + j))
+    cover[full <= 0] = 0
+    part = out[y0:y1, x0:x1]
+    part += (0.55 + 0.35 * tone - part) * cover
 
 
 def _speck(out: np.ndarray, p: dict, x: float, y: float, z: float) -> None:
@@ -124,8 +149,13 @@ def _speck(out: np.ndarray, p: dict, x: float, y: float, z: float) -> None:
     h, w = out.shape
     cell = p["cell"]
     side = max(1, int(1.4 * 0.0032 * _near(z) * h / cell + 0.5)) * cell
-    x0, y0 = int(x * h / cell) * cell, int(y * h / cell) * cell
-    out[y0:min(h, y0 + side), x0:min(w, x0 + side)] = 0.18 + 0.60 * z
+    left, top, x0, y0 = x * h, y * h, int(x * h), int(y * h)
+    # Share of each pixel it covers, across and down
+    across, down = (np.clip(np.minimum(np.arange(first, min(end, first + side + 1)) + 1, low + side)
+                            - np.maximum(np.arange(first, min(end, first + side + 1)), low), 0, 1)
+                    for first, low, end in ((x0, left, w), (y0, top, h)))
+    part = out[y0:y0 + len(down), x0:x0 + len(across)]
+    part += (0.18 + 0.60 * z) * np.outer(down, across)
 
 
 def render(p: dict, w: int, h: int) -> np.ndarray:
